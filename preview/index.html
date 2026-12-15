@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#090a0d">
+  <title>εditions · Gift gallery</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="stylesheet" href="guide.css?v=19">
+  <script>
+    // The browser preview works offline. Load the bridge only in a Mini App.
+    const telegramLaunch = /(?:^#|&)tgWebApp(?:Version|Data|Platform)=/.test(location.hash)
+      || Boolean(window.TelegramWebviewProxy || window.Telegram?.WebApp);
+    if (telegramLaunch && !window.Telegram?.WebApp) {
+      const sdk = document.createElement('script');
+      sdk.id = 'telegram-sdk';
+      sdk.src = 'https://telegram.org/js/telegram-web-app.js?65';
+      document.head.append(sdk);
+    }
+  </script>
+  <link rel="preload" as="image" href="highlights/heartlocket.png">
+  <link rel="preconnect" href="https://nft.fragment.com">
+  <script defer src="gifts.js?v=10"></script>
+  <script defer src="collections.js?v=11"></script>
+  <script defer src="fixtures.js"></script>
+  <script defer src="artwork.js"></script>
+  <script defer src="guide.js?v=19"></script>
+  <script defer src="app.js?v=19"></script>
+  <script defer src="motion.js?v=11"></script>
+</head>
+<body>
+  <dialog id="intro" aria-label="εditions · Tap to skip">
+    <div class="introSurface" aria-hidden="true"></div>
+    <div class="flight">
+    <div class="wordmark"><span class="initial"><svg class="epsilon" viewBox="209 -5 826 968" aria-hidden="true">
+      <defs>
+        <mask id="pen" maskUnits="userSpaceOnUse" x="170" y="-80" width="930" height="1100">
+          <path class="ink" pathLength="1" d="M933 868 L933 658 Q795 839 582 839 C270 839 209 469 601 469 L761 469 L591 469 C195 469 194 68 618 68 Q787 68 955 144"
+            transform="translate(0 930) scale(1 -1)" fill="none" stroke="#fff"
+            stroke-width="294" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+      </defs>
+      <g mask="url(#pen)">
+        <path transform="translate(0 930) scale(1 -1)" fill="currentColor"
+          d="M779 566V365H682Q554 365 484 336Q414 307 414 264Q414 232 467 202Q520 172 623 172Q718 172 840 212Q892 229 919 229Q971 229 1003 197.5Q1035 166 1035 127Q1035 57 911.5 12Q788 -33 619 -33Q426 -33 317.5 55Q209 143 209 263Q209 397 333 485Q228 561 228 664Q228 771 327 853Q426 935 602 935Q729 935 837 874Q871 935 931 935Q1033 935 1033 814L1031 761L1035 664Q1035 605 1002 577.5Q969 550 931 550Q886 550 843 604Q742 730 588 730Q514 730 473.5 708Q433 686 433 657Q433 566 681 566Z"/>
+      </g>
+    </svg></span>
+    <span class="letters" aria-hidden="true"><span style="--n:0">d</span><span style="--n:1">i</span><span style="--n:2">t</span><span style="--n:3">i</span><span style="--n:4">o</span><span style="--n:5">n</span><span style="--n:6">s</span></span>
+    </div>
+    </div>
+  </dialog>
+  <main id="app"></main>
+  <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  <dialog id="guide" aria-labelledby="tourTitle">
+    <div class="dockLogo" aria-label="εditions"></div>
+    <div class="tourFrame">
+      <div class="tourBar">
+        <button class="tourBack" aria-label="Previous step"></button>
+        <div class="tourTrack" role="img"></div>
+        <button class="tourSkip">Skip</button>
+      </div>
+      <div class="tourBody"></div>
+      <button class="tourNext"></button>
+    </div>
+  </dialog>
+</body>
+</html>
