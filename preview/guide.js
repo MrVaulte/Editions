@@ -117,27 +117,18 @@ function createGuide(){
     if(fromWelcome)slide=0;
     body.innerHTML=`<section class="showcase" aria-label="Featured gifts" aria-roledescription="carousel">
       <div class="exhibit">
-        <button data-step="-1" aria-label="Previous gift">${icon('back',20)}</button>
         <div class="specimen"></div>
-        <button data-step="1" aria-label="Next gift">${icon('back',20)}</button>
       </div>
       <div class="glassDetails">
         <div class="record" aria-live="polite"></div>
       </div>
-      <div class="sequencer">
-        <div class="ticks">${featured.map((x,i)=>`<button data-index="${i}" aria-label="Show ${esc(x.title)}"><i></i></button>`).join('')}</div>
-        <button class="playToggle" aria-label="Pause slideshow"></button>
-      </div>
     </section>`;
     const panel=body.querySelector('.showcase'), record=panel.querySelector('.record');
-    const stage=panel.querySelector('.specimen'), toggle=panel.querySelector('.playToggle');
-    const ticks=[...panel.querySelectorAll('[data-index]')];
+    const stage=panel.querySelector('.specimen');
     const sky=document.createElement('div');
     sky.className='exhibitLight';
     dialog.prepend(sky);
-    let timer, paused=reduce.matches, finger, pending;
-    const playIcon='<path d="M6 4l13 8-13 8z"/>';
-    const pauseIcon='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+    let timer, finger, pending;
     // Preload the reverse sides while the first gift is visible.
     const faces=featured.map((gift,i)=>{
       const face=i===0 && origin ? origin.tile : document.createElement('span');
@@ -155,9 +146,7 @@ function createGuide(){
     let turn, midpoint;
     function schedule(delay=3800){
       clearTimeout(timer);
-      toggle.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');
-      toggle.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">'+(paused?playIcon:pauseIcon)+'</svg>';
-      if(!pending && !paused && !document.hidden && !intro.open && !suspended)
+      if(!pending && !reduce.matches && !document.hidden && !intro.open && !suspended)
         timer=setTimeout(()=>change(1),delay);
     }
     // Reserve the complete text layout, then reveal letters in reading order.
@@ -200,7 +189,6 @@ function createGuide(){
         else prev.animate([{opacity:1},{opacity:0}],{duration:620,fill:'forwards'}).onfinish=()=>prev.remove();
       }
       panel.style.setProperty('--beam',gift.color);
-      ticks.forEach((t,i)=>t.setAttribute('aria-current',String(i===slide)));
       record.innerHTML=`<header><div><h1 id="tourTitle" tabindex="-1">${esc(gift.title)}</h1><span class="issue">#${s.serial}</span></div>
         <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer" aria-label="Asking price ${gift.price} TON on Fragment, 15 December 2026">
          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4.6 4h14.8q2.4 0 1.1 2.2L12 21 3.5 6.2Q2.2 4 4.6 4ZM12 4v17"/></svg>${gift.price.toLocaleString('en-US')} TON</a></header>
@@ -349,9 +337,6 @@ function createGuide(){
     stage.append(faces[slide]);
     render();
     if(origin && !reduce.matches)liftTile();
-    for(const a of panel.querySelectorAll('[data-step]'))a.onclick=()=>change(Number(a.dataset.step),true);
-    ticks.forEach((t,i)=>t.onclick=()=>{if(slide!==i)change(i-slide,true)});
-    toggle.onclick=()=>{paused=!paused;schedule();pulse('light')};
     panel.addEventListener('touchstart',e=>{finger=e.touches[0];clearTimeout(timer)},{passive:true});
     panel.addEventListener('touchend',e=>{
       if(!finger)return;
@@ -366,6 +351,7 @@ function createGuide(){
     };
     const visibility=()=>schedule();
     const halt=()=>{pending?.finish();clearTimeout(timer)};
+    reduce.addEventListener('change',visibility);
     document.addEventListener('keydown',key);
     document.addEventListener('visibilitychange',visibility);
     document.addEventListener('editions-suspend',halt);
@@ -373,6 +359,7 @@ function createGuide(){
     schedule(3900);
     stopView=()=>{
       clearTimeout(timer);clearTimeout(midpoint);pending?.cancel();stage.getAnimations().forEach(a=>a.cancel());sky.remove();dialog.querySelector('.departing')?.remove();
+      reduce.removeEventListener('change',visibility);
       document.removeEventListener('keydown',key);
       document.removeEventListener('visibilitychange',visibility);
       document.removeEventListener('editions-suspend',halt);

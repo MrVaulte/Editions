@@ -198,9 +198,9 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   --pill-h:55px; --pill-gap:max(8px,calc(var(--bottom) + 4px));
 }
 .departing :is(.glyph,.focusHalo,.glassGift) { animation:none }
-#guide[data-page="1"] .tourFrame { z-index:2; padding-bottom:max(10px,calc(var(--bottom) + 5px)) }
+#guide[data-page="1"] .tourFrame { grid-template-rows:minmax(0,1fr) auto; z-index:2; padding-bottom:max(10px,calc(var(--bottom) + 5px)) }
 #guide[data-page="1"] .tourNext { margin-top:0; position:relative; border-radius:999px; animation:tourReveal .5s .3s var(--ease) both }
-#guide[data-page="1"] .tourBar { animation:softFade .65s both }
+#guide[data-page="1"] .tourBar { display:none }
 .exhibitLight,.exhibitLight div { position:absolute; inset:0; overflow:hidden; pointer-events:none }
 .exhibitLight { background:#020608 }
 .exhibitLight div {
@@ -218,7 +218,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 @keyframes softFade { from {opacity:0} to {opacity:1} }
 .showcase {
   width:100%; height:100%; min-height:356px; padding:0 var(--gutter); display:grid;
-  grid-template-rows:minmax(0,1fr) auto clamp(46px,7.3dvh,72px); align-items:center;
+  grid-template-rows:minmax(0,1fr) auto; align-items:center; padding-bottom:clamp(16px,3.8dvh,36px);
   touch-action:pan-y; user-select:none;
 }
 .exhibit { display:grid; height:100%; position:relative; place-items:center; min-height:0; container-type:size }
@@ -239,15 +239,6 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 }
 .giftFace.reverse { transform:rotateY(180deg) translateZ(.65px) }
 .giftFace img { width:71%; height:auto; object-fit:contain }
-.exhibit button,.playToggle {
-  position:absolute; display:grid; place-items:center; width:42px; height:42px;
-  background:linear-gradient(140deg,#ffffff1e,#ffffff07); border-radius:50%;
-  box-shadow:inset 0 1px 1px #fff3,inset 0 -1px 1px #fff2; z-index:1;
-  animation:softFade .6s .45s both;
-}
-.exhibit button:first-child { left:-5px }
-.exhibit button:last-child { right:-5px }
-.exhibit button:last-child svg { transform:rotate(180deg) }
 .glassDetails {
   position:relative; isolation:isolate; border-radius:clamp(25px,7.7vw,39px);
   padding:clamp(16px,2.7dvh,26px) clamp(17px,5.25vw,28px) clamp(14px,2.4dvh,24px);
@@ -283,14 +274,8 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 .record dd { gap:8px }
 .record dd > span:not(.inkRun) { font-size:.84em; color:white; font-weight:550; padding:3px 8px; border-radius:9px; background:rgb(var(--beam) / .29); box-shadow:inset 0 0 0 1px #ffffff10 }
 .record footer { animation:softFade .28s both; font-size:12px; color:#f1f7fcaa; margin-top:clamp(13px,2.25dvh,22px); text-align:center }
-.sequencer { display:flex; justify-content:center; align-items:center; position:relative; animation:softFade .5s .5s both }
-.ticks { display:flex }
-.ticks button { width:32px; height:44px; display:grid; place-items:center }
-.ticks i { width:22px; height:4px; background:#ffffff40; border-radius:4px; transition:background .3s }
-.ticks [aria-current=true] i { background:#fff }
-.playToggle { right:0; background:none; box-shadow:none; opacity:.85 }
 @media(max-height:700px){
-  .showcase { grid-template-rows:minmax(0,1fr) auto 44px }
+  .showcase { padding-bottom:14px }
   .glassDetails { padding:13px 16px }
   .record dl { gap:6px; margin-top:9px; padding-top:9px }
   .record footer { margin-top:8px; font-size:11px }
