@@ -202,7 +202,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 #guide[data-page="1"] .tourNext { margin-top:0; position:relative; border-radius:999px; animation:tourReveal .5s .3s var(--ease) both }
 #guide[data-page="1"] .tourBar { animation:softFade .65s both }
 .exhibitLight,.exhibitLight div { position:absolute; inset:0; overflow:hidden; pointer-events:none }
-.exhibitLight { background:#020608; animation:softFade .6s both }
+.exhibitLight { background:#020608 }
 .exhibitLight div {
   background:
    radial-gradient(ellipse 66% 33% at 50% 33%,rgb(var(--beam) / .64),transparent 91%),
@@ -281,8 +281,8 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 .record dl div,.record dd { padding:0; display:flex; align-items:center; justify-content:space-between }
 .record dt { color:#f1f7fcb0; text-transform:capitalize }
 .record dd { gap:8px }
-.record dd span { font-size:.84em; color:white; font-weight:550; padding:3px 8px; border-radius:9px; background:rgb(var(--beam) / .29); box-shadow:inset 0 0 0 1px #ffffff10 }
-.record footer { font-size:12px; color:#f1f7fcaa; margin-top:clamp(13px,2.25dvh,22px); text-align:center }
+.record dd > span:not(.inkRun) { font-size:.84em; color:white; font-weight:550; padding:3px 8px; border-radius:9px; background:rgb(var(--beam) / .29); box-shadow:inset 0 0 0 1px #ffffff10 }
+.record footer { animation:softFade .28s both; font-size:12px; color:#f1f7fcaa; margin-top:clamp(13px,2.25dvh,22px); text-align:center }
 .sequencer { display:flex; justify-content:center; align-items:center; position:relative; animation:softFade .5s .5s both }
 .ticks { display:flex }
 .ticks button { width:32px; height:44px; display:grid; place-items:center }
@@ -340,3 +340,30 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   .tourChoose { padding-top:2px }
   .tourChoose .modelSearch { margin:10px 0 7px }
 }
+
+/* The lift stays in viewport coordinates, independent of the two page layouts. */
+.liftRig { position:absolute; z-index:4; pointer-events:none; perspective:950px }
+.liftRig .specimen { width:100%; height:100% }
+.liftRig .giftFace { transform:translateZ(2px); box-shadow:inset 0 1px 3px #ffffff66,inset 0 -3px 4px #000b,0 12px 30px #0005 }
+.liftRig .giftFace.seal {
+  transform:rotateY(180deg) translateZ(2px);
+  background:radial-gradient(ellipse at 30% 0%,#364252,#131b27 48%,#03060a 90%);
+}
+.seal .epsilon { display:block; width:33%; height:39%; color:#e4ecfa; filter:drop-shadow(0 3px 6px #0008) }
+#guide.airborne .tourFrame { visibility:hidden; pointer-events:none }
+#guide.airborne .tourFrame * { animation:none!important }
+#guide.airborne .exhibitLight { animation:none }
+.typedInk { animation:inkOn 65ms linear backwards }
+@keyframes inkOn { from {opacity:0} to {opacity:1} }
+.struck::after {
+  content:""; pointer-events:none; position:absolute; width:min(73cqw,85cqh,295px); aspect-ratio:1;
+  border-radius:26%; box-shadow:0 0 20px rgb(var(--beam) / .78),inset 0 0 8px #fff3;
+  border:1px solid #e4fff5a8;
+  animation:pressure .55s cubic-bezier(.12,.52,.25,1) both;
+}
+@keyframes pressure {
+  0% { opacity:.9; transform:scale(.97) }
+  100% { opacity:0; transform:scale(1.43) }
+}
+@media(prefers-reduced-motion:reduce) { .struck::after { display:none } }
+.inkChip { animation:softFade .16s ease-out backwards }

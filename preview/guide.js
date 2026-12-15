@@ -4,7 +4,7 @@
 function createGuide(){
   const dialog=document.querySelector('#guide');
   const storageKey='editions.welcome.v1';
-  const revision=5;
+  const revision=6;
   let finished=false, page=0, slide=0, picks, filter='', stopView;
   // The serial, model, backdrop and symbol match t.me/nft/<slug>-<serial>.
   // Prices are listed asks on Fragment, checked 15 Dec 2026.
@@ -157,8 +157,37 @@ function createGuide(){
       clearTimeout(timer);
       toggle.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');
       toggle.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">'+(paused?playIcon:pauseIcon)+'</svg>';
-      if(!paused && !document.hidden && !intro.open && !suspended)
+      if(!pending && !paused && !document.hidden && !intro.open && !suspended)
         timer=setTimeout(()=>change(1),delay);
+    }
+    // Reserve the complete text layout, then reveal letters in reading order.
+    function typeDetails(first){
+      const step=first?24:15;
+      let delay=first?190:40;
+      for(const row of record.querySelectorAll('header, dl div')){
+        const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
+        const nodes=[];
+        while(walker.nextNode())if(walker.currentNode.data.trim())nodes.push(walker.currentNode);
+        for(const node of nodes){
+          const chip=node.parentElement.closest('.tonPrice, dd > span');
+          if(chip){
+            chip.style.animationDelay=Math.max(0,delay-70)+'ms';
+            chip.classList.add('inkChip');
+          }
+          const fragment=document.createElement('span');fragment.className='inkRun';
+          for(const char of node.data){
+            const glyph=document.createElement('span');
+            glyph.className='typedInk';
+            glyph.textContent=char;
+            glyph.style.animationDelay=delay+'ms';
+            fragment.append(glyph);
+            delay+=step;
+          }
+          node.replaceWith(fragment);
+        }
+        delay+=first?55:30;
+      }
+      record.querySelector('footer').style.animationDelay=delay+'ms';
     }
     function render(dir=0){
       const gift=featured[slide], s=gift.sample;
@@ -177,11 +206,11 @@ function createGuide(){
          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4.6 4h14.8q2.4 0 1.1 2.2L12 21 3.5 6.2Q2.2 4 4.6 4ZM12 4v17"/></svg>${gift.price.toLocaleString('en-US')} TON</a></header>
          <dl>${['model','backdrop','symbol'].map((key,i)=>`<div><dt>${key}</dt><dd>${esc(s[key])}<span>${gift.odds[i]}</span></dd></div>`).join('')}</dl>
          <footer>Asking price · Fragment · 15 Dec 2026</footer>`;
-      if(dir&&!reduce.matches)record.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:310,easing:'ease-out'});
+      if(!reduce.matches && (dir || fromWelcome))typeDetails(!dir);
     }
     function change(dir,manual=false){
       if(manual)pulse('light');
-      pending?.finish();
+      if(pending)return;
       turn?.finish();
       const last=slide, target=(last+dir+featured.length)%featured.length;
       const direction=Math.sign(dir);
@@ -218,19 +247,108 @@ function createGuide(){
       }
       schedule();
     }
+    // Keep the real collage tile above both pages until its bottom edge lands.
+    function liftTile(){
+      const box=stage.getBoundingClientRect();
+      const cx=box.left+box.width/2, cy=box.top+box.height/2;
+      const frame=document.createElement('div');
+      frame.className='liftRig';
+      frame.setAttribute('aria-hidden','true');
+      frame.style.cssText=`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+      const reverse=document.createElement('span');
+      reverse.className='giftFace reverse seal';
+      reverse.append(staticMark.cloneNode(true));
+      const exhibit=stage.parentElement;
+      const leaving=dialog.querySelector('.departing');
+      stage.append(reverse);
+      frame.append(stage);
+      dialog.append(frame);
+      dialog.classList.add('airborne');
+      const lift=480, hold=380, spin=1780, fall=310;
+      const total=lift+hold+spin+fall;
+      const hoverX=dialog.clientWidth/2-cx;
+      const hoverY=dialog.clientHeight*.47-cy;
+      const zoom=Math.min(1.15,dialog.clientWidth*.76/box.width);
+      const above=-Math.min(145,cy*.49);
+      const point=(x,y,k)=>`translate3d(${x}px,${y}px,0) scale(${k})`;
+      const pose=(z,x,y)=>`rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`;
+      const moves=[];
+      function animate(node,frames,duration=total,delay=0){
+        const motion=node.animate(frames,{duration,delay,fill:'both'});
+        moves.push(motion);
+        return motion;
+      }
+      const liftEnd=lift/total, spinStart=(lift+hold)/total, summit=1-fall/total;
+      const flight=animate(frame,[
+        {transform:point(origin.x-cx,origin.y-cy,origin.width/box.width),easing:'cubic-bezier(.15,.64,.27,1)'},
+        {transform:point(hoverX,hoverY,zoom),offset:liftEnd},
+        {transform:point(hoverX,hoverY-5,zoom),offset:spinStart,easing:'ease-in-out'},
+        {transform:point(hoverX,hoverY-17,zoom*.97),offset:.63,easing:'cubic-bezier(.33,.04,.25,1)'},
+        {transform:point(0,above,1),offset:summit,easing:'cubic-bezier(.53,0,.85,.58)'},
+        {transform:point(0,0,1)}
+      ]);
+      // Match the visible side explicitly. WebKit can paint a mirrored back
+      // when a child SVG or a filtered image creates its own compositing layer.
+      const tilt=[
+        {transform:pose(parseFloat(origin.angle),0,0),easing:'ease-out'},
+        {transform:pose(-3,-8,8),offset:liftEnd}
+      ];
+      for(let i=0;i<=90;i++){
+        const t=i/90, u=(1-Math.cos(t*Math.PI))/2;
+        tilt.push({transform:pose(-2+4*u,-6+13*u,-1080*u),offset:spinStart+(summit-spinStart)*t});
+      }
+      tilt.push({transform:pose(0,0,-1080),offset:1});
+      animate(stage,tilt);
+      const switches=Array.from({length:6},(_,i)=>{
+        const t=Math.acos(1-2*(90+180*i)/1080)/Math.PI;
+        return spinStart+(summit-spinStart)*t;
+      });
+      [faces[0],reverse].forEach((side,i)=>{
+        const frames=[0,...switches].map((offset,j)=>({
+          offset,opacity:Number(j%2===i),easing:'steps(1,end)'
+        }));
+        frames.push({offset:1,opacity:Number(i===0)});
+        animate(side,frames);
+      });
+      animate(leaving,[
+        {opacity:1,transform:'scale(1)'},{opacity:.46,transform:'scale(.96)',offset:.23},
+        {opacity:.33,transform:'scale(.94)',offset:.74},{opacity:0,transform:'scale(.88)'}
+      ],total-fall);
+      animate(leaving.querySelector('h1'),[{opacity:1},{opacity:0}],220);
+      animate(sky,[{opacity:0},{opacity:1}],690,total-fall-640);
+      function release(){
+        flight.onfinish=null;
+        moves.forEach(a=>a.cancel());
+        reverse.remove();leaving.remove();
+        exhibit.append(stage);
+        frame.remove();
+        dialog.classList.remove('airborne');
+        pending=null;
+      }
+      function land(withImpact){
+        release();
+        if(withImpact){
+          pulse('heavy');
+          exhibit.classList.add('struck');
+          panel.animate([
+            {transform:'translateY(0)'},{transform:'translateY(7px)',offset:.13},
+            {transform:'translateY(-3px)',offset:.36},{transform:'translateY(1px)',offset:.62},
+            {transform:'translateY(0)'}
+          ],{duration:285,easing:'ease-out'});
+          stage.animate([
+            {transform:'translateY(0)'},{transform:'translateY(-6px)',offset:.38},
+            {transform:'translateY(0)'}
+          ],{duration:215,easing:'ease-out'});
+        }
+        record.querySelector('h1').focus({preventScroll:true});
+        schedule(4650);
+      }
+      flight.onfinish=()=>land(true);
+      pending={finish:()=>land(false),cancel:release};
+    }
     stage.append(faces[slide]);
     render();
-    if(origin && !reduce.matches){
-      const box=stage.getBoundingClientRect();
-      const visual=stage;
-      const x=origin.x-box.left-box.width/2, y=origin.y-box.top-box.height/2;
-      pending=visual.animate([
-        {transform:`translate3d(${x}px,${y}px,0) rotate(${origin.angle}) scale(${origin.width/box.width})`},
-        {transform:'translate3d(0,2px,0) rotate(1deg) scale(1.035)',offset:.77},
-        {transform:'translate3d(0,0,0) rotate(0) scale(1)'}
-      ],{duration:825,easing:'cubic-bezier(.35,.05,.22,1)',fill:'backwards'});
-      pending.onfinish=()=>{pending=null;if(page===1)pulse('soft')};
-    }
+    if(origin && !reduce.matches)liftTile();
     for(const a of panel.querySelectorAll('[data-step]'))a.onclick=()=>change(Number(a.dataset.step),true);
     ticks.forEach((t,i)=>t.onclick=()=>{if(slide!==i)change(i-slide,true)});
     toggle.onclick=()=>{paused=!paused;schedule();pulse('light')};
@@ -247,7 +365,7 @@ function createGuide(){
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();change(e.key==='ArrowRight'?1:-1,true)}
     };
     const visibility=()=>schedule();
-    const halt=()=>clearTimeout(timer);
+    const halt=()=>{pending?.finish();clearTimeout(timer)};
     document.addEventListener('keydown',key);
     document.addEventListener('visibilitychange',visibility);
     document.addEventListener('editions-suspend',halt);
@@ -329,8 +447,6 @@ function createGuide(){
         leaving.setAttribute('aria-hidden','true');
         leaving.querySelector('h1').removeAttribute('id');
         dialog.append(leaving);
-        leaving.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.92)'}],
-          {duration:520,easing:'ease-out',fill:'both'}).onfinish=()=>leaving.remove();
       }
     }
     stopView?.();stopView=null;page=i;
@@ -342,7 +458,7 @@ function createGuide(){
     track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
     [welcome,discover,concierge,personalize][page](origin);
     body.scrollTop=0;
-    if(!intro.open)body.querySelector('h1').focus({preventScroll:true});
+    if(!intro.open && !dialog.classList.contains('airborne'))body.querySelector('h1').focus({preventScroll:true});
   }
   function close(commit){
     stopView?.();stopView=null;
