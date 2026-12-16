@@ -5,15 +5,11 @@ function createGuide(){
   const dialog=document.querySelector('#guide');
   const storageKey='editions.welcome.v1';
   const revision=6;
-  let finished=false, page=0, slide=0, picks, filter='', stopView;
+  let finished=false, page=0, picks, filter='', stopView;
   // The serial, model, backdrop and symbol match t.me/nft/<slug>-<serial>.
   // Prices are listed asks on Fragment, checked 15 Dec 2026.
-  const featured=[
-    {"slug":"heartlocket","color":"57 172 121","price":9999,"sample":{"serial":1284,"model":"White Wolf","backdrop":"Hunter Green","symbol":"Shinto Shrine"},"odds":["1%","1.2%","0.5%"]},
-    {"slug":"magicpotion","color":"214 65 130","price":140,"sample":{"serial":1780,"model":"Quicksilver","backdrop":"Raspberry","symbol":"Nice Ghost"},"odds":["2%","1.5%","2%"]},
-    {"slug":"lootbag","color":"232 163 58","price":350,"sample":{"serial":8106,"model":"White Pony","backdrop":"Pure Gold","symbol":"Heraldic Lily"},"odds":["1.5%","2%","0.5%"]},
-    {"slug":"electricskull","color":"127 147 188","price":777,"sample":{"serial":3040,"model":"Bone White","backdrop":"Roman Silver","symbol":"Coonskin Cap"},"odds":["4%","1.5%","0.4%"]}
-  ].map(item=>({...collectionBySlug.get(item.slug),...item}));
+  const gift={...collectionBySlug.get('heartlocket'),color:'57 172 121',price:9999,
+    sample:{serial:1284,model:'White Wolf',backdrop:'Hunter Green',symbol:'Shinto Shrine'},odds:['1%','1.2%','0.5%']};
   const track=dialog.querySelector('.tourTrack');
   const body=dialog.querySelector('.tourBody');
   const next=dialog.querySelector('.tourNext');
@@ -114,8 +110,7 @@ function createGuide(){
   }
   function discover(origin){
     const fromWelcome=Boolean(origin);
-    if(fromWelcome)slide=0;
-    body.innerHTML=`<section class="showcase" aria-label="Featured gifts" aria-roledescription="carousel">
+    body.innerHTML=`<section class="showcase" aria-label="White Wolf">
       <div class="exhibit">
         <div class="specimen"></div>
       </div>
@@ -128,31 +123,21 @@ function createGuide(){
     const sky=document.createElement('div');
     sky.className='exhibitLight';
     dialog.prepend(sky);
-    let timer, finger, pending;
-    // Preload the reverse sides while the first gift is visible.
-    const faces=featured.map((gift,i)=>{
-      const face=i===0 && origin ? origin.tile : document.createElement('span');
-      face.className='giftFace';
-      face.removeAttribute('style');
-      face.removeAttribute('data-impact');
-      face.dataset.token=gift.slug;
-      const image=face.querySelector('img')||new Image();
-      image.className='current'; image.draggable=false; image.alt='';
-      image.onerror=()=>{image.onerror=null;image.src='collage/'+gift.slug+'.png'};
-      image.src='highlights/'+gift.slug+'.png';
-      face.replaceChildren(image);
-      return face;
-    });
-    let turn, midpoint;
-    function schedule(delay=3800){
-      clearTimeout(timer);
-      if(!pending && !reduce.matches && !document.hidden && !intro.open && !suspended)
-        timer=setTimeout(()=>change(1),delay);
-    }
+    let pending;
+    const face=origin?.tile || document.createElement('span');
+    face.className='giftFace';
+    face.removeAttribute('style');
+    face.removeAttribute('data-impact');
+    face.dataset.token=gift.slug;
+    const image=face.querySelector('img')||new Image();
+    image.className='current'; image.draggable=false; image.alt='White Wolf';
+    image.onerror=()=>{image.onerror=null;image.src='collage/heartlocket.png'};
+    image.src='highlights/heartlocket.png';
+    face.replaceChildren(image);
     // Reserve the complete text layout, then reveal letters in reading order.
-    function typeDetails(first){
-      const step=first?24:15;
-      let delay=first?190:40;
+    function typeDetails(){
+      const step=24;
+      let delay=190;
       for(const row of record.querySelectorAll('header, dl div')){
         const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
         const nodes=[];
@@ -174,66 +159,31 @@ function createGuide(){
           }
           node.replaceWith(fragment);
         }
-        delay+=first?55:30;
+        delay+=55;
       }
       record.querySelector('footer').style.animationDelay=delay+'ms';
     }
-    function render(dir=0){
-      const gift=featured[slide], s=gift.sample;
+    function render(){
+      const s=gift.sample;
       const tint=document.createElement('div');
       tint.style.setProperty('--beam',gift.color);
-      sky.prepend(tint);
-      if(sky.children.length>1){
-        const prev=tint.nextElementSibling;
-        if(reduce.matches)prev.remove();
-        else prev.animate([{opacity:1},{opacity:0}],{duration:620,fill:'forwards'}).onfinish=()=>prev.remove();
-      }
+      sky.append(tint);
       panel.style.setProperty('--beam',gift.color);
       record.innerHTML=`<header><div><h1 id="tourTitle" tabindex="-1">${esc(gift.title)}</h1><span class="issue">#${s.serial}</span></div>
         <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer" aria-label="Asking price ${gift.price} TON on Fragment, 15 December 2026">
          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4.6 4h14.8q2.4 0 1.1 2.2L12 21 3.5 6.2Q2.2 4 4.6 4ZM12 4v17"/></svg>${gift.price.toLocaleString('en-US')} TON</a></header>
          <dl>${['model','backdrop','symbol'].map((key,i)=>`<div><dt>${key}</dt><dd>${esc(s[key])}<span>${gift.odds[i]}</span></dd></div>`).join('')}</dl>
          <footer>Asking price · Fragment · 15 Dec 2026</footer>`;
-      if(!reduce.matches && (dir || fromWelcome))typeDetails(!dir);
+      if(!reduce.matches && fromWelcome)typeDetails();
     }
-    function change(dir,manual=false){
-      if(manual)pulse('light');
-      if(pending)return;
-      turn?.finish();
-      const last=slide, target=(last+dir+featured.length)%featured.length;
-      const direction=Math.sign(dir);
-      const reveal=()=>{
-        if(slide===target)return;
-        slide=target;
-        render(direction);
-      };
-      if(reduce.matches){
-        stage.replaceChildren(faces[target]);
-        reveal();
-      }else{
-        // Show the reverse face at the edge of a single, continuous half-turn.
-        const back=faces[target];
-        back.classList.add('reverse');
-        stage.append(back);
-        const spin=stage.animate([
-          {transform:'rotateY(0deg)'},
-          {transform:'rotateY('+(-90*direction)+'deg) scale(.96)',offset:.5},
-          {transform:'rotateY('+(-180*direction)+'deg)'}
-        ],{duration:860,easing:'cubic-bezier(.42,.03,.58,.97)',fill:'forwards'});
-        record.animate([{opacity:1},{opacity:.55}],{delay:240,duration:190,easing:'ease-in'});
-        midpoint=setTimeout(reveal,430);
-        turn={finish(){
-          clearTimeout(midpoint);
-          spin.onfinish=null;
-          spin.cancel();
-          stage.replaceChildren(back);
-          back.classList.remove('reverse');
-          reveal();
-          turn=null;
-        }};
-        spin.onfinish=turn.finish;
+    function unbox(pop){
+      if(pop){
+        const shell=document.createElement('span');
+        shell.className='giftFace popShell';
+        stage.prepend(shell);
+        shell.onanimationend=()=>shell.remove();
       }
-      schedule();
+      face.classList.add('bareWolf');
     }
     // Keep the real collage tile above both pages until its bottom edge lands.
     function liftTile(){
@@ -291,7 +241,7 @@ function createGuide(){
         const t=Math.acos(1-2*(90+180*i)/1080)/Math.PI;
         return spinStart+(summit-spinStart)*t;
       });
-      [faces[0],reverse].forEach((side,i)=>{
+      [face,reverse].forEach((side,i)=>{
         const frames=[0,...switches].map((offset,j)=>({
           offset,opacity:Number(j%2===i),easing:'steps(1,end)'
         }));
@@ -329,66 +279,166 @@ function createGuide(){
           ],{duration:215,easing:'ease-out'});
         }
         record.querySelector('h1').focus({preventScroll:true});
-        schedule(4650);
+        unbox(withImpact && !reduce.matches);
       }
       flight.onfinish=()=>land(true);
       pending={finish:()=>land(false),cancel:release};
     }
-    stage.append(faces[slide]);
+    stage.append(face);
     render();
     if(origin && !reduce.matches)liftTile();
-    panel.addEventListener('touchstart',e=>{finger=e.touches[0];clearTimeout(timer)},{passive:true});
-    panel.addEventListener('touchend',e=>{
-      if(!finger)return;
-      const dx=e.changedTouches[0].clientX-finger.clientX, dy=e.changedTouches[0].clientY-finger.clientY;
-      finger=null;
-      if(Math.abs(dx)>36 && Math.abs(dx)>Math.abs(dy)*1.3)change(dx<0?1:-1,true);
-      else schedule();
-    },{passive:true});
-    panel.ontouchcancel=()=>{finger=null;schedule()};
-    const key=e=>{
-      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();change(e.key==='ArrowRight'?1:-1,true)}
-    };
-    const visibility=()=>schedule();
-    const halt=()=>{pending?.finish();clearTimeout(timer)};
-    reduce.addEventListener('change',visibility);
-    document.addEventListener('keydown',key);
-    document.addEventListener('visibilitychange',visibility);
+    else unbox(false);
+    const halt=()=>pending?.finish();
     document.addEventListener('editions-suspend',halt);
-    intro.addEventListener('close',visibility);
-    schedule(3900);
+    reduce.addEventListener('change',halt);
     stopView=()=>{
-      clearTimeout(timer);clearTimeout(midpoint);pending?.cancel();stage.getAnimations().forEach(a=>a.cancel());sky.remove();dialog.querySelector('.departing')?.remove();
-      reduce.removeEventListener('change',visibility);
-      document.removeEventListener('keydown',key);
-      document.removeEventListener('visibilitychange',visibility);
+      pending?.cancel();
+      sky.remove();
+      dialog.querySelector('.departing')?.remove();
       document.removeEventListener('editions-suspend',halt);
-      intro.removeEventListener('close',visibility);
+      reduce.removeEventListener('change',halt);
     };
   }
-  function concierge(){
-    const anchor=featured[slide], sample=anchor.sample;
-    const match=featured.find(x=>x!==anchor && x.sample.backdrop===sample.backdrop)
-      ||collections.find(x=>x.slug!==anchor.slug && (x.sample.backdrop===sample.backdrop || x.sample.symbol===sample.symbol));
-    const trait=match.sample.backdrop===sample.backdrop?'backdrop':'symbol';
-    body.innerHTML=`<div class="tourScene"><div class="tourStage">
-      <div class="tourDemo">
-        <button class="bubble" aria-label="Replay match">${icon('spark',32)}</button>
-        <div class="promptDemo">Find a match for ${esc(anchor.title)}.</div>
-        <div class="matchDemo">
-          <span class="thumb">${nftImage(match,'eager')}</span>
-          <div><strong>${esc(match.title)} #${match.sample.serial}</strong>
-          <small>Same ${esc(sample[trait])} ${trait}</small></div>
+  // Only the guide simulates sending. No Telegram or network requests.
+  function concierge(origin){
+    const prompt='Find me 3 more like this';
+    const ticks='<svg class="readTicks" width="17" height="13" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 7 4 4 9-9M9 10l1 1 9-9"/></svg>';
+    body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
+      <div class="chatHead">
+        <span class="starAvatar">${icon('spark',26)}</span>
+        <div><h1 id="tourTitle" tabindex="-1">Concierge</h1><small>Gift assistant</small></div>
+        <button class="replayChat" aria-label="Replay animation">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.8 7M4 4v6h6"/></svg>
+        </button>
+      </div>
+      <div class="chatThread">
+        <div class="chatAsk">Which gift should I look for?</div>
+        <div class="wolfPost">
+          <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
+          <strong>White Wolf</strong>
+          <small>Heart Locket #1284</small>${ticks}
         </div>
-      </div></div>
-      ${copy('Meet Concierge','Tap the sparkle on a gift to find others with a matching backdrop or symbol.')}
-      </div>`;
-    body.querySelector('.bubble').onclick=()=>{
+        <div class="chatSent">${prompt}${ticks}</div>
+      </div>
+      <div class="chatInput" aria-hidden="true"><span class="draft"></span><span class="sendDemo">${icon('send',20)}</span></div>
+    </section>`;
+    const chat=body.querySelector('.wolfChat');
+    const card=chat.querySelector('.wolfPost');
+    const art=chat.querySelector('img');
+    const draft=chat.querySelector('.draft');
+    const sent=chat.querySelector('.chatSent');
+    const input=chat.querySelector('.chatInput');
+    const replay=chat.querySelector('.replayChat');
+    let layer, timer, motions=[];
+    function clear(){
+      clearTimeout(timer);
+      motions.forEach(m=>{m.onfinish=null;m.cancel()});
+      motions=[];
+      layer?.remove();
+      layer=null;
+      replay.disabled=reduce.matches;
+      draft.textContent='';
+      input.classList.remove('composing');
+    }
+    function finish(){
+      clear();
+      chat.classList.add('delivered','sent');
+    }
+    function animate(el,frames,duration,delay=0,easing='cubic-bezier(.22,.7,.21,1)'){
+      const m=el.animate(frames,{duration,delay,easing,fill:'both'});
+      motions.push(m);
+      return m;
+    }
+    function compose(){
+      chat.classList.add('delivered');
+      animate(card,[{transform:'scale(.64)',opacity:0},{transform:'scale(1.035)',opacity:1,offset:.7},{transform:'none'}],420);
       pulse('light');
-      for(const el of body.querySelectorAll('.promptDemo,.matchDemo')){
-        for(const a of el.getAnimations()){a.currentTime=0;a.play()}
+      let n=0;
+      function type(){
+        input.classList.add('composing');
+        draft.textContent=prompt.slice(0,++n);
+        if(n<prompt.length)timer=setTimeout(type,prompt[n-1]===' '?105:54);
+        else timer=setTimeout(()=>{
+          const a=draft.getBoundingClientRect(), b=sent.getBoundingClientRect();
+          draft.textContent='';
+          input.classList.remove('composing');
+          chat.classList.add('sent');
+          animate(input.lastElementChild,[{transform:'scale(1)'},{transform:'scale(.8)'},{transform:'scale(1)'}],240);
+          animate(sent,[{transform:`translate(${a.left-b.left-12}px,${a.top-b.top-10}px) scale(.93)`,opacity:.45},
+            {transform:'none',opacity:1}],330).onfinish=finish;
+          pulse('soft');
+        },330);
       }
+      timer=setTimeout(type,480);
+    }
+    function pack(source){
+      clear();
+      if(reduce.matches){finish();return}
+      const start=source?.box || art.getBoundingClientRect();
+      chat.classList.remove('delivered','sent');
+      replay.disabled=true;
+      layer=document.createElement('div');
+      layer.className='mailFlight';
+      layer.setAttribute('aria-hidden','true');
+      layer.innerHTML=`<div class="mailRig">
+        <div class="mailBack"><div class="openFold"></div></div>
+        <div class="mailPocket"><div class="closedFold"></div><span class="wax"></span></div>
+      </div>`;
+      dialog.append(layer);
+      const rig=layer.firstElementChild, pocket=rig.lastElementChild;
+      pocket.querySelector('.wax').append(staticMark.cloneNode(true));
+      const wolf=source?.img || art.cloneNode();
+      wolf.className='mailWolf';
+      rig.insertBefore(wolf,pocket);
+      const box=rig.getBoundingClientRect(), target=art.getBoundingClientRect();
+      const cx=box.left+box.width/2, cy=box.top+box.height/2;
+      const move=(x,y,k,r=0)=>`translate3d(${x}px,${y}px,0) rotate(${r}deg) scale(${k})`;
+      const align=(rect,k)=>move(rect.left+rect.width/2-cx,rect.top+rect.height/2-cy,k);
+      const size=wolf.offsetWidth;
+      const high=Math.max(-box.width*.93,dialog.clientHeight*.13+size*.6-cy);
+      // The gift travels between the back and the front pocket. Fold only after it clears the rim.
+      animate(wolf,[
+        {transform:align(start,start.width/size),easing:'cubic-bezier(.16,.68,.32,1)'},
+        {transform:move(0,high,1.12,-7),offset:.39},
+        {transform:move(0,high-6,1.07,3),offset:.53,easing:'cubic-bezier(.5,0,.7,1)'},
+        {transform:move(0,4,.65),offset:.95,opacity:1},
+        {transform:move(0,4,.65),opacity:0}
+      ],1110,0,'linear');
+      for(const paper of [rig.firstElementChild,pocket]){
+        animate(paper,[{transform:move(0,box.height,.76,-8),opacity:0},{transform:move(0,0,1),opacity:1}],540,125);
+      }
+      animate(rig.querySelector('.openFold'),[{transform:'rotateX(0)'},{transform:'rotateX(-90deg)'}],155,1060,'ease-in');
+      animate(rig.querySelector('.closedFold'),[{transform:'rotateX(90deg)'},{transform:'rotateX(0)'}],180,1215);
+      animate(rig.querySelector('.wax'),[{opacity:0,transform:'scale(1.7)'},{opacity:1,transform:'scale(.91)'},{opacity:1,transform:'scale(1)'}],245,1330);
+      animate(rig,[
+        {transform:move(0,0,1)},{transform:move(-14,12,1.04,-8),offset:.28,easing:'ease-in'},
+        {transform:align(target,.36),opacity:1}
+      ],540,1620,'ease-out').onfinish=()=>{
+        layer.remove();layer=null;
+        replay.disabled=false;
+        compose();
+      };
+      if(source){
+        layer.prepend(source.scene);
+        animate(source.scene,[{opacity:1},{opacity:0}],540).onfinish=()=>source.scene.remove();
+        animate(chat,[{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],630,1410);
+        for(const control of [track.parentElement,next]){
+          animate(control,[{opacity:0,visibility:'hidden'},{opacity:1,visibility:'visible'}],360,1410);
+        }
+      }
+    }
+    replay.onclick=()=>pack();
+    const interrupt=finish;
+    document.addEventListener('editions-suspend',interrupt);
+    window.addEventListener('resize',interrupt);
+    reduce.addEventListener('change',interrupt);
+    stopView=()=>{
+      clear();
+      document.removeEventListener('editions-suspend',interrupt);
+      window.removeEventListener('resize',interrupt);
+      reduce.removeEventListener('change',interrupt);
     };
+    if(origin)pack(origin);else finish();
   }
   function personalize(){
     body.innerHTML=`<div class="tourChoose">
@@ -401,9 +451,10 @@ function createGuide(){
       next.textContent='Enter εditions'+(picks.size?' · '+picks.size:'');
     }
     function render(){
-      const items=collections.filter(x=>clean(x.title).includes(clean(filter)));
+      const items=[gift,...collections.filter(x=>x.slug!==gift.slug)]
+        .filter(x=>clean(x.title).includes(clean(filter)) || (x===gift && clean(gift.sample.model).includes(clean(filter))));
       grid.innerHTML=items.map(x=>`<button type="button" class="pick" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
-        <span class="art nft">${nftImage(x)}<i>${icon('check',16)}</i></span>
+        <span class="art nft">${x===gift?'<img class="pickWolf" src="highlights/heartlocket.png" alt="White Wolf">':nftImage(x)}<i>${icon('check',16)}</i></span>
         <span>${esc(x.title)}</span></button>`).join('') || '<p class="emptyModels">No collections found.</p>';
       grid.scrollTop=0;
     }
@@ -436,11 +487,23 @@ function createGuide(){
         dialog.append(leaving);
       }
     }
+    if(page===1 && i===2 && !reduce.matches && !dialog.classList.contains('airborne')){
+      const img=body.querySelector('.current');
+      const box=img.getBoundingClientRect();
+      const panel=body.querySelector('.showcase');
+      const p=panel.getBoundingClientRect();
+      const scene=document.createElement('div');
+      scene.className='mailDeparture';
+      panel.style.cssText+=`;position:absolute;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px`;
+      panel.querySelector('h1').removeAttribute('id');
+      scene.append(dialog.querySelector('.exhibitLight').cloneNode(true),panel);
+      origin={img,box,scene};
+    }
     stopView?.();stopView=null;page=i;
     dialog.dataset.page=i;
     backButton.hidden=i===0;
     skip.hidden=i===3;
-    next.textContent=['Get started','Continue','Choose favorites','Enter εditions'][i];
+    next.textContent=['Get started','Next','Choose favorites','Enter εditions'][i];
     track.setAttribute('aria-label','Step '+(i+1)+' of 4');
     track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
     [welcome,discover,concierge,personalize][page](origin);
@@ -463,7 +526,7 @@ function createGuide(){
     if(dialog.open)return;
     collage=null;
     picks=new Set([...saved].filter(slug=>collectionBySlug.has(slug)));
-    filter='';slide=0;
+    filter='';
     dialog.showModal();
     show(0);
   }
@@ -483,3 +546,4 @@ function createGuide(){
   }
   return {open,persist,welcomeName,firstRun};
 }
+
