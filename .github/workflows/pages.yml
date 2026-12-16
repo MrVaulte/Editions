@@ -1,0 +1,26 @@
+name: Deploy Editions
+on:
+  push:
+    branches: [main]
+    paths: ['preview/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: editions-production
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: test -s preview/index.html
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npx --yes wrangler@4 pages deploy preview --project-name editions-blackwater --branch main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
