@@ -7,7 +7,23 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const visible=new Set(), active=new Set();
   const guideDialog=document.querySelector('#guide');
-  let library, frame;
+  const android=/Android/i.test(navigator.userAgent) || window.Telegram?.WebApp?.platform==='android';
+  let library, frame, scrollTimer, scrolling=false;
+  if(android){
+    document.documentElement.classList.add('android');
+    // Keep the last painted frame during a fling. Reconcile visible tiles once at rest.
+    document.addEventListener('scroll',()=>{
+      if(!scrolling){
+        scrolling=true;
+        for(const tile of active)tile.player?.pause();
+      }
+      clearTimeout(scrollTimer);
+      scrollTimer=setTimeout(()=>{
+        scrolling=false;
+        schedule();
+      },140);
+    },{capture:true,passive:true});
+  }
   function getPlayer(){
     if(!library)library=new Promise((resolve,reject)=>{
       const script=document.createElement('script');
@@ -23,6 +39,7 @@
   }
   function sync(){
     frame=0;
+    if(scrolling && !intro.open && !suspended && !document.hidden && !reduced.matches)return;
     const surface=guideDialog.open?guideDialog:sheet.open?sheet:app;
     const playing=[];
     if(!reduced.matches && !suspended && !document.hidden && !intro.open){
@@ -32,10 +49,10 @@
       }
       // Prioritize fully visible cards, and limit concurrent canvas work in a WebView.
       playing.sort((a,b)=>b.ratio-a.ratio);
-      playing.splice(3);
+      playing.splice(android?1:3);
     }
     for(const tile of active)if(!playing.includes(tile))tile.stop();
-    playing.forEach((tile,index)=>{if(!active.has(tile))tile.start(index)});
+    playing.forEach((tile,index)=>{if(!active.has(tile))tile.start(index); else if(android && tile.resume)tile.resume()});
   }
   const visibility=new IntersectionObserver(entries=>{
     for(const {target,intersectionRatio} of entries){
@@ -55,6 +72,7 @@
     }
     stop(){
       active.delete(this);
+      this.resume=null;
       clearTimeout(this.timer);
       this.request?.abort();
       this.request=null;
@@ -76,16 +94,23 @@
         if(request.signal.aborted)return;
         const player=this.player=lottie.loadAnimation({
           container:this,renderer:'canvas',autoplay:false,loop:false,animationData:data,
-          rendererSettings:{dpr:Math.min(devicePixelRatio,2),preserveAspectRatio:'xMidYMid meet'}
+          rendererSettings:{dpr:Math.min(devicePixelRatio,android?1.5:2),preserveAspectRatio:'xMidYMid meet'}
         });
         player.setSubframe(false);
-        const play=()=>player.goToAndPlay(0,true);
+        const play=()=>{
+          if(request.signal.aborted)return;
+          if(!android)return player.goToAndPlay(0,true);
+          this.resume=()=>player.play();
+          player.goToAndStop(0,true);
+          if(!scrolling)player.play();
+        };
         player.addEventListener('DOMLoaded',()=>{
           if(request.signal.aborted)return;
           this.classList.add('ready');
           this.timer=setTimeout(play,index*230);
         });
         player.addEventListener('complete',()=>{
+          this.resume=null;
           if(!request.signal.aborted)this.timer=setTimeout(play,950+index*180);
         });
       }catch{
