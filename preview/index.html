@@ -21,6 +21,18 @@
       from { mask:url(#pen) }
       to { mask:none }
     }
+    /* Avoid repeatedly sampling moving cards behind translucent Android controls. */
+    .android :is(.serial,.detail .heart,#sheet,#guide .glassDetails,#guide .tourNext),
+    .android.tg-fullscreen #app::before {
+      -webkit-backdrop-filter:none !important;
+      backdrop-filter:none !important;
+    }
+    .android .serial,.android .detail .heart { background-color:#101421bd }
+    .android #sheet { background-color:#10141afa }
+    .android #guide .glassDetails { background-color:#071525db }
+    .android #guide:is([data-page="0"],[data-page="1"]) .tourNext { background-color:#273952e6 }
+    .android.tg-fullscreen #app::before { background:#090a0d }
+    .android .letters span { filter:none !important }
   </style>
   <script>
     // The browser preview works offline. Load the bridge only in a Mini App.
@@ -41,7 +53,7 @@
   <script defer src="artwork.js"></script>
   <script defer src="guide.js?v=21"></script>
   <script defer src="app.js?v=20"></script>
-  <script defer src="motion.js?v=11"></script>
+  <script defer src="motion.js?v=12"></script>
 </head>
 <body>
   <dialog id="intro" aria-label="εditions · Tap to skip">
