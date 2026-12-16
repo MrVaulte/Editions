@@ -319,13 +319,21 @@ function createGuide(){
     }
   });
   function concierge(origin){
-    const prompt='Find me 3 more like this';
-    // Public Telegram metadata confirms the White Wolf model and Roman Silver backdrop.
-    const match={serial:263,backdrop:'Roman Silver'};
+    const prompt='Find me one like this';
+    const match={serial:263,model:'White Wolf',backdrop:'Roman Silver',symbol:'Celtic Wolf'};
+    function post(item,incoming=false){
+      return `<a class="wolfPost${incoming?' wolfMatch':''}" ${giftLink(item.serial)}
+        aria-label="Open ${item.model}, Heart Locket #${item.serial}, ${item.backdrop}, ${item.symbol} in Telegram">
+        <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
+        <strong>${item.model}</strong>
+        <small>Heart Locket #${item.serial}</small>
+        <svg class="giftArrow" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
+      </a>`;
+    }
     body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
       <div class="chatHead">
         <button class="replayChat" aria-label="Replay Concierge demo">
-          <svg class="starAvatar" viewBox="31 21 42 42" fill="white" aria-hidden="true">
+          <svg class="starAvatar" viewBox="29 19 46 46" fill="white" aria-hidden="true">
             <g class="twinkles">
               <path d="M58 25C60 35 60 35 70 37C60 39 60 39 58 49C56 39 56 39 46 37C56 35 56 35 58 25Z"/>
               <path d="M43 40C44 47 45 48 52 49C45 50 44 51 43 58C42 51 41 50 34 49C41 48 42 47 43 40Z"/>
@@ -337,20 +345,12 @@ function createGuide(){
       </div>
       <div class="chatThread">
         <div class="exchange">
-          <a class="wolfPost" ${giftLink(gift.sample.serial)} style="--center:#8fae78;--edge:#4b825b">
-            <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
-            <strong>White Wolf</strong>
-            <small>Heart Locket #1284</small>
-          </a>
+          ${post(gift.sample)}
           <div class="chatSent">${prompt}</div>
-          <a class="wolfPost wolfMatch" ${giftLink(match.serial)} style="--center:#a3a8b5;--edge:#7c808a" aria-label="Open White Wolf #${match.serial} in Telegram">
-            <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
-            <strong>White Wolf</strong>
-            <small>Heart Locket #${match.serial}</small>
-          </a>
+          ${post(match,true)}
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
-            <p class="found">Same <b>White Wolf</b> model, this time on a <b>${match.backdrop}</b> backdrop.</p>
+            <p class="found">Here’s one in <b>${match.backdrop}</b>.</p>
           </div>
         </div>
       </div>
