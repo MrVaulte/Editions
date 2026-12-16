@@ -8,6 +8,20 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css?v=20">
   <link rel="stylesheet" href="guide.css?v=21">
+  <style>
+    /* Use SVG units for WebKit and retire the pen mask once the stroke finishes. */
+    #intro .ink { stroke-dasharray:2830 }
+    @keyframes write {
+      0% { stroke-dashoffset:2830; opacity:0 }
+      14% { opacity:1 }
+      100% { stroke-dashoffset:0; opacity:1 }
+    }
+    #intro .epsilon g { animation:finish-pen 1.98s steps(1,end) forwards }
+    @keyframes finish-pen {
+      from { mask:url(#pen) }
+      to { mask:none }
+    }
+  </style>
   <script>
     // The browser preview works offline. Load the bridge only in a Mini App.
     const telegramLaunch = /(?:^#|&)tgWebApp(?:Version|Data|Platform)=/.test(location.hash)
@@ -36,7 +50,7 @@
     <div class="wordmark"><span class="initial"><svg class="epsilon" viewBox="209 -5 826 968" aria-hidden="true">
       <defs>
         <mask id="pen" maskUnits="userSpaceOnUse" x="170" y="-80" width="930" height="1100">
-          <path class="ink" pathLength="1" d="M933 868 L933 658 Q795 839 582 839 C270 839 209 469 601 469 L761 469 L591 469 C195 469 194 68 618 68 Q787 68 955 144"
+          <path class="ink" d="M933 868 L933 658 Q795 839 582 839 C270 839 209 469 601 469 L761 469 L591 469 C195 469 194 68 618 68 Q787 68 955 144"
             transform="translate(0 930) scale(1 -1)" fill="none" stroke="#fff"
             stroke-width="294" stroke-linecap="round" stroke-linejoin="round"/>
         </mask>
