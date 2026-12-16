@@ -321,11 +321,11 @@ function createGuide(){
   function concierge(origin){
     const prompt='Find me 3 more like this';
     // Public Telegram metadata confirms the White Wolf model and Roman Silver backdrop.
-    const match={serial:263,backdrop:'Roman Silver',symbol:'Celtic Wolf'};
+    const match={serial:263,backdrop:'Roman Silver'};
     body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
       <div class="chatHead">
         <button class="replayChat" aria-label="Replay Concierge demo">
-          <svg class="starAvatar" viewBox="30 20 44 44" fill="white" aria-hidden="true">
+          <svg class="starAvatar" viewBox="31 21 42 42" fill="white" aria-hidden="true">
             <g class="twinkles">
               <path d="M58 25C60 35 60 35 70 37C60 39 60 39 58 49C56 39 56 39 46 37C56 35 56 35 58 25Z"/>
               <path d="M43 40C44 47 45 48 52 49C45 50 44 51 43 58C42 51 41 50 34 49C41 48 42 47 43 40Z"/>
@@ -343,16 +343,14 @@ function createGuide(){
             <small>Heart Locket #1284</small>
           </a>
           <div class="chatSent">${prompt}</div>
+          <a class="wolfPost wolfMatch" ${giftLink(match.serial)} style="--center:#a3a8b5;--edge:#7c808a" aria-label="Open White Wolf #${match.serial} in Telegram">
+            <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
+            <strong>White Wolf</strong>
+            <small>Heart Locket #${match.serial}</small>
+          </a>
           <div class="answer" aria-live="polite">
-            <div class="thinking" aria-label="Searching"><i></i><i></i><i></i></div>
-            <div class="found">
-              <p>I found one more <b>White Wolf</b> with a <b>${match.backdrop}</b> backdrop.</p>
-              <a class="wolfMatch" ${giftLink(match.serial)} aria-label="Open White Wolf #${match.serial} in Telegram">
-                <span class="silverArt"><img src="highlights/heartlocket.png" alt=""></span>
-                <span><strong>Heart Locket #${match.serial}</strong><small>White Wolf · ${match.symbol}</small></span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
-              </a>
-            </div>
+            <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
+            <p class="found">Same <b>White Wolf</b> model, this time on a <b>${match.backdrop}</b> backdrop.</p>
           </div>
         </div>
       </div>
@@ -375,7 +373,8 @@ function createGuide(){
     const sendButton=chat.querySelector('.sendDemo');
     const thread=chat.querySelector('.chatThread');
     const exchange=chat.querySelector('.exchange');
-    const found=chat.querySelector('.found');
+    const incoming=chat.querySelector('.wolfMatch');
+    const answer=chat.querySelector('.answer');
 
     let layer, timer, motions=[];
     // Use the animation clock for typing delays so a suspended WebView can pause them too.
@@ -395,7 +394,7 @@ function createGuide(){
     }
     function finish(){
       clear();
-      chat.classList.add('delivered','sent','waiting','answered','merged');
+      chat.classList.add('delivered','sent','matched','waiting','answered','merged');
       dialog.classList.add('chatReady');
       replay.disabled=reduce.matches;
       thread.scrollTop=thread.scrollHeight;
@@ -415,16 +414,20 @@ function createGuide(){
       if(shift)animate(exchange,[{transform:`translateY(${shift}px)`},{transform:'none'}],420);
     }
     function reply(){
-      advance('waiting');
+      advance('matched');
+      animate(incoming,[{transform:'translateY(12px) scale(.8)',opacity:0},
+        {transform:'scale(1.025)',opacity:1,offset:.74},{transform:'none'}],430);
       later(()=>{
-        advance('answered');
-        animate(found,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],380,110);
-        animate(found.querySelector('.wolfMatch'),[{opacity:0,transform:'scale(.88)'},{opacity:1,transform:'none'}],410,220);
+        advance('waiting');
         later(()=>{
-          chat.classList.add('merged');
-          later(finish,490);
-        },1150);
-      },970);
+          advance('answered');
+          animate(answer,[{transform:'scale(.94)',opacity:.5},{transform:'none',opacity:1}],330);
+          later(()=>{
+            chat.classList.add('merged');
+            later(finish,490);
+          },1050);
+        },1000);
+      },900);
     }
     function send(){
       if(sendButton.disabled)return;
@@ -462,7 +465,7 @@ function createGuide(){
       if(reduce.matches){finish();return}
       const start=source?.box || art.getBoundingClientRect();
       dialog.classList.remove('chatReady');
-      chat.classList.remove('delivered','sent','waiting','answered','merged');
+      chat.classList.remove('delivered','sent','matched','waiting','answered','merged');
       giftButton.disabled=true;
       replay.disabled=true;
       layer=document.createElement('div');
