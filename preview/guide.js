@@ -169,7 +169,7 @@ function createGuide(){
       tint.style.setProperty('--beam',gift.color);
       sky.append(tint);
       panel.style.setProperty('--beam',gift.color);
-      record.innerHTML=`<header><div><h1 id="tourTitle" tabindex="-1">${esc(gift.title)}</h1><span class="issue">#${s.serial}</span></div>
+      record.innerHTML=`<header><a ${giftLink(s.serial)}><h1 id="tourTitle" tabindex="-1">${esc(gift.title)}</h1><span class="issue">#${s.serial}</span></a>
         <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer" aria-label="Asking price ${gift.price} TON on Fragment, 15 December 2026">
          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4.6 4h14.8q2.4 0 1.1 2.2L12 21 3.5 6.2Q2.2 4 4.6 4ZM12 4v17"/></svg>${gift.price.toLocaleString('en-US')} TON</a></header>
          <dl>${['model','backdrop','symbol'].map((key,i)=>`<div><dt>${key}</dt><dd>${esc(s[key])}<span>${gift.odds[i]}</span></dd></div>`).join('')}</dl>
@@ -184,6 +184,13 @@ function createGuide(){
         shell.onanimationend=()=>shell.remove();
       }
       face.classList.add('bareWolf');
+      const link=document.createElement('a');
+      link.href=wolfUrl(gift.sample.serial);
+      link.dataset.tg='';
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.setAttribute('aria-label','Open White Wolf #1284 in Telegram');
+      face.append(link);
     }
     // Keep the real collage tile above both pages until its bottom edge lands.
     function liftTile(){
@@ -299,20 +306,26 @@ function createGuide(){
       reduce.removeEventListener('change',halt);
     };
   }
-  // The same local model is previewed on Heart Locket backdrop palettes from Gift Changes.
+  // Use native Telegram links when launched as a Mini App, and regular links on the web.
+  function wolfUrl(serial){return `https://t.me/nft/HeartLocket-${serial}`}
+  function giftLink(serial){
+    return `data-tg href="${wolfUrl(serial)}" target="_blank" rel="noopener noreferrer"`;
+  }
+  dialog.addEventListener('click',event=>{
+    const link=event.target.closest('a[data-tg]');
+    if(link && telegram?.isVersionAtLeast?.('6.1') && telegram.openTelegramLink){
+      event.preventDefault();
+      openGift(link.href);
+    }
+  });
   function concierge(origin){
     const prompt='Find me 3 more like this';
-    const choices=[
-      [gift.sample.backdrop,'#8fae78','#4b825b'],
-      ['Burgundy','#a35e66','#6d414a'],
-      ['Onyx Black','#4d5254','#313638']
-    ];
+    // Public Telegram metadata confirms the White Wolf model and Roman Silver backdrop.
+    const match={serial:263,backdrop:'Roman Silver',symbol:'Celtic Wolf'};
     body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
       <div class="chatHead">
         <button class="replayChat" aria-label="Replay Concierge demo">
-          <svg class="starAvatar" viewBox="0 0 96 84" fill="white" aria-hidden="true">
-            <path fill="#202327" stroke="#ffffff30" stroke-width="1.7"
-              d="M40 5H56C77 5 92 20 92 40S77 76 56 76H40Q29 76 21 70Q13 76 3 76Q14 70 10 54V40C10 20 23 5 40 5Z"/>
+          <svg class="starAvatar" viewBox="30 20 44 44" fill="white" aria-hidden="true">
             <g class="twinkles">
               <path d="M58 25C60 35 60 35 70 37C60 39 60 39 58 49C56 39 56 39 46 37C56 35 56 35 58 25Z"/>
               <path d="M43 40C44 47 45 48 52 49C45 50 44 51 43 58C42 51 41 50 34 49C41 48 42 47 43 40Z"/>
@@ -324,20 +337,21 @@ function createGuide(){
       </div>
       <div class="chatThread">
         <div class="exchange">
-          <div class="wolfPost" style="--center:${choices[0][1]};--edge:${choices[0][2]}">
+          <a class="wolfPost" ${giftLink(gift.sample.serial)} style="--center:#8fae78;--edge:#4b825b">
             <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
             <strong>White Wolf</strong>
             <small>Heart Locket #1284</small>
-          </div>
+          </a>
           <div class="chatSent">${prompt}</div>
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Searching"><i></i><i></i><i></i></div>
             <div class="found">
-              <p>Here’s <b>White Wolf</b> on three backdrops. The first matches yours.</p>
-              <div class="shortlist">${choices.map(([name,center,edge],i)=>`<div style="--center:${center};--edge:${edge}">
-                <span data-number="0${i+1}"><img src="highlights/heartlocket.png" alt="White Wolf"></span>
-                ${name}</div>`).join('')}
-              </div>
+              <p>I found one more <b>White Wolf</b> with a <b>${match.backdrop}</b> backdrop.</p>
+              <a class="wolfMatch" ${giftLink(match.serial)} aria-label="Open White Wolf #${match.serial} in Telegram">
+                <span class="silverArt"><img src="highlights/heartlocket.png" alt=""></span>
+                <span><strong>Heart Locket #${match.serial}</strong><small>White Wolf · ${match.symbol}</small></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+              </a>
             </div>
           </div>
         </div>
@@ -362,9 +376,7 @@ function createGuide(){
     const thread=chat.querySelector('.chatThread');
     const exchange=chat.querySelector('.exchange');
     const found=chat.querySelector('.found');
-    for(const thumb of found.querySelectorAll('img')){
-      thumb.onerror=()=>thumb.remove();
-    }
+
     let layer, timer, motions=[];
     // Use the animation clock for typing delays so a suspended WebView can pause them too.
     function later(callback,ms){
@@ -407,9 +419,7 @@ function createGuide(){
       later(()=>{
         advance('answered');
         animate(found,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],380,110);
-        found.querySelectorAll('.shortlist > div').forEach((el,i)=>{
-          animate(el,[{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'none'}],390,230+100*i);
-        });
+        animate(found.querySelector('.wolfMatch'),[{opacity:0,transform:'scale(.88)'},{opacity:1,transform:'none'}],410,220);
         later(()=>{
           chat.classList.add('merged');
           later(finish,490);
@@ -509,7 +519,6 @@ function createGuide(){
         animate(source.scene,[{opacity:1},{opacity:0}],540).onfinish=()=>source.scene.remove();
         animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],620,1030);
         animate(input,[{opacity:0,transform:'translateY(35px)'},{opacity:1,transform:'none'}],610,980);
-        animate(track.parentElement,[{opacity:0},{opacity:1}],370,900);
       }
     }
     replay.onclick=giftButton.onclick=()=>pack();
