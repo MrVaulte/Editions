@@ -126,6 +126,7 @@
     else schedule();
   });
   document.addEventListener('editions-suspend',()=>{for(const tile of active)tile.stop()});
+  document.addEventListener('editions-resume',schedule);
   reduced.addEventListener('change',schedule);
   window.addEventListener('resize',()=>{for(const tile of active)tile.player?.resize()});
   customElements.define('gift-motion',GiftMotion);

@@ -299,42 +299,43 @@ function createGuide(){
       reduce.removeEventListener('change',halt);
     };
   }
-  // A scripted guide. Only public model thumbnails load over the network.
+  // The same local model is previewed on Heart Locket backdrop palettes from Gift Changes.
   function concierge(origin){
     const prompt='Find me 3 more like this';
-    const choices=['Tuxedo Mask','Neptune','Golden'];
-    const ticks='<svg class="readTicks" width="16" height="12" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 7 4 4 9-9M9 10l1 1 9-9"/></svg>';
-    // Rotate three groups, not individual particles, on mobile.
-    const stars=Array.from({length:3},(_,ring)=>{
-      const dots=Array.from({length:36},(_,i)=>{
-        const angle=i*2.4+ring*1.9;
-        const radius=11+ring*8+9*Math.sin(angle*3+ring)+5*Math.cos(i*1.6);
-        const x=50+Math.cos(angle)*radius, y=50+Math.sin(angle)*radius;
-        return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(1+(i%7)*.23).toFixed(2)}" opacity="${.45+(i%6)*.11}"/>`;
-      }).join('');
-      return `<g>${dots}</g>`;
-    }).join('');
+    const choices=[
+      [gift.sample.backdrop,'#8fae78','#4b825b'],
+      ['Burgundy','#a35e66','#6d414a'],
+      ['Onyx Black','#4d5254','#313638']
+    ];
     body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
       <div class="chatHead">
         <button class="replayChat" aria-label="Replay Concierge demo">
-          <svg class="starAvatar" viewBox="0 0 100 100" fill="white" aria-hidden="true">${stars}</svg>
+          <svg class="starAvatar" viewBox="0 0 96 84" fill="white" aria-hidden="true">
+            <path fill="#202327" stroke="#ffffff30" stroke-width="1.7"
+              d="M40 5H56C77 5 92 20 92 40S77 76 56 76H40Q29 76 21 70Q13 76 3 76Q14 70 10 54V40C10 20 23 5 40 5Z"/>
+            <g class="twinkles">
+              <path d="M58 25C60 35 60 35 70 37C60 39 60 39 58 49C56 39 56 39 46 37C56 35 56 35 58 25Z"/>
+              <path d="M43 40C44 47 45 48 52 49C45 50 44 51 43 58C42 51 41 50 34 49C41 48 42 47 43 40Z"/>
+              <path d="M41 25Q42 29 46 30Q42 31 41 35Q40 31 36 30Q40 29 41 25Z"/>
+            </g>
+          </svg>
         </button>
         <h1 id="tourTitle" tabindex="-1">Concierge</h1>
       </div>
       <div class="chatThread">
         <div class="exchange">
-          <div class="wolfPost">
+          <div class="wolfPost" style="--center:${choices[0][1]};--edge:${choices[0][2]}">
             <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
             <strong>White Wolf</strong>
-            <small>Heart Locket #1284</small>${ticks}
+            <small>Heart Locket #1284</small>
           </div>
-          <div class="chatSent">${prompt}${ticks}</div>
+          <div class="chatSent">${prompt}</div>
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Searching"><i></i><i></i><i></i></div>
             <div class="found">
-              <p>These 3 <b>Heart Lockets</b> share White Wolf’s <b>1% model rarity</b>.</p>
-              <div class="shortlist">${choices.map((name,i)=>`<div>
-                <span data-number="0${i+1}"><img referrerpolicy="no-referrer" src="${modelArt(gift,name)}" alt=""></span>
+              <p>Here’s <b>White Wolf</b> on three backdrops. The first matches yours.</p>
+              <div class="shortlist">${choices.map(([name,center,edge],i)=>`<div style="--center:${center};--edge:${edge}">
+                <span data-number="0${i+1}"><img src="highlights/heartlocket.png" alt="White Wolf"></span>
                 ${name}</div>`).join('')}
               </div>
             </div>
@@ -360,14 +361,18 @@ function createGuide(){
     const sendButton=chat.querySelector('.sendDemo');
     const thread=chat.querySelector('.chatThread');
     const exchange=chat.querySelector('.exchange');
-    const answer=chat.querySelector('.answer');
     const found=chat.querySelector('.found');
     for(const thumb of found.querySelectorAll('img')){
       thumb.onerror=()=>thumb.remove();
     }
     let layer, timer, motions=[];
+    // Use the animation clock for typing delays so a suspended WebView can pause them too.
+    function later(callback,ms){
+      timer=animate(chat,[],ms);
+      timer.onfinish=callback;
+    }
     function clear(){
-      clearTimeout(timer);
+      timer?.cancel();
       motions.forEach(m=>{m.onfinish=null;m.cancel()});
       motions=[];
       layer?.remove();
@@ -386,6 +391,7 @@ function createGuide(){
     function animate(el,frames,duration,delay=0,easing='cubic-bezier(.22,.7,.21,1)'){
       const m=el.animate(frames,{duration,delay,easing,fill:'both'});
       motions.push(m);
+      if(suspended)m.pause();
       return m;
     }
     // Keep the thread bottom-aligned while each new message displaces the previous one.
@@ -398,21 +404,21 @@ function createGuide(){
     }
     function reply(){
       advance('waiting');
-      timer=setTimeout(()=>{
+      later(()=>{
         advance('answered');
         animate(found,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],380,110);
         found.querySelectorAll('.shortlist > div').forEach((el,i)=>{
           animate(el,[{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'none'}],390,230+100*i);
         });
-        timer=setTimeout(()=>{
+        later(()=>{
           chat.classList.add('merged');
-          timer=setTimeout(finish,490);
+          later(finish,490);
         },1150);
       },970);
     }
     function send(){
       if(sendButton.disabled)return;
-      clearTimeout(timer);
+      timer?.cancel();
       sendButton.disabled=giftButton.disabled=true;
       const a=draft.getBoundingClientRect();
       draft.textContent='';
@@ -422,7 +428,7 @@ function createGuide(){
       // The parent also moves up by one bubble height during delivery.
       const b=sent.getBoundingClientRect();
       animate(sent,[{transform:`translate(${a.left-b.left-12}px,${a.top-b.top-10}px) scale(.93)`,opacity:.45},
-        {transform:'none',opacity:1}],400).onfinish=()=>{timer=setTimeout(reply,280)};
+        {transform:'none',opacity:1}],400).onfinish=()=>{later(reply,280)};
       pulse('soft');
     }
     function compose(){
@@ -434,12 +440,12 @@ function createGuide(){
       function type(){
         input.classList.add('composing');
         draft.textContent=prompt.slice(0,++n);
-        if(n<prompt.length)timer=setTimeout(type,prompt[n-1]===' '?105:54);
+        if(n<prompt.length)later(type,prompt[n-1]===' '?105:54);
         else {
-          timer=setTimeout(send,480);
+          later(send,480);
         }
       }
-      timer=setTimeout(type,480);
+      later(type,480);
     }
     function pack(source){
       clear();
@@ -462,10 +468,10 @@ function createGuide(){
       const liner=rig.querySelector('.openFold');
       liner.innerHTML=`<svg viewBox="0 0 320 147" preserveAspectRatio="none" aria-hidden="true">
         <defs><pattern id="lining" width="26" height="26" patternUnits="userSpaceOnUse">
-          <path d="M13 0 26 13 13 26 0 13Z" stroke="#cadbf5" stroke-opacity=".22" stroke-width=".75" fill="none"/>
-          <path d="m13 8 1.2 3.8L18 13l-3.8 1.2L13 18l-1.2-3.8L8 13l3.8-1.2Z" fill="#d2e3ff" opacity=".65"/>
+          <path d="M13 0 26 13 13 26 0 13Z" stroke="#dbdbdb" stroke-opacity=".22" stroke-width=".75" fill="none"/>
+          <path d="m13 8 1.2 3.8L18 13l-3.8 1.2L13 18l-1.2-3.8L8 13l3.8-1.2Z" fill="#e7e7e7" opacity=".65"/>
         </pattern></defs>
-        <path d="M5 147V133L151 19Q160 12 169 19L315 133V147" fill="url(#lining)" stroke="#d7e4ff" stroke-width="2"/>
+        <path d="M5 147V133L151 19Q160 12 169 19L315 133V147" fill="url(#lining)" stroke="#ededed" stroke-width="2"/>
       </svg>`;
       const wolf=source?.img || art.cloneNode();
       wolf.className='mailWolf';
@@ -501,23 +507,27 @@ function createGuide(){
       if(source){
         layer.prepend(source.scene);
         animate(source.scene,[{opacity:1},{opacity:0}],540).onfinish=()=>source.scene.remove();
-        animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],720,440);
+        animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],620,1030);
         animate(input,[{opacity:0,transform:'translateY(35px)'},{opacity:1,transform:'none'}],610,980);
         animate(track.parentElement,[{opacity:0},{opacity:1}],370,900);
       }
     }
     replay.onclick=giftButton.onclick=()=>pack();
     sendButton.onclick=send;
-    const interrupt=finish;
-    document.addEventListener('editions-suspend',interrupt);
-    window.addEventListener('resize',interrupt);
-    reduce.addEventListener('change',interrupt);
+    const pause=()=>motions.forEach(m=>{if(m.playState==='running')m.pause()});
+    const resume=()=>motions.forEach(m=>{if(m.playState==='paused')m.play()});
+    const resize=()=>{if(layer && !suspended && !document.hidden)finish()};
+    document.addEventListener('editions-suspend',pause);
+    document.addEventListener('editions-resume',resume);
+    window.addEventListener('resize',resize);
+    reduce.addEventListener('change',finish);
     stopView=()=>{
       clear();
       dialog.classList.remove('chatReady');
-      document.removeEventListener('editions-suspend',interrupt);
-      window.removeEventListener('resize',interrupt);
-      reduce.removeEventListener('change',interrupt);
+      document.removeEventListener('editions-suspend',pause);
+      document.removeEventListener('editions-resume',resume);
+      window.removeEventListener('resize',resize);
+      reduce.removeEventListener('change',finish);
     };
     if(origin)pack(origin);else finish();
   }
@@ -627,4 +637,3 @@ function createGuide(){
   }
   return {open,persist,welcomeName,firstRun};
 }
-

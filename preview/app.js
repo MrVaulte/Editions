@@ -358,7 +358,7 @@ function playIntro(){
   document.body.prepend(intro);
   intro.showModal();
   measureFlight();
-  // Reset even when a suspended WebView resumes with the previous frame cached.
+  // Start at zero on first launch or explicit replay.
   for(const a of intro.getAnimations({subtree:true})) a.currentTime=0;
   // With reduced motion the mark stays still. Also recover if animationend is lost.
   introTimeout=setTimeout(finishIntro,reducedMotion.matches ? 1250 : 6300);
@@ -459,6 +459,7 @@ function prepareWindow(){
   }
 }
 function suspend(){
+  if(suspended)return;
   suspended=true;
   document.dispatchEvent(new Event('editions-suspend'));
   cancelRetry();
@@ -466,8 +467,9 @@ function suspend(){
 function resume(){
   if(!suspended || document.hidden || telegram?.isActive===false) return;
   suspended=false;
-  playIntro();
+  // Telegram restores the same WebView when a minimized app is expanded.
   prepareWindow();
+  document.dispatchEvent(new Event('editions-resume'));
 }
 function connectTelegram(){
   if(telegram || !window.Telegram?.WebApp) return;
