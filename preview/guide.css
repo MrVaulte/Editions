@@ -241,7 +241,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   -webkit-mask-composite:xor; mask-composite:exclude;
 }
 @keyframes glassIn { from {opacity:0; transform:translateY(50px) scale(.93)} to {opacity:1;transform:none} }
-.record { display:grid; gap:clamp(9px,1.55dvh,15px); min-width:0 }
+.record { min-width:0 }
 .record h1 {
   font-size:clamp(19px,5.7vw,26px); text-align:center; line-height:1.16;
   white-space:nowrap; letter-spacing:-.045em;
@@ -264,7 +264,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   box-shadow:inset 0 0 0 1px #ffffff10;
 }
 .tonPrice {
-  display:grid; place-items:center; min-height:clamp(44px,6.1dvh,54px);
+  display:grid; place-items:center; margin-top:clamp(11px,1.8dvh,18px); min-height:clamp(42px,5.7dvh,50px);
   border-radius:999px; white-space:nowrap; text-decoration:none;
   color:#f7fff9; font-size:clamp(16px,4.35vw,19px); font-weight:600; letter-spacing:-.025em;
   background:linear-gradient(145deg,#ffffff19,#ffffff04 60%,#ffffff10),rgb(var(--beam) / .14);
@@ -342,68 +342,12 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 }
 .pick .art .pickWolf { object-fit:contain; padding:12%; background:radial-gradient(circle,#478f76,#0b352f) }
 
-/* Separate layers let the wolf slip between the lined back and the front pocket. */
-.mailFlight,.mailDeparture { position:absolute; inset:0; pointer-events:none; overflow:hidden }
-.mailFlight { z-index:4 }
-.mailRig {
-  position:absolute; width:min(63vw,34dvh,275px); aspect-ratio:1.55; left:50%; top:55%;
-  transform-origin:center; translate:-50% -50%; display:grid; place-items:center;
-}
-.mailWolf { position:absolute; width:60%; height:auto; filter:drop-shadow(0 6px 6px #0005) }
-.mailBack,.mailPocket { position:absolute; inset:0; border-radius:5% / 8%; perspective:780px }
-.mailBack {
-  perspective-origin:50% 0;
-  box-shadow:0 25px 48px -12px #000d,0 0 90px #8c8c8c48,inset 0 2px 6px #080808;
-  background:linear-gradient(#343434,#141414 56%); border:2px solid #dedede;
-}
-.openFold,.closedFold { position:absolute; width:100%; height:72%; left:0 }
-.openFold {
-  bottom:99%; transform-origin:bottom; clip-path:polygon(0 100%,0 87%,47% 3%,50% 1%,53% 3%,100% 87%,100% 100%);
-  background:linear-gradient(180deg,#fbfbfb,#b7b7b7);
-}
-.openFold::before {
-  content:""; position:absolute; inset:0; clip-path:polygon(1% 100%,1% 90%,50% 8%,99% 90%,99% 100%);
-  background:radial-gradient(at 48% 0%,#5b5b5b,#292929 80%,#121212);
-}
-.openFold svg { position:absolute; width:100%; height:100% }
-.mailPocket { perspective-origin:50% 0 }
-.mailPocket::before,.mailPocket::after,.closedFold::before,.closedFold::after {
-  content:""; position:absolute; inset:0; border-radius:inherit;
-}
-.mailPocket::before {
-  background:linear-gradient(32deg,#929292,transparent 30%),linear-gradient(-32deg,#989898,transparent 32%),
-    linear-gradient(110deg,#f9f9f9,#c2c2c2 47%,#dadada 68%,#fbfbfb);
-  box-shadow:inset 0 -3px 4px #39393966,inset 0 0 2px white;
-  clip-path:polygon(0 0,50% 60%,100% 0,100% 100%,0 100%);
-}
-.mailPocket::after {
-  background:linear-gradient(170deg,#bfbfbf 5%,#fafafa 77%,#dfdfdf);
-  box-shadow:inset 0 -2px 2px #8f8f8f;
-  clip-path:polygon(0 100%,0 94%,48% 39%,52% 39%,100% 94%,100% 100%);
-}
-.closedFold {
-  top:0; transform-origin:top; z-index:1; border-radius:12px;
-  filter:drop-shadow(0 6px 4px #29292945) drop-shadow(0 1px 1px #64646450);
-}
-.closedFold::before,.closedFold::after {
-  clip-path:polygon(0 0,100% 0,100% 10%,53% 88%,50% 90%,47% 88%,0 10%);
-}
-.closedFold::before { background:linear-gradient(160deg,#fff,#f0f0f0 50%,#c2c2c2) }
-.closedFold::after {
-  inset:1px 1% 7%; background:linear-gradient(158deg,#fbfbfb,#dfdfdf 64%,#f9f9f9);
-  border-top:1px solid white;
-}
-.wax {
-  position:absolute; left:39%; top:45%; width:22%; aspect-ratio:1; z-index:2; display:grid; place-items:center;
-  border-radius:49% 53% 46% 52%; color:#fafafa; background:conic-gradient(from 25deg,#202020,#7d7d7d,#0f0f0f,#414141,#0f0f0f,#919191,#202020);
-  box-shadow:0 6px 7px #13131377,0 2px 2px #171717,inset 0 1px 1px #ffffff90;
-}
-.wax::before {
-  content:""; position:absolute; inset:8%; border-radius:50%; border:1px solid #acacac;
-  background:radial-gradient(at 26% 5%,#5c5c5c,#1c1c1c 55%,#090909);
-  box-shadow:inset 0 2px 3px #070707,0 1px 1px #090909;
-}
-.wax svg { position:relative; width:38%; height:46%; filter:drop-shadow(0 2px 1px #000) }
+/* The same wolf gets its glass tile back on the way to the composer. */
+.giftFlight,.giftDeparture { position:absolute; inset:0; pointer-events:none; overflow:hidden }
+.giftFlight { z-index:4 }
+.travelTile { position:absolute; aspect-ratio:1; display:grid; place-items:center }
+.travelTile .giftFace { transform:none }
+.travelWolf { position:relative; width:71%; height:auto; filter:drop-shadow(0 3px 4px #0009) }
 
 /* Keep the header and composer still as the conversation grows upward. */
 .dockLogo { transition:transform .65s cubic-bezier(.58,.04,.32,1),opacity .5s }
@@ -499,7 +443,8 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   box-shadow:inset 0 1px 1px #fff2,inset 0 0 0 1px #ffffff14,0 3px 10px #0002;
 }
 .chatSent { padding:10px 16px; background:linear-gradient(147deg,#ffffff25,#ffffff08),#242724 }
-.wolfChat:not(.delivered) .wolfPost { visibility:hidden }
+.wolfChat:not(.sent) .wolfPost { visibility:hidden; pointer-events:none }
+.wolfChat.sending .chatThread { overflow:visible; z-index:1; pointer-events:none }
 .wolfChat:not(.matched) .wolfMatch,.wolfChat:not(.sent) .chatSent,.wolfChat:not(.waiting) .answer,.wolfChat:not(.answered) .found,.answered .thinking { display:none }
 .wolfMatch { align-self:flex-start; margin-top:clamp(10px,calc(12dvh - 63px),54px); transform-origin:bottom left }
 .answer {
@@ -523,15 +468,43 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   box-shadow:inset 0 1px 1px #ffffff66,inset 0 0 0 1px #e8e8e826,inset 0 -1px 2px #d6d6d628,0 8px 22px #0003;
 }
 .chatInput button { width:var(--size); flex:none }
-.typeGlass { position:absolute; inset:0 calc(var(--size) + 9px); padding:0 clamp(10px,3.7vw,18px); justify-items:start; font-size:clamp(12px,3.65vw,16px); letter-spacing:-.02em; transition:inset .44s ease-in-out }
+.typeGlass {
+  position:absolute; inset:0 calc(var(--size) + 9px); padding:0 12px;
+  font-size:clamp(12px,3.65vw,16px); letter-spacing:-.02em;
+  justify-items:start;
+}
+.fieldTint {
+  position:absolute; inset:0; opacity:0; border-radius:inherit;
+  background:linear-gradient(115deg,#4b825b,#31593f);
+  box-shadow:inset 0 1px 1px #fff6,inset 0 0 0 1px #fff2;
+}
+.attachment {
+  position:absolute; left:7px; width:calc(var(--size) - 14px); aspect-ratio:1;
+  top:7px; display:grid; place-items:center; border-radius:26%; visibility:hidden;
+  background:radial-gradient(ellipse at 50% 30%,#8fae78,#4b825b);
+  box-shadow:inset 0 1px 1px #fff7,0 1px 4px #0004;
+}
+.attachment .giftFace { transform:none; box-shadow:inset 0 1px 1px #fff5 }
+.attachment img { position:relative; width:86%; height:auto; filter:drop-shadow(0 2px 2px #0004) }
+.attached .attachment { visibility:visible }
+.draft { position:relative; white-space:nowrap }
+.attached .typeGlass { padding-inline:var(--size) 6px }
 .draft:empty::before { content:"Message"; color:#bababa }
+.attached .draft:empty::before { content:"" }
 .composing .draft::after { content:""; display:inline-block; width:2px; height:1em; background:white; vertical-align:-.13em; margin-left:2px }
-.chatInput .sendDemo { background:linear-gradient(135deg,#fff,#dfdfdf); color:#101010 }
+.chatInput button svg { width:52%; overflow:visible; filter:drop-shadow(0 0 3px #ffffff90) }
+.chatInput .sendDemo svg { width:54%; transform-origin:center; filter:drop-shadow(0 0 2px #ffffff9e) }
+.chatInput .sendDemo:enabled { box-shadow:inset 0 1px 1px #fff9,inset 0 0 0 1px #fff4,0 0 15px #ffffff23 }
+.chatInput button:disabled { cursor:default; opacity:1 }
+@media(max-width:359px) {
+  .typeGlass { font-size:11.5px; inset-inline:calc(var(--size) + 6px) }
+  .attached .typeGlass { padding-left:calc(var(--size) - 3px) }
+}
 .merged .giftDemo { animation:joinLeft .42s ease-in both }
 .merged .sendDemo { animation:joinRight .42s ease-in both }
 @keyframes joinLeft { to { transform:translateX(110%) scale(.6);opacity:0 } }
 @keyframes joinRight { to { transform:translateX(-110%) scale(.6);opacity:0 } }
-.merged .typeGlass { inset-inline:0 }
+.merged .typeGlass { inset-inline:0; transition:inset .44s ease-in-out }
 .merged .draft { opacity:0; transition:opacity .15s }
 #guide[data-page="2"] .tourNext {
   position:absolute; bottom:var(--foot); left:calc(var(--side) + var(--left)); right:calc(var(--side) + var(--right));

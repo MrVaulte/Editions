@@ -173,9 +173,9 @@ function createGuide(){
             <dt>${key}<span class="traitArrow" aria-hidden="true">→</span></dt>
             <dd>${esc(s[key])}<span class="rarity">${gift.odds[i]}</span></dd>
           </div>`).join('')}</dl>
-        </div>
-        <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer"
-          title="Asking price on Fragment · 15 Dec 2026" aria-label="${price}, asking price on Fragment, 15 December 2026">${price}</a>`;
+          <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer"
+            title="Asking price on Fragment · 15 Dec 2026" aria-label="${price}, asking price on Fragment, 15 December 2026">${price}</a>
+        </div>`;
       if(!reduce.matches && fromWelcome)typeDetails();
     }
     function unbox(pop){
@@ -358,16 +358,31 @@ function createGuide(){
       </div>
       <div class="chatInput">
         <button class="giftDemo" aria-label="Replay gift delivery">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7.5" width="20" height="5" rx="1.5"/><path d="M4 13v6.5q0 1.5 1.5 1.5h13q1.5 0 1.5-1.5V13M12 7.5V21M12 7.5C11 1 5 1 5 4.8q0 2.7 4 2.7M12 7.5C13 1 19 1 19 4.8q0 2.7-4 2.7"/></svg>
+          <svg viewBox="460 210 616 604" fill="none" stroke="currentColor" stroke-width="29" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M768 394C722 179 560 243 579 326C587 365 635 394 684 394M768 394C814 179 976 243 957 326C949 365 901 394 852 394"/>
+            <rect x="499" y="394" width="537" height="118" rx="43"/>
+            <path d="M537 512V716Q537 776 597 776H938Q998 776 998 716V512M728 394V776M808 394V776"/>
+          </svg>
         </button>
-        <div class="typeGlass" aria-hidden="true"><span class="draft"></span></div>
-        <button class="sendDemo" aria-label="Send demo message">${icon('send',22)}</button>
+        <div class="typeGlass" aria-hidden="true">
+          <span class="fieldTint"></span>
+          <span class="attachment"><span class="giftFace"></span><img src="highlights/heartlocket.png" alt=""></span>
+          <span class="draft"></span>
+        </div>
+        <button class="sendDemo" aria-label="Send demo message" disabled>
+          <svg viewBox="454 385 420 420" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M510 546 776 428C814 410 856 444 841 489L761 731C752 760 716 772 689 753L651 726 617 757C600 773 573 763 575 738L580 682Q581 671 572 667L506 635C470 619 468 565 510 546Z
+              M521 577C510 582 510 597 521 602L593 640 742 528C746 525 750 529 746 533L628 671Q617 683 615 698L609 727 642 690Q648 683 657 690L708 725Q723 735 728 718L808 477Q815 451 790 459Z"/>
+          </svg>
+        </button>
       </div>
     </section>`;
     const chat=body.querySelector('.wolfChat');
     const card=chat.querySelector('.wolfPost');
     const art=card.querySelector('img');
     const draft=chat.querySelector('.draft');
+    const attachment=chat.querySelector('.attachment');
+    const tint=chat.querySelector('.fieldTint');
     const sent=chat.querySelector('.chatSent');
     const input=chat.querySelector('.chatInput');
     const replay=chat.querySelector('.replayChat');
@@ -391,12 +406,13 @@ function createGuide(){
       layer?.remove();
       layer=null;
       draft.textContent='';
-      input.classList.remove('composing');
+      input.classList.remove('attached','composing');
+      chat.classList.remove('sending');
       sendButton.disabled=true;
     }
     function finish(){
       clear();
-      chat.classList.add('delivered','sent','matched','waiting','answered','merged');
+      chat.classList.add('sent','matched','waiting','answered','merged');
       dialog.classList.add('chatReady');
       replay.disabled=reduce.matches;
       thread.scrollTop=thread.scrollHeight;
@@ -431,106 +447,110 @@ function createGuide(){
         },1000);
       },900);
     }
+    // Fly the attachment and completed draft to their final positions in a single send.
     function send(){
-      if(sendButton.disabled)return;
+      if(sendButton.disabled || draft.textContent!==prompt)return;
       timer?.cancel();
       sendButton.disabled=giftButton.disabled=true;
-      const a=draft.getBoundingClientRect();
+      const thumb=attachment.getBoundingClientRect(), textBox=draft.getBoundingClientRect();
+      input.classList.remove('composing','attached');
       draft.textContent='';
-      input.classList.remove('composing');
-      advance('sent');
-      sendButton.animate([{transform:'scale(1)'},{transform:'scale(.78)'},{transform:'scale(1)'}],240);
-      // The parent also moves up by one bubble height during delivery.
-      const b=sent.getBoundingClientRect();
-      animate(sent,[{transform:`translate(${a.left-b.left-12}px,${a.top-b.top-10}px) scale(.93)`,opacity:.45},
-        {transform:'none',opacity:1}],400).onfinish=()=>{later(reply,280)};
+      chat.classList.add('sent','sending');
+      thread.scrollTop=thread.scrollHeight;
+      const target=card.getBoundingClientRect(), bubble=sent.getBoundingClientRect();
+      const dx=thumb.left+thumb.width/2-target.left-target.width/2;
+      const dy=thumb.top+thumb.height/2-target.top-target.height/2;
+      animate(sendButton.querySelector('svg'),[
+        {transform:'scale(1)'},{transform:'scale(.72)'},{transform:'translate(4px,-4px)'},{transform:'none'}
+      ],350);
+      animate(tint,[{opacity:1},{opacity:0}],300);
+      animate(card,[
+        {transform:`translate3d(${dx}px,${dy}px,0) scale(${thumb.width/target.width})`},
+        {transform:'translateY(-3px) scale(1.015)',offset:.79},{transform:'none'}
+      ],540);
+      animate(sent,[
+        {transform:`translate3d(${textBox.left-bubble.left-14}px,${textBox.top-bubble.top-10}px,0) scale(.92)`,opacity:0},
+        {opacity:1,offset:.46},{transform:'none',opacity:1}
+      ],420,105).onfinish=()=>{
+        chat.classList.remove('sending');
+        later(reply,420);
+      };
       pulse('soft');
     }
     function compose(){
-      chat.classList.add('delivered');
-      animate(card,[{transform:'scale(.64)',opacity:0},{transform:'scale(1.035)',opacity:1,offset:.7},{transform:'none'}],420);
+      layer?.remove();
+      layer=null;
+      input.classList.add('attached');
       pulse('light');
-      giftButton.disabled=sendButton.disabled=false;
+      animate(attachment,[{transform:'scale(.88)'},{transform:'scale(1.07)'},{transform:'none'}],280);
+      animate(attachment.querySelector('.giftFace'),[{opacity:1},{opacity:0}],390);
+      animate(tint,[{opacity:0},{opacity:1}],440);
+      animate(attachment.querySelector('img'),[{transform:'scale(.82)'},{transform:'none'}],370);
+      replay.disabled=giftButton.disabled=false;
       let n=0;
       function type(){
         input.classList.add('composing');
         draft.textContent=prompt.slice(0,++n);
         if(n<prompt.length)later(type,prompt[n-1]===' '?105:54);
         else {
-          later(send,480);
+          sendButton.disabled=false;
+          later(send,600);
         }
       }
-      later(type,480);
+      later(type,540);
     }
-    function pack(source){
+    function attach(source){
       clear();
       if(reduce.matches){finish();return}
       const start=source?.box || art.getBoundingClientRect();
       dialog.classList.remove('chatReady');
-      chat.classList.remove('delivered','sent','matched','waiting','answered','merged');
-      giftButton.disabled=true;
-      replay.disabled=true;
+      chat.classList.remove('sent','matched','waiting','answered','merged');
+      giftButton.disabled=replay.disabled=true;
       layer=document.createElement('div');
-      layer.className='mailFlight';
+      layer.className='giftFlight';
       layer.setAttribute('aria-hidden','true');
-      layer.innerHTML=`<div class="mailRig">
-        <div class="mailBack"><div class="openFold"></div></div>
-        <div class="mailPocket"><div class="closedFold"></div><span class="wax"></span></div>
-      </div>`;
+      layer.innerHTML='<div class="travelTile"><span class="giftFace"></span></div>';
       dialog.append(layer);
-      const rig=layer.firstElementChild, pocket=rig.lastElementChild;
-      pocket.querySelector('.wax').append(staticMark.cloneNode(true));
-      const liner=rig.querySelector('.openFold');
-      liner.innerHTML=`<svg viewBox="0 0 320 147" preserveAspectRatio="none" aria-hidden="true">
-        <defs><pattern id="lining" width="26" height="26" patternUnits="userSpaceOnUse">
-          <path d="M13 0 26 13 13 26 0 13Z" stroke="#dbdbdb" stroke-opacity=".22" stroke-width=".75" fill="none"/>
-          <path d="m13 8 1.2 3.8L18 13l-3.8 1.2L13 18l-1.2-3.8L8 13l3.8-1.2Z" fill="#e7e7e7" opacity=".65"/>
-        </pattern></defs>
-        <path d="M5 147V133L151 19Q160 12 169 19L315 133V147" fill="url(#lining)" stroke="#ededed" stroke-width="2"/>
-      </svg>`;
+      const tile=layer.firstElementChild, glass=tile.firstElementChild;
       const wolf=source?.img || art.cloneNode();
-      wolf.className='mailWolf';
-      rig.insertBefore(wolf,pocket);
-      const box=rig.getBoundingClientRect(), target=art.getBoundingClientRect();
-      const cx=box.left+box.width/2, cy=box.top+box.height/2;
-      const move=(x,y,k,r=0)=>`translate3d(${x}px,${y}px,0) rotate(${r}deg) scale(${k})`;
-      const align=(rect,k)=>move(rect.left+rect.width/2-cx,rect.top+rect.height/2-cy,k);
-      const size=wolf.offsetWidth;
-      const high=Math.max(-box.width*.93,dialog.clientHeight*.13+size*.6-cy);
-      // The gift travels between the back and the front pocket. Fold only after it clears the rim.
-      animate(wolf,[
-        {transform:align(start,start.width/size),easing:'cubic-bezier(.16,.68,.32,1)'},
-        {transform:move(0,high,1.12,-7),offset:.39},
-        {transform:move(0,high-6,1.07,3),offset:.53,easing:'cubic-bezier(.5,0,.7,1)'},
-        {transform:move(0,box.height*.24,.44),offset:.94,opacity:1},
-        {transform:move(0,box.height*.26,.4),opacity:0}
-      ],1250,0,'linear');
-      for(const paper of [rig.firstElementChild,pocket]){
-        animate(paper,[{transform:move(0,box.height,.76,-8),opacity:0},{transform:move(0,0,1),opacity:1}],540,125);
-      }
-      animate(liner,[{transform:'rotateX(0)'},{transform:'rotateX(-90deg)'}],200,1120,'ease-in').onfinish=()=>liner.remove();
-      animate(rig.querySelector('.closedFold'),[{transform:'rotateX(90deg)'},{transform:'rotateX(0)'}],230,1320);
-      animate(rig.querySelector('.wax'),[{opacity:0,transform:'scale(1.7)'},{opacity:1,transform:'scale(.91)'},{opacity:1,transform:'scale(1)'}],310,1460);
-      animate(rig,[
-        {transform:move(0,0,1)},{transform:move(-14,12,1.04,-8),offset:.28,easing:'ease-in'},
-        {transform:align(target,.36),opacity:1}
-      ],630,1870,'ease-out').onfinish=()=>{
-        layer.remove();layer=null;
-        replay.disabled=false;
-        compose();
-      };
+      wolf.className='travelWolf';
+      tile.append(wolf);
+      // The starting artwork takes up 71% of its original glass square.
+      const size=start.width/.71;
+      const x=start.left+start.width/2,y=start.top+start.height/2;
+      tile.style.cssText=`width:${size}px;left:${x-size/2}px;top:${y-size/2}px`;
+      const target=attachment.getBoundingClientRect();
+      const dx=target.left+target.width/2-x,dy=target.top+target.height/2-y;
+      const lift=Math.min(48,Math.max(14,y-size/2-35));
+      const scale=target.width/size;
+      const pose=(a,b,k,r=0)=>`translate3d(${a}px,${b}px,0) rotate(${r}deg) scale(${k})`;
       if(source){
         layer.prepend(source.scene);
-        animate(source.scene,[{opacity:1},{opacity:0}],540).onfinish=()=>source.scene.remove();
-        animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],620,1030);
-        animate(input,[{opacity:0,transform:'translateY(35px)'},{opacity:1,transform:'none'}],610,980);
+        animate(source.scene,[{opacity:1},{opacity:0}],550,120).onfinish=()=>source.scene.remove();
+        animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],520,465);
       }
+      animate(input,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}],460,435);
+      animate(glass,[
+        {transform:'scale(.65)',opacity:0},{transform:'scale(1.04)',opacity:1,offset:.7},
+        {transform:'scale(1)',opacity:1}
+      ],470,135);
+      animate(tile,[
+        {transform:pose(0,0,1),easing:'cubic-bezier(.15,.72,.24,1)'},
+        {transform:pose(0,-lift,1.04,-4),offset:.29},
+        {transform:pose(0,-lift+4,1,1.5),offset:.43,easing:'cubic-bezier(.42,0,.68,.5)'},
+        {transform:pose(dx*.65,dy*.58,.5+scale*.25,-5),offset:.79,easing:'cubic-bezier(.25,.55,.55,1)'},
+        {transform:pose(dx,dy,scale)}
+      ],1550,0,'linear').onfinish=compose;
     }
-    replay.onclick=giftButton.onclick=()=>pack();
+    replay.onclick=giftButton.onclick=()=>attach();
     sendButton.onclick=send;
     const pause=()=>motions.forEach(m=>{if(m.playState==='running')m.pause()});
     const resume=()=>motions.forEach(m=>{if(m.playState==='paused')m.play()});
-    const resize=()=>{if(layer && !suspended && !document.hidden)finish()};
+    const resize=()=>{
+      if(!layer || suspended || document.hidden)return;
+      clear();
+      compose();
+    };
     document.addEventListener('editions-suspend',pause);
     document.addEventListener('editions-resume',resume);
     window.addEventListener('resize',resize);
@@ -543,7 +563,7 @@ function createGuide(){
       window.removeEventListener('resize',resize);
       reduce.removeEventListener('change',finish);
     };
-    if(origin)pack(origin);else finish();
+    if(origin)attach(origin);else finish();
   }
   function personalize(){
     body.innerHTML=`<div class="tourChoose">
@@ -598,7 +618,7 @@ function createGuide(){
       const panel=body.querySelector('.showcase');
       const p=panel.getBoundingClientRect();
       const scene=document.createElement('div');
-      scene.className='mailDeparture';
+      scene.className='giftDeparture';
       panel.style.cssText+=`;position:absolute;left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px`;
       panel.querySelector('h1').removeAttribute('id');
       scene.append(dialog.querySelector('.exhibitLight').cloneNode(true),panel);
