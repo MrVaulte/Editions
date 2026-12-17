@@ -204,7 +204,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 @keyframes softFade { from {opacity:0} to {opacity:1} }
 .showcase {
   width:100%; height:100%; min-height:356px; padding:0 var(--gutter); display:grid;
-  grid-template-rows:minmax(0,1fr) auto; align-items:center; padding-bottom:clamp(16px,3.8dvh,36px);
+  grid-template-rows:minmax(0,1fr) auto; align-items:center; padding-bottom:clamp(10px,1.7dvh,16px);
   touch-action:pan-y; user-select:none;
 }
 .exhibit { display:grid; height:100%; position:relative; place-items:center; min-height:0; container-type:size }
@@ -241,36 +241,44 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   -webkit-mask-composite:xor; mask-composite:exclude;
 }
 @keyframes glassIn { from {opacity:0; transform:translateY(50px) scale(.93)} to {opacity:1;transform:none} }
-.record header { padding:0; min-height:0; margin:0; position:static; background:none; display:flex; align-items:center; justify-content:space-between; gap:4px }
-.record h1 { font-size:clamp(19px,5.5vw,26px); text-wrap:balance }
-.issue { display:block; font-size:14px; opacity:.62; margin-top:3px; letter-spacing:.02em }
-.tonPrice {
-  display:flex; align-items:center; gap:5px; padding:10px 12px; border-radius:28px; white-space:nowrap;
-  text-decoration:none; color:white; font-size:clamp(14px,4.1vw,18px); font-weight:600; letter-spacing:-.03em;
-  background:linear-gradient(130deg,#ffffff25,#ffffff0d); box-shadow:inset 0 1px 1px #fff4,inset 0 -1px 1px #fff2;
+.record { display:grid; gap:clamp(9px,1.55dvh,15px); min-width:0 }
+.record h1 {
+  font-size:clamp(19px,5.7vw,26px); text-align:center; line-height:1.16;
+  white-space:nowrap; letter-spacing:-.045em;
 }
-.tonPrice svg { color:#82ceff; width:1.16em }
+.record h1 a { display:block; padding:2px 0 }
 .record dl {
-  margin:clamp(12px,2dvh,20px) 0 0; padding:clamp(12px,2dvh,20px) 0 0;
-  border-top:1px solid #ffffff20; display:grid; gap:clamp(8px,1.55dvh,16px);
+  margin:clamp(11px,1.8dvh,18px) 0 0; padding:clamp(11px,1.8dvh,18px) 0 0;
+  border-top:1px solid #ffffff20; display:grid; gap:clamp(8px,1.4dvh,14px);
   font-size:clamp(14px,4vw,17px); letter-spacing:-.018em;
 }
-.record dl div,.record dd { padding:0; display:flex; align-items:center; justify-content:space-between }
-.record dt { color:#f1f7fcb0; text-transform:capitalize }
-.record dd { gap:8px }
-.record dd > span:not(.inkRun) { font-size:.84em; color:white; font-weight:550; padding:3px 8px; border-radius:9px; background:rgb(var(--beam) / .29); box-shadow:inset 0 0 0 1px #ffffff10 }
-.record footer { animation:softFade .28s both; font-size:12px; color:#f1f7fcaa; margin-top:clamp(13px,2.25dvh,22px); text-align:center }
+.record dl div,.record dt,.record dd { padding:0; display:flex; align-items:center; justify-content:space-between }
+.record dt { color:#f1f7fcbf; text-transform:capitalize; flex:0 0 41% }
+.traitArrow { color:#d5eee0c2; font-size:1.24em; line-height:1 }
+.record dd { gap:8px; white-space:nowrap }
+.record dl div:first-child dd { font-family:"Courier New",Courier,monospace }
+.record dd .rarity {
+  font:550 .84em/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  color:white; min-width:3.4em; text-align:center; padding:3px 8px; border-radius:9px; background:rgb(var(--beam) / .29);
+  box-shadow:inset 0 0 0 1px #ffffff10;
+}
+.tonPrice {
+  display:grid; place-items:center; min-height:clamp(44px,6.1dvh,54px);
+  border-radius:999px; white-space:nowrap; text-decoration:none;
+  color:#f7fff9; font-size:clamp(16px,4.35vw,19px); font-weight:600; letter-spacing:-.025em;
+  background:linear-gradient(145deg,#ffffff19,#ffffff04 60%,#ffffff10),rgb(var(--beam) / .14);
+  box-shadow:inset 0 1px 1px #ffffff57,inset 0 0 0 1px #f2fff51c,inset 0 -1px 2px #ffffff16;
+}
+.tonPrice:active { transform:scale(.985) }
 @media(max-height:700px){
-  .showcase { padding-bottom:14px }
-  .glassDetails { padding:13px 16px }
-  .record dl { gap:6px; margin-top:9px; padding-top:9px }
-  .record footer { margin-top:8px; font-size:11px }
-  .issue { font-size:12px; margin:1px 0 0 }
+  .glassDetails { padding:14px 16px }
+  .record dl { gap:7px; margin-top:10px; padding-top:10px }
 }
 @media(max-width:365px){
-  .tonPrice { font-size:13px; padding:8px; gap:3px }
-  .record h1 { font-size:18px }
+  .glassDetails { padding-inline:14px }
   .record dd { gap:5px }
+  .record dt { flex-basis:37% }
+  .record dd .rarity { padding-inline:6px }
 }
 .tourChoose { display:flex; flex-direction:column; height:100%; min-height:310px; padding:12px var(--gutter) 0; animation:tourReveal .45s var(--ease) both }
 .tourChoose .tourCopy { padding:0 }
@@ -439,7 +447,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 .bareWolf a { position:absolute; inset:10%; pointer-events:auto; border-radius:35% }
 #guide a[data-tg]:focus-visible { outline:2px solid white; outline-offset:3px }
 .wolfPost:active { scale:.96 }
-.record h1,.record .issue,.record dl > div:first-child dd > .inkRun,.pick > span:last-child,
+.record h1,.pick > span:last-child,
 .wolfPost strong,.wolfPost small,.found b {
   font-family:"Courier New",Courier,monospace;
 }

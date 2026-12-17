@@ -114,9 +114,7 @@ function createGuide(){
       <div class="exhibit">
         <div class="specimen"></div>
       </div>
-      <div class="glassDetails">
-        <div class="record" aria-live="polite"></div>
-      </div>
+      <div class="record" aria-live="polite"></div>
     </section>`;
     const panel=body.querySelector('.showcase'), record=panel.querySelector('.record');
     const stage=panel.querySelector('.specimen');
@@ -138,12 +136,12 @@ function createGuide(){
     function typeDetails(){
       const step=24;
       let delay=190;
-      for(const row of record.querySelectorAll('header, dl div')){
+      for(const row of record.querySelectorAll('h1, dl div, .tonPrice')){
         const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
         const nodes=[];
         while(walker.nextNode())if(walker.currentNode.data.trim())nodes.push(walker.currentNode);
         for(const node of nodes){
-          const chip=node.parentElement.closest('.tonPrice, dd > span');
+          const chip=node.parentElement.closest('.tonPrice, .rarity, .traitArrow');
           if(chip){
             chip.style.animationDelay=Math.max(0,delay-70)+'ms';
             chip.classList.add('inkChip');
@@ -161,7 +159,6 @@ function createGuide(){
         }
         delay+=55;
       }
-      record.querySelector('footer').style.animationDelay=delay+'ms';
     }
     function render(){
       const s=gift.sample;
@@ -169,11 +166,16 @@ function createGuide(){
       tint.style.setProperty('--beam',gift.color);
       sky.append(tint);
       panel.style.setProperty('--beam',gift.color);
-      record.innerHTML=`<header><a ${giftLink(s.serial)}><h1 id="tourTitle" tabindex="-1">${esc(gift.title)}</h1><span class="issue">#${s.serial}</span></a>
-        <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer" aria-label="Asking price ${gift.price} TON on Fragment, 15 December 2026">
-         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4.6 4h14.8q2.4 0 1.1 2.2L12 21 3.5 6.2Q2.2 4 4.6 4ZM12 4v17"/></svg>${gift.price.toLocaleString('en-US')} TON</a></header>
-         <dl>${['model','backdrop','symbol'].map((key,i)=>`<div><dt>${key}</dt><dd>${esc(s[key])}<span>${gift.odds[i]}</span></dd></div>`).join('')}</dl>
-         <footer>Asking price · Fragment · 15 Dec 2026</footer>`;
+      const price=gift.price.toLocaleString('en-US')+' TON';
+      record.innerHTML=`<div class="glassDetails">
+          <h1 id="tourTitle" tabindex="-1"><a ${giftLink(s.serial)}>${esc(gift.title)} #${s.serial}</a></h1>
+          <dl>${['model','backdrop','symbol'].map((key,i)=>`<div>
+            <dt>${key}<span class="traitArrow" aria-hidden="true">→</span></dt>
+            <dd>${esc(s[key])}<span class="rarity">${gift.odds[i]}</span></dd>
+          </div>`).join('')}</dl>
+        </div>
+        <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer"
+          title="Asking price on Fragment · 15 Dec 2026" aria-label="${price}, asking price on Fragment, 15 December 2026">${price}</a>`;
       if(!reduce.matches && fromWelcome)typeDetails();
     }
     function unbox(pop){
