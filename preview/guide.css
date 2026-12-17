@@ -256,10 +256,11 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 .record dt { color:#f1f7fcbf; text-transform:capitalize; flex:0 0 41% }
 .traitArrow { color:#d5eee0c2; font-size:1.24em; line-height:1 }
 .record dd { gap:8px; white-space:nowrap }
-.record dl div:first-child dd { font-family:"Courier New",Courier,monospace }
 .record dd .rarity {
-  font:550 .84em/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
-  color:white; min-width:3.4em; text-align:center; padding:3px 8px; border-radius:9px; background:rgb(var(--beam) / .29);
+  display:grid; place-items:center; flex:none; width:3.75em; height:1.85em;
+  font:550 .84em/1 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums; letter-spacing:0; color:white;
+  border-radius:999px; background:rgb(var(--beam) / .29);
   box-shadow:inset 0 0 0 1px #ffffff10;
 }
 .tonPrice {
@@ -278,7 +279,6 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   .glassDetails { padding-inline:14px }
   .record dd { gap:5px }
   .record dt { flex-basis:37% }
-  .record dd .rarity { padding-inline:6px }
 }
 .tourChoose { display:flex; flex-direction:column; height:100%; min-height:310px; padding:12px var(--gutter) 0; animation:tourReveal .45s var(--ease) both }
 .tourChoose .tourCopy { padding:0 }
