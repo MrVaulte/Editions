@@ -26,6 +26,18 @@ html,body { overscroll-behavior-y:none }
   content:""; position:absolute; inset:-6%; background:center / 100% 100% no-repeat url(blackwater.png);
   animation:tide 6s ease-in-out both;
 }
+/* A brief pool of reflected light follows the pen, then opens behind the wordmark. */
+.introSurface::after {
+  content:""; position:absolute; width:min(94vw,480px); aspect-ratio:1; top:50%; left:50%;
+  background:radial-gradient(closest-side,#e0f0ff52,#bcd9ff16 42%,transparent 84%);
+  opacity:0; transform:translate(-50%,-50%); animation:inkGlow 4.68s ease-in-out;
+}
+@keyframes inkGlow {
+  0%,100% { opacity:0 }
+  31% { opacity:.63; transform:translate(-50%,-50%) scale(.72,.76) }
+  53% { opacity:.26; transform:translate(-50%,-50%) scale(.64,.42) }
+  77% { opacity:.75; transform:translate(-50%,-50%) scale(1.16,.52) }
+}
 @keyframes tide {
   0% { transform:scale(1.09) translate(-2%,3%); opacity:.52 }
   62% { opacity:1 }
@@ -60,6 +72,7 @@ html,body { overscroll-behavior-y:none }
 }
 @keyframes dock {
   from { transform:translate3d(0,0,0) scale(1) }
+  82% { transform:translate3d(0,calc(var(--destination,50%) - 50% - 3px),0) scale(var(--destination-scale,1)) }
   to { transform:translate3d(0,calc(var(--destination,50%) - 50%),0) scale(var(--destination-scale,1)) }
 }
 @keyframes recede { from { opacity:1 } to { opacity:0 } }
@@ -79,7 +92,7 @@ html,body { overscroll-behavior-y:none }
 .letters { display:flex; letter-spacing:-.04em }
 .letters span {
   display:block;
-  animation:resolve 1.04s calc(2.48s + var(--n)*.122s) cubic-bezier(.19,.62,.22,1) both,
+  animation:resolve .86s calc(2.4s + var(--n)*.114s) cubic-bezier(.25,.55,.3,1) both,
             shine .88s calc(3.24s + (var(--n) + 1)*.074s) ease-in-out both;
 }
 @keyframes settle {
@@ -88,6 +101,7 @@ html,body { overscroll-behavior-y:none }
 }
 @keyframes resize-mark {
   from { transform:scale(3.15) }
+  78% { transform:scale(.965) }
   to { transform:scale(1) }
 }
 @keyframes write {
@@ -96,8 +110,9 @@ html,body { overscroll-behavior-y:none }
   100% { stroke-dashoffset:0; opacity:1 }
 }
 @keyframes resolve {
-  0% { opacity:0; transform:translateX(.24em); filter:blur(.13em) }
-  100% { opacity:1; transform:translate(0,0); filter:none }
+  0% { opacity:0; transform:translate3d(.35em,.28em,0) rotate(9deg) scale(.8); filter:blur(.09em) }
+  57% { opacity:1; transform:translate3d(-.018em,-.035em,0) rotate(-1deg) scale(1.035); filter:none }
+  100% { opacity:1; transform:none; filter:none }
 }
 @keyframes shine {
   0%,100% { color:#f5f8ff; text-shadow:none }
@@ -136,8 +151,30 @@ select { position:absolute; inset:-5px 0; width:100%; opacity:0; cursor:pointer 
 #search,form { background:#ffffff0e; border:1px solid #ffffff14; padding:12px 15px; border-radius:16px; width:100%; margin-top:14px; font-size:16px }
 #grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:21px 13px }
 article { position:relative; min-width:0 }
-.card { display:block; width:100%; text-align:left; border-radius:19px; animation:arrive .32s ease-out both }
-@keyframes arrive { from { opacity:0; transform:translateY(5px) } }
+.card { display:block; width:100%; text-align:left; border-radius:19px; animation:none }
+/* Stagger only the first visible rows. Offscreen items stay cheap to render. */
+#grid > article:nth-child(-n+9) { animation:arrive .44s var(--entry,0ms) cubic-bezier(.2,.8,.23,1) backwards }
+#grid > article:nth-child(2) { --entry:35ms }
+#grid > article:nth-child(3) { --entry:70ms }
+#grid > article:nth-child(4) { --entry:105ms }
+#grid > article:nth-child(5) { --entry:140ms }
+#grid > article:nth-child(6) { --entry:175ms }
+#grid > article:nth-child(n+7) { --entry:210ms }
+@keyframes arrive {
+  from { opacity:0; transform:translateY(18px) scale(.955) }
+  72% { opacity:1; transform:translateY(-1px) scale(1.006) }
+  to { opacity:1; transform:none }
+}
+@keyframes popCheck {
+  0% { transform:scale(.42) rotate(-14deg); opacity:.2 }
+  58% { transform:scale(1.22) rotate(4deg); opacity:1 }
+  100% { transform:none }
+}
+.heart[aria-pressed=true] svg { animation:popCheck .38s ease-out }
+.real .art.nft { animation:arrive .46s cubic-bezier(.2,.8,.23,1) }
+.real dl div { animation:arrive .38s .12s ease-out backwards }
+.real dl div:nth-child(2) { animation-delay:.17s }
+.real dl div:nth-child(3) { animation-delay:.22s }
 .art { display:block; width:100%; aspect-ratio:1; position:relative; border-radius:19px; overflow:hidden; isolation:isolate; background:#17181b }
 .art>svg,.thumb svg { width:100%; height:100% }
 .art:after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px #ffffff18; pointer-events:none }
@@ -175,10 +212,14 @@ dd i { display:inline-block; margin-right:7px; width:11px; height:11px; border-r
 .bubble { width:56px; height:56px; position:fixed; right:max(var(--right),var(--pad),calc(50vw - 238px)); bottom:calc(19px + var(--bottom)); background:radial-gradient(ellipse at 30% 0%,#8fbdff,#3e80fa 47%,#244bcc); box-shadow:0 6px 26px #175dff55,0 3px 14px #0007,inset 0 1px 2px #ffffffcc,inset 0 -2px 4px #1c48b8; color:white }
 body:has(dialog[open]) { overflow:hidden }
 #sheet { width:min(100%,520px); color:inherit; max-width:100%; max-height:min(83dvh,calc(var(--visible,100dvh) - 16px - var(--top))); position:fixed; inset:auto 0 0; padding:0; margin:0 auto; border:1px solid #ffffff1a; border-bottom:none; border-radius:28px 28px 0 0; background:linear-gradient(155deg,#292b31f7,#18191efc 62%); backdrop-filter:blur(26px); box-shadow:0 -16px 70px #0005; overflow:hidden }
-#sheet[open] { display:flex; flex-direction:column; animation:slide .44s cubic-bezier(.16,.82,.22,1) }
+#sheet[open] { display:flex; flex-direction:column; animation:slide .42s cubic-bezier(.18,.76,.22,1) }
 #sheet::backdrop { background:#02030a77; animation:dim .32s ease-out both }
 @keyframes dim { from { background:transparent } }
-@keyframes slide { from { transform:translateY(30px); opacity:0 } }
+@keyframes slide {
+  from { transform:translateY(76px) scale(.975); opacity:0 }
+  78% { transform:translateY(-3px) scale(1); opacity:1 }
+  to { transform:none }
+}
 .grip { width:35px; height:4px; border-radius:6px; margin:9px auto 0; flex-shrink:0; background:#ffffff38 }
 dialog header { padding:0 var(--pad); justify-content:flex-start; gap:9px; flex-shrink:0; height:58px }
 dialog header>svg { color:var(--blue) }
@@ -356,3 +397,4 @@ footer { line-height:1.8 }
 gift-motion { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s ease-out }
 gift-motion.ready { opacity:1 }
 gift-motion canvas { display:block }
+

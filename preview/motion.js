@@ -1,6 +1,7 @@
 'use strict';
 
-// Play the original Fragment animation for the exact serial shown on the card.
+// Fragment serials for the gallery. The guide uses the White Wolf model
+// from api.changes.tg/model/HeartLocket/White%20Wolf.json (Gift Changes).
 // Static WebP posters stay in place until the first frame is ready.
 (()=>{
   if(!window.IntersectionObserver || !window.customElements)return;
@@ -111,6 +112,10 @@
         });
         player.addEventListener('complete',()=>{
           this.resume=null;
+          if(this.hasAttribute('data-once')){
+            this.remove();
+            return;
+          }
           if(!request.signal.aborted)this.timer=setTimeout(play,950+index*180);
         });
       }catch{

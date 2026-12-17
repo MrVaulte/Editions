@@ -70,7 +70,7 @@ function createGuide(){
     ];
     const tiles=[], reflections=[];
     slots.forEach(([x,y,u,v,size,tilt,order],i)=>{
-      const delay=55+order*105;
+      const delay=40+order*91;
       const beat=order%2===1 ? `data-impact="${order===11?'medium':'light'}"`:'';
       const style=`--x:${x}%;--y:${y}%;--wide-x:${u}%;--wide-y:${v}%;--size:${size};--tilt:${tilt}deg;z-index:${order}`;
       const src='collage/'+gifts[i]+'.png';
@@ -134,7 +134,7 @@ function createGuide(){
     face.replaceChildren(image);
     // Reserve the complete text layout, then reveal letters in reading order.
     function typeDetails(){
-      const step=24;
+      const step=19;
       let delay=190;
       for(const row of record.querySelectorAll('h1, dl div, .tonPrice')){
         const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
@@ -211,12 +211,12 @@ function createGuide(){
       frame.append(stage);
       dialog.append(frame);
       dialog.classList.add('airborne');
-      const lift=480, hold=380, spin=1780, fall=310;
+      const lift=435, hold=205, spin=1240, fall=285;
       const total=lift+hold+spin+fall;
       const hoverX=dialog.clientWidth/2-cx;
       const hoverY=dialog.clientHeight*.47-cy;
       const zoom=Math.min(1.15,dialog.clientWidth*.76/box.width);
-      const above=-Math.min(145,cy*.49);
+      const above=-Math.min(86,cy*.32);
       const point=(x,y,k)=>`translate3d(${x}px,${y}px,0) scale(${k})`;
       const pose=(z,x,y)=>`rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`;
       const moves=[];
@@ -230,24 +230,25 @@ function createGuide(){
         {transform:point(origin.x-cx,origin.y-cy,origin.width/box.width),easing:'cubic-bezier(.15,.64,.27,1)'},
         {transform:point(hoverX,hoverY,zoom),offset:liftEnd},
         {transform:point(hoverX,hoverY-5,zoom),offset:spinStart,easing:'ease-in-out'},
-        {transform:point(hoverX,hoverY-17,zoom*.97),offset:.63,easing:'cubic-bezier(.33,.04,.25,1)'},
+        {transform:point(hoverX+box.width*.08,hoverY-38,zoom*.94),offset:.63,easing:'cubic-bezier(.33,.04,.25,1)'},
         {transform:point(0,above,1),offset:summit,easing:'cubic-bezier(.53,0,.85,.58)'},
         {transform:point(0,0,1)}
       ]);
       // Match the visible side explicitly. WebKit can paint a mirrored back
       // when a child SVG or a filtered image creates its own compositing layer.
+      const turns=2;
       const tilt=[
         {transform:pose(parseFloat(origin.angle),0,0),easing:'ease-out'},
         {transform:pose(-3,-8,8),offset:liftEnd}
       ];
-      for(let i=0;i<=90;i++){
-        const t=i/90, u=(1-Math.cos(t*Math.PI))/2;
-        tilt.push({transform:pose(-2+4*u,-6+13*u,-1080*u),offset:spinStart+(summit-spinStart)*t});
+      for(let i=0;i<=64;i++){
+        const t=i/64, u=(1-Math.cos(t*Math.PI))/2;
+        tilt.push({transform:pose(-3+6*u,-8+15*u,-360*turns*u),offset:spinStart+(summit-spinStart)*t});
       }
-      tilt.push({transform:pose(0,0,-1080),offset:1});
+      tilt.push({transform:pose(0,0,-360*turns),offset:1});
       animate(stage,tilt);
-      const switches=Array.from({length:6},(_,i)=>{
-        const t=Math.acos(1-2*(90+180*i)/1080)/Math.PI;
+      const switches=Array.from({length:turns*2},(_,i)=>{
+        const t=Math.acos(1-2*(90+180*i)/(360*turns))/Math.PI;
         return spinStart+(summit-spinStart)*t;
       });
       [face,reverse].forEach((side,i)=>{
@@ -257,6 +258,15 @@ function createGuide(){
         frames.push({offset:1,opacity:Number(i===0)});
         animate(side,frames);
       });
+      // Fan the surrounding glass away from the rising locket.
+      for(const tile of leaving.querySelectorAll('.glassGift')){
+        const x=parseFloat(tile.style.getPropertyValue('--x'))-50;
+        const y=parseFloat(tile.style.getPropertyValue('--y'))-50;
+        animate(tile,[
+          {translate:'0px 0px',opacity:1,scale:'1',easing:'cubic-bezier(.27,.65,.25,1)'},
+          {translate:`${x*1.6}px ${y*1.4}px`,opacity:0,scale:'.84'}
+        ],710,Math.min(175,Math.hypot(x,y)*3));
+      }
       animate(leaving,[
         {opacity:1,transform:'scale(1)'},{opacity:.46,transform:'scale(.96)',offset:.23},
         {opacity:.33,transform:'scale(.94)',offset:.74},{opacity:0,transform:'scale(.88)'}
@@ -277,6 +287,13 @@ function createGuide(){
         if(withImpact){
           pulse('heavy');
           exhibit.classList.add('struck');
+          const sparks=document.createElement('span');
+          sparks.className='sparks';
+          sparks.setAttribute('aria-hidden','true');
+          const n=document.documentElement.classList.contains('android')?8:13;
+          sparks.innerHTML=Array.from({length:n},(_,i)=>
+            `<i style="--star:${5+i*7%11}px;--angle:${360*i/n+8}deg;--lag:${55+i*53%140}ms;--reach:${box.width*(.48+i*13%18/100)}px"></i>`).join('');
+          stage.append(sparks);
           panel.animate([
             {transform:'translateY(0)'},{transform:'translateY(7px)',offset:.13},
             {transform:'translateY(-3px)',offset:.36},{transform:'translateY(1px)',offset:.62},
@@ -433,13 +450,24 @@ function createGuide(){
     }
     function reply(){
       advance('matched');
-      animate(incoming,[{transform:'translateY(12px) scale(.8)',opacity:0},
-        {transform:'scale(1.025)',opacity:1,offset:.74},{transform:'none'}],430);
+      // The White Wolf locket opens once when the matching collectible arrives.
+      const motion=document.createElement('gift-motion');
+      motion.dataset.key='white-wolf';
+      motion.dataset.once='';
+      motion.setAttribute('aria-hidden','true');
+      incoming.querySelector('.wolfArt').prepend(motion);
+      animate(incoming,[
+        {transform:'translate3d(-12px,22px,0) rotate(-5deg) scale(.72)',opacity:0},
+        {transform:'translateY(-3px) rotate(1deg) scale(1.025)',opacity:1,offset:.72},
+        {transform:'none',opacity:1}
+      ],510,0,'cubic-bezier(.22,.62,.35,1)');
+      animate(replay,[{transform:'none'},{transform:'scale(1.12) rotate(9deg)'},{transform:'none'}],460);
       later(()=>{
         advance('waiting');
         later(()=>{
           advance('answered');
-          animate(answer,[{transform:'scale(.94)',opacity:.5},{transform:'none',opacity:1}],330);
+          animate(answer,[{transform:'scale(.84) translateY(4px)',opacity:.42},
+            {transform:'scale(1.025)',opacity:1,offset:.7},{transform:'none'}],390);
           later(()=>{
             chat.classList.add('merged');
             later(finish,490);
@@ -461,13 +489,18 @@ function createGuide(){
       const dx=thumb.left+thumb.width/2-target.left-target.width/2;
       const dy=thumb.top+thumb.height/2-target.top-target.height/2;
       animate(sendButton.querySelector('svg'),[
-        {transform:'scale(1)'},{transform:'scale(.72)'},{transform:'translate(4px,-4px)'},{transform:'none'}
-      ],350);
+        {transform:'none',opacity:1},
+        {transform:'translate(-3px,3px) scale(.8)',opacity:1,offset:.23,easing:'ease-in'},
+        {transform:'translate(25px,-26px) scale(.62)',opacity:0,offset:.57},
+        {transform:'translate(-9px,9px) scale(.72)',opacity:0,offset:.58},
+        {transform:'none',opacity:1}
+      ],540,0,'ease-out');
       animate(tint,[{opacity:1},{opacity:0}],300);
       animate(card,[
-        {transform:`translate3d(${dx}px,${dy}px,0) scale(${thumb.width/target.width})`},
-        {transform:'translateY(-3px) scale(1.015)',offset:.79},{transform:'none'}
-      ],540);
+        {transform:`translate3d(${dx}px,${dy}px,0) rotate(0deg) scale(${thumb.width/target.width})`,easing:'ease-out'},
+        {transform:`translate3d(${dx*.48}px,${dy*.16}px,0) rotate(-5deg) scale(.68)`,offset:.39,easing:'ease-out'},
+        {transform:'translateY(-4px) rotate(1deg) scale(1.023)',offset:.78},{transform:'none'}
+      ],540,0,'ease-in-out');
       animate(sent,[
         {transform:`translate3d(${textBox.left-bubble.left-14}px,${textBox.top-bubble.top-10}px,0) scale(.92)`,opacity:0},
         {opacity:1,offset:.46},{transform:'none',opacity:1}
@@ -484,7 +517,14 @@ function createGuide(){
       pulse('light');
       animate(attachment,[{transform:'scale(.88)'},{transform:'scale(1.07)'},{transform:'none'}],280);
       animate(attachment.querySelector('.giftFace'),[{opacity:1},{opacity:0}],390);
-      animate(tint,[{opacity:0},{opacity:1}],440);
+      animate(tint,[
+        {opacity:0,transform:'scaleX(.18)'},{opacity:1,transform:'scaleX(.87)',offset:.64},
+        {opacity:1,transform:'none'}
+      ],430,0,'cubic-bezier(.15,.55,.31,1)');
+      animate(input.querySelector('.typeGlass'),[
+        {transform:'none'},{transform:'translateY(3px) scale(1.014,.94)',offset:.22},
+        {transform:'translateY(-1px) scale(.996,1.02)',offset:.58},{transform:'none'}
+      ],360,0,'ease-out');
       animate(attachment.querySelector('img'),[{transform:'scale(.82)'},{transform:'none'}],370);
       replay.disabled=giftButton.disabled=false;
       let n=0;
@@ -502,6 +542,7 @@ function createGuide(){
     function attach(source){
       clear();
       if(reduce.matches){finish();return}
+      incoming.querySelector('gift-motion')?.remove();
       const start=source?.box || art.getBoundingClientRect();
       dialog.classList.remove('chatReady');
       chat.classList.remove('sent','matched','waiting','answered','merged');
@@ -521,12 +562,16 @@ function createGuide(){
       tile.style.cssText=`width:${size}px;left:${x-size/2}px;top:${y-size/2}px`;
       const target=attachment.getBoundingClientRect();
       const dx=target.left+target.width/2-x,dy=target.top+target.height/2-y;
-      const lift=Math.min(48,Math.max(14,y-size/2-35));
+      const headerBottom=chat.querySelector('.chatHead').getBoundingClientRect().bottom;
+      const lift=Math.min(45,Math.max(0,y-size/2-headerBottom-12));
       const scale=target.width/size;
       const pose=(a,b,k,r=0)=>`translate3d(${a}px,${b}px,0) rotate(${r}deg) scale(${k})`;
       if(source){
         layer.prepend(source.scene);
-        animate(source.scene,[{opacity:1},{opacity:0}],550,120).onfinish=()=>source.scene.remove();
+        animate(source.scene.querySelector('.record'),[
+          {opacity:1,transform:'none'},{opacity:0,transform:'translateY(38px) scale(.94)'}
+        ],355);
+        animate(source.scene,[{opacity:1},{opacity:0}],490,120).onfinish=()=>source.scene.remove();
         animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],520,465);
       }
       animate(input,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}],460,435);
@@ -534,13 +579,19 @@ function createGuide(){
         {transform:'scale(.65)',opacity:0},{transform:'scale(1.04)',opacity:1,offset:.7},
         {transform:'scale(1)',opacity:1}
       ],470,135);
-      animate(tile,[
+      // Ease into a short hover, then accelerate vertically until the glass hits the field.
+      const path=[
         {transform:pose(0,0,1),easing:'cubic-bezier(.15,.72,.24,1)'},
-        {transform:pose(0,-lift,1.04,-4),offset:.29},
-        {transform:pose(0,-lift+4,1,1.5),offset:.43,easing:'cubic-bezier(.42,0,.68,.5)'},
-        {transform:pose(dx*.65,dy*.58,.5+scale*.25,-5),offset:.79,easing:'cubic-bezier(.25,.55,.55,1)'},
-        {transform:pose(dx,dy,scale)}
-      ],1550,0,'linear').onfinish=compose;
+        {transform:pose(0,-lift,1.035,-4),offset:.27,easing:'ease-in-out'},
+        {transform:pose(0,-lift+4,1,2),offset:.42}
+      ];
+      for(let i=1;i<=28;i++){
+        const t=i/28;
+        const x=dx*t*(2-t), y=(4-lift)*(1-t*t)+dy*t*t;
+        const k=1+(scale-1)*t*(.55+.45*t);
+        path.push({offset:.42+.58*t,transform:pose(x,y,k,2*(1-t)-7*Math.sin(Math.PI*t))});
+      }
+      animate(tile,path,1460,0,'linear').onfinish=compose;
     }
     replay.onclick=giftButton.onclick=()=>attach();
     sendButton.onclick=send;
@@ -575,10 +626,11 @@ function createGuide(){
     function counter(){
       next.textContent='Enter εditions'+(picks.size?' · '+picks.size:'');
     }
-    function render(){
+    function render(entering=false){
+      grid.classList.toggle('reveal',entering);
       const items=[gift,...collections.filter(x=>x.slug!==gift.slug)]
         .filter(x=>clean(x.title).includes(clean(filter)) || (x===gift && clean(gift.sample.model).includes(clean(filter))));
-      grid.innerHTML=items.map(x=>`<button type="button" class="pick" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
+      grid.innerHTML=items.map((x,i)=>`<button type="button" class="pick" style="--lag:${95+Math.floor(i/3)*53+(i%3)*36}ms" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
         <span class="art nft">${x===gift?'<img class="pickWolf" src="highlights/heartlocket.png" alt="White Wolf">':nftImage(x)}<i>${icon('check',16)}</i></span>
         <span>${esc(x.title)}</span></button>`).join('') || '<p class="emptyModels">No collections found.</p>';
       grid.scrollTop=0;
@@ -594,7 +646,7 @@ function createGuide(){
     };
     input.value=filter;
     input.oninput=()=>{filter=input.value;render()};
-    counter();render();
+    counter();render(true);
   }
   function show(i){
     let origin;

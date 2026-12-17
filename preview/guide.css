@@ -41,7 +41,7 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
 }
 #guide[data-page="0"] .tourBar, #guide[data-page="0"] .tourNext {
   width:var(--pill-w); justify-self:center;
-  margin:0; position:relative; z-index:2; animation:appearControls .5s 2.75s both;
+  margin:0; position:relative; z-index:2; animation:appearControls .48s 2.4s both;
 }
 #guide[data-page="0"] .tourBody { position:absolute; inset:0; overflow:hidden }
 #guide[data-page="0"] .tourBar { grid-row:2 }
@@ -64,7 +64,11 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
   -webkit-mask-composite:xor; mask-composite:exclude;
 }
 #guide[data-page="0"] .tourNext:active { background-color:#7793b56b }
-@keyframes appearControls { from { opacity:0; visibility:hidden } to { opacity:1; visibility:visible } }
+@keyframes appearControls {
+  from { opacity:0; visibility:hidden; transform:translateY(12px) scale(.96) }
+  75% { opacity:1; transform:translateY(-1px) scale(1.008) }
+  to { opacity:1; visibility:visible; transform:none }
+}
 #guide[data-page="0"] .tourSkip { color:white; text-shadow:0 1px 5px #000 }
 #guide[data-page="0"] .tourTrack span:not(.now) { background:#ffffff55 }
 #guide[data-page="0"] .dockLogo { text-shadow:0 1px 7px #000 }
@@ -81,7 +85,7 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
   text-shadow:0 3px 20px #0009;
   padding:0 .04em;
 }
-.glyph { animation:typeLetter 75ms calc(2.24s + var(--at)) linear both }
+.glyph { animation:typeLetter .26s calc(1.84s + var(--at)) ease-out both }
 @keyframes typeLetter { from { opacity:0 } to { opacity:1 } }
 .hello { color:#bfdaff; margin-inline-start:.04em }
 .giftGlass {
@@ -109,7 +113,7 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
     radial-gradient(ellipse 50% 50% at center,#000c 42%,transparent 100%);
   mask-size:var(--band-size),var(--band-size),var(--band-size),var(--pill-size);
   mask-position:center,center,center,var(--pill-position); mask-repeat:no-repeat;
-  animation:soften var(--typing,1s) 2.08s ease-out both;
+  animation:soften var(--typing,1s) 1.7s ease-out both;
 }
 .softArt { position:absolute; inset:0; background:#020719; filter:blur(14px) brightness(.46) }
 @keyframes soften {
@@ -134,8 +138,8 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
     inset 0 0 10px #dceaff09,0 8px 18px #0007;
 }
 .glassGift {
-  animation:touchDown .68s var(--delay) cubic-bezier(.29,.25,.46,1) both,
-            rebound .36s calc(var(--delay) + .68s) ease-out forwards;
+  animation:touchDown .63s var(--delay) cubic-bezier(.29,.25,.46,1) both,
+            rebound .4s calc(var(--delay) + .63s) ease-out forwards;
 }
 .glassGift::before,.giftFace::before {
   content:""; position:absolute; inset:0; border-radius:inherit; padding:1px;
@@ -153,14 +157,15 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
 }
 /* Each tile starts close to the viewer along its own normal, then settles into the plane. */
 @keyframes touchDown {
-  0% { opacity:0; transform:translate(-50%,-50%) perspective(720px) translateZ(490px) rotateX(-13deg) rotateY(var(--tilt)) rotateZ(calc(var(--tilt)*2)) }
+  0% { opacity:0; transform:translate(-50%,-50%) perspective(720px) translateZ(415px) rotateX(-19deg) rotateY(var(--tilt)) rotateZ(calc(var(--tilt)*2)) }
   19% { opacity:.5 }
   62% { opacity:1 }
   100% { opacity:1; transform:translate(-50%,-50%) perspective(720px) translateZ(-39px) rotateX(0deg) rotateY(0deg) rotateZ(var(--tilt)) }
 }
 @keyframes rebound {
   0% { transform:translate(-50%,-50%) rotate(var(--tilt)) scale(.952) }
-  42% { transform:translate(-50%,-50%) rotate(var(--tilt)) scale(1.026) }
+  42% { transform:translate(-50%,-50%) rotate(var(--tilt)) scale(1.043) }
+  77% { transform:translate(-50%,-50%) rotate(var(--tilt)) scale(.992) }
   100% { transform:translate(-50%,-50%) rotate(var(--tilt)) scale(1) }
 }
 @container (min-aspect-ratio: 1/1) {
@@ -173,7 +178,8 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
   font-weight:600; letter-spacing:-.025em; box-shadow:0 8px 40px #336fc22b,inset 0 1px 0 white;
 }
 @keyframes tourReveal { from { opacity:0; transform:translateY(14px) } to { opacity:1; transform:none } }
-body:has(#intro[open]) #guide * { animation-play-state:paused!important }
+body:has(#intro[open]) #guide *,
+body:has(#intro[open]) #guide .glassGift::after { animation-play-state:paused!important }
 /* Relaunches from a suspended Telegram WebView also begin with an empty stage. */
 body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   animation:none; opacity:0;
@@ -232,7 +238,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
     linear-gradient(149deg,#f7ffff22,#eaf6ff09 48%,#fff1),#04101d45;
   backdrop-filter:blur(24px) saturate(155%); -webkit-backdrop-filter:blur(24px) saturate(155%);
   box-shadow:inset 0 2px 3px #ffffff38,inset 0 -2px 2px #deebff22,inset 0 0 14px #ffffff0b,0 16px 28px #0002;
-  animation:glassIn .85s .16s var(--ease) both;
+  animation:glassIn .64s .08s var(--ease) both;
 }
 .glassDetails::before {
   content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none;
@@ -240,7 +246,11 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
   -webkit-mask-composite:xor; mask-composite:exclude;
 }
-@keyframes glassIn { from {opacity:0; transform:translateY(50px) scale(.93)} to {opacity:1;transform:none} }
+@keyframes glassIn {
+  from { opacity:0; transform:translateY(38px) scale(.93) }
+  76% { opacity:1; transform:translateY(-2px) scale(1.008) }
+  to { opacity:1; transform:none }
+}
 .record { min-width:0 }
 .record h1 {
   font-size:clamp(19px,5.7vw,26px); text-align:center; line-height:1.16;
@@ -328,8 +338,54 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   100% { opacity:0; transform:scale(1.43) }
 }
 @media(prefers-reduced-motion:reduce) { .struck::after { display:none } }
-.inkChip { animation:softFade .16s ease-out backwards }
+.inkChip { animation:arrive .32s cubic-bezier(.2,.74,.3,1) backwards }
 
+
+/* Restrict moving reflections to the few pieces of glass that are in motion. */
+.glassGift[data-token="heartlocket"],.liftRig .giftFace,.travelTile .giftFace,.wolfPost { overflow:hidden }
+.glassGift[data-token="heartlocket"]::after,.liftRig .giftFace::after,.travelTile .giftFace::after,.wolfPost::after {
+  content:""; position:absolute; inset:-12% 0; border-radius:0; pointer-events:none; opacity:0;
+  background:linear-gradient(112deg,transparent 23%,#ffffff0d 38%,#ffffff72 45%,#ffffff1c 48%,transparent 53%,#fff3 58%,transparent 69%);
+}
+.glassGift[data-token="heartlocket"]::after { animation:glint .85s calc(var(--delay) + .48s) ease-out }
+.liftRig .giftFace::after { animation:glint .75s .1s ease-in-out }
+.travelTile .giftFace::after { animation:glint .79s .23s ease-in-out }
+.sent .wolfPost:first-child::after,.matched .wolfMatch::after { animation:glint .78s .19s ease-out }
+@keyframes glint {
+  0% { opacity:0; transform:translate3d(-90%,0,0) }
+  36%,58% { opacity:.87 }
+  100% { opacity:0; transform:translate3d(92%,0,0) }
+}
+.struck .specimen::after {
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at 40% 47%,#fff 0%,#ff7b32c9 1%,#ff350034 5%,transparent 10%),
+             radial-gradient(circle at 60% 47%,#fff 0%,#ff7b32c9 1%,#ff350034 5%,transparent 10%);
+  animation:ignite .94s .11s ease-out;
+}
+@keyframes ignite { 0%,100% {opacity:0} 29% {opacity:.85} 54% {opacity:.45} }
+.sparks { position:absolute; inset:0; pointer-events:none; z-index:2 }
+.sparks i {
+  position:absolute; top:50%; left:50%; width:var(--star); height:var(--star); opacity:0;
+  background:#fff; clip-path:polygon(50% 0,61% 38%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 38%);
+  animation:sparkOut .76s var(--lag) cubic-bezier(.18,.7,.25,1) both;
+}
+@keyframes sparkOut {
+  0% { transform:rotate(var(--angle)) translateY(calc(-.52 * var(--reach))) scale(.1); opacity:0 }
+  28% { opacity:1 }
+  44% { transform:rotate(var(--angle)) translateY(calc(-.87 * var(--reach))) scale(1) rotate(35deg) }
+  100% { transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(0) rotate(65deg); opacity:0 }
+}
+.pick[aria-pressed=true] i { animation:popCheck .38s ease-out }
+.pick[aria-pressed=true] img { animation:pickBounce .36s ease-out }
+@keyframes pickBounce { 0% {transform:scale(.9)} 60% {transform:scale(1.045)} 100% {transform:none} }
+.pickGrid.reveal .pick:nth-child(-n+12) { animation:arrive .46s var(--lag) cubic-bezier(.23,.77,.21,1) backwards }
+.tourChoose .tourCopy { animation:arrive .42s ease-out }
+.tourChoose .modelSearch { animation:arrive .42s .055s ease-out backwards }
+@media(prefers-reduced-motion:reduce) {
+  .sparks,.struck .specimen::after { display:none }
+}
+.android .focusHalo { animation:softFade .55s 1.76s both }
+.android .softArt { filter:blur(9px) brightness(.46) }
 
 /* The glass shell expands independently of the wolf inside. */
 .giftFace.bareWolf { background:none; box-shadow:none; transform:none }
@@ -435,6 +491,11 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   border-radius:50%; background:#0002; color:#fffe;
 }
 .wolfArt { position:relative; width:100%; display:grid; place-items:center; height:clamp(76px,17.4dvh,min(37vw,154px)) }
+.wolfArt gift-motion {
+  inset:auto; height:92%; aspect-ratio:1; max-width:76%; transition:none;
+  filter:drop-shadow(0 5px 5px #10121466);
+}
+.wolfArt gift-motion.ready + img { visibility:hidden }
 .wolfArt img { position:absolute; height:92%; width:auto; max-width:76%; object-fit:contain; filter:drop-shadow(0 5px 5px #10121466) }
 .wolfPost strong { font-size:clamp(17px,4.8vw,20px); line-height:1.2; letter-spacing:-.04em }
 .wolfPost small { color:#ffffffe6; margin:3px 0 0; font-size:12px; line-height:1.25; letter-spacing:-.025em }
@@ -474,7 +535,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   justify-items:start;
 }
 .fieldTint {
-  position:absolute; inset:0; opacity:0; border-radius:inherit;
+  position:absolute; inset:0; opacity:0; transform-origin:left center; border-radius:inherit;
   background:linear-gradient(115deg,#4b825b,#31593f);
   box-shadow:inset 0 1px 1px #fff6,inset 0 0 0 1px #fff2;
 }
@@ -494,17 +555,17 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 .composing .draft::after { content:""; display:inline-block; width:2px; height:1em; background:white; vertical-align:-.13em; margin-left:2px }
 .chatInput button svg { width:52%; overflow:visible; filter:drop-shadow(0 0 3px #ffffff90) }
 .chatInput .sendDemo svg { width:54%; transform-origin:center; filter:drop-shadow(0 0 2px #ffffff9e) }
-.chatInput .sendDemo:enabled { box-shadow:inset 0 1px 1px #fff9,inset 0 0 0 1px #fff4,0 0 15px #ffffff23 }
+.chatInput .sendDemo:enabled { animation:popCheck .36s ease-out; box-shadow:inset 0 1px 1px #fff9,inset 0 0 0 1px #fff4,0 0 15px #ffffff23 }
 .chatInput button:disabled { cursor:default; opacity:1 }
 @media(max-width:359px) {
   .typeGlass { font-size:11.5px; inset-inline:calc(var(--size) + 6px) }
   .attached .typeGlass { padding-left:calc(var(--size) - 3px) }
 }
-.merged .giftDemo { animation:joinLeft .42s ease-in both }
-.merged .sendDemo { animation:joinRight .42s ease-in both }
+.merged .giftDemo { animation:joinLeft .42s cubic-bezier(.44,.02,.28,1) both }
+.merged .sendDemo { animation:joinRight .42s cubic-bezier(.44,.02,.28,1) both }
 @keyframes joinLeft { to { transform:translateX(110%) scale(.6);opacity:0 } }
 @keyframes joinRight { to { transform:translateX(-110%) scale(.6);opacity:0 } }
-.merged .typeGlass { inset-inline:0; transition:inset .44s ease-in-out }
+.merged .typeGlass { inset-inline:0; transition:inset .42s cubic-bezier(.32,.08,.23,1) }
 .merged .draft { opacity:0; transition:opacity .15s }
 #guide[data-page="2"] .tourNext {
   position:absolute; bottom:var(--foot); left:calc(var(--side) + var(--left)); right:calc(var(--side) + var(--right));
@@ -514,7 +575,11 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 }
 #guide[data-page="2"].chatReady .tourNext { visibility:visible; pointer-events:auto; animation:continueIn .32s ease-out both }
 #guide.chatReady .chatInput { visibility:hidden }
-@keyframes continueIn { from { color:transparent } to { color:white } }
+@keyframes continueIn {
+  from { color:transparent; transform:scale(.985) }
+  67% { color:white; transform:scale(1.012) }
+  to { color:white; transform:none }
+}
 @media(max-height:699px) {
   .wolfArt { height:clamp(69px,calc(31dvh - 99px),117px) }
   .wolfPost { padding:5px 4px 12px }
