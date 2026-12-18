@@ -7,7 +7,7 @@
   <title>εditions · Gift gallery</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css?v=31">
-  <link rel="stylesheet" href="guide.css?v=36">
+  <link rel="stylesheet" href="guide.css?v=37">
   <style>
     /* Use SVG units for WebKit and retire the pen mask once the stroke finishes. */
     #intro .ink { stroke-dasharray:2830 }
@@ -51,7 +51,7 @@
   <script defer src="collections.js?v=11"></script>
   <script defer src="fixtures.js"></script>
   <script defer src="artwork.js"></script>
-  <script defer src="guide.js?v=36"></script>
+  <script defer src="guide.js?v=37"></script>
   <script defer src="app.js?v=21"></script>
   <script defer src="motion.js?v=31"></script>
 </head>
@@ -80,6 +80,15 @@
   <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
   <dialog id="guide" aria-labelledby="tourTitle">
     <div class="dockLogo" aria-label="εditions"></div>
+    <div class="playback" hidden>
+      <button class="toggleGuide" aria-label="Pause guide">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path class="pauseMark" d="M5 5a2 2 0 0 1 4 0v14a2 2 0 0 1-4 0Zm10 0a2 2 0 0 1 4 0v14a2 2 0 0 1-4 0Z"/>
+          <path class="playMark" d="M6 4.7Q6 2 8.5 3.5L20 10.8Q22 12 20 13.2L8.5 20.5Q6 22 6 19.3Z"/>
+        </svg>
+      </button>
+      <button class="skipGuide">Skip</button>
+    </div>
     <div class="tourFrame">
       <div class="tourBar">
         <button class="tourBack" aria-label="Previous step"></button>

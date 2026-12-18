@@ -16,6 +16,81 @@ function createGuide(){
   const skip=dialog.querySelector('.tourSkip');
   const backButton=dialog.querySelector('.tourBack');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const controls=dialog.querySelector('.playback');
+  const toggle=controls.querySelector('.toggleGuide');
+  let automatic=false, paused=false, countdown, title;
+  const frozen=new Set();
+  const stopped=()=>paused || suspended || document.hidden;
+  function syncPlayback(){
+    if(!dialog.open)return;
+    if(stopped()){
+      for(const motion of dialog.getAnimations({subtree:true})){
+        if(motion.playState==='running'){
+          motion.pause();
+          frozen.add(motion);
+        }
+      }
+    }else{
+      for(const motion of frozen)if(motion.playState==='paused')motion.play();
+      frozen.clear();
+    }
+  }
+  function cancelAdvance(){
+    if(countdown){
+      countdown.onfinish=null;
+      countdown.cancel();
+      countdown=null;
+    }
+  }
+  // Use the animation timeline for holds too, so pausing keeps the remaining time.
+  function advanceAfter(ms,action){
+    cancelAdvance();
+    if(!automatic)return;
+    const clock=countdown=dialog.animate([],ms);
+    clock.onfinish=()=>{
+      if(clock!==countdown || !dialog.open || !automatic)return;
+      countdown=null;
+      action();
+    };
+    if(stopped())syncPlayback();
+  }
+  function pauseGuide(value){
+    paused=value;
+    toggle.classList.toggle('paused',paused);
+    toggle.setAttribute('aria-label',paused?'Resume guide':'Pause guide');
+    syncPlayback();
+  }
+  function stopAutoplay(){
+    cancelAdvance();
+    automatic=false;
+    controls.hidden=true;
+    title?.remove();
+    title=null;
+    dialog.classList.remove('automatic','introducing');
+    pauseGuide(false);
+  }
+  function startGuide(){
+    automatic=true;
+    controls.hidden=false;
+    dialog.classList.add('automatic','introducing');
+    title=document.createElement('div');
+    title.className='openingTitle';
+    title.setAttribute('role','status');
+    title.innerHTML='<span>Every collectible.</span> <span>Every detail.</span>';
+    dialog.append(title);
+    toggle.focus({preventScroll:true});
+    advanceAfter(2200,()=>{
+      title.remove();
+      title=null;
+      dialog.classList.remove('introducing');
+      show(1);
+    });
+  }
+  toggle.onclick=()=>pauseGuide(!paused);
+  controls.querySelector('.skipGuide').onclick=()=>close(false);
+  document.addEventListener('editions-suspend',syncPlayback);
+  document.addEventListener('editions-resume',syncPlayback);
+  document.addEventListener('visibilitychange',syncPlayback);
   try {
     const data=JSON.parse(localStorage.getItem(storageKey));
     finished=data?.revision===revision && data.complete===true;
@@ -206,7 +281,6 @@ function createGuide(){
       reverse.className='giftFace reverse seal';
       reverse.append(staticMark.cloneNode(true));
       const exhibit=stage.parentElement;
-      const leaving=dialog.querySelector('.departing');
       stage.append(reverse);
       frame.append(stage);
       dialog.append(frame);
@@ -225,6 +299,7 @@ function createGuide(){
         moves.push(motion);
         return motion;
       }
+      if(automatic)animate(frame,[{opacity:0},{opacity:1}],330);
       const liftEnd=lift/total, spinStart=(lift+hold)/total, summit=1-fall/total;
       const flight=animate(frame,[
         {transform:point(origin.x-cx,origin.y-cy,origin.width/box.width),easing:'cubic-bezier(.15,.64,.27,1)'},
@@ -258,25 +333,11 @@ function createGuide(){
         frames.push({offset:1,opacity:Number(i===0)});
         animate(side,frames);
       });
-      // Fan the surrounding glass away from the rising locket.
-      for(const tile of leaving.querySelectorAll('.glassGift')){
-        const x=parseFloat(tile.style.getPropertyValue('--x'))-50;
-        const y=parseFloat(tile.style.getPropertyValue('--y'))-50;
-        animate(tile,[
-          {translate:'0px 0px',opacity:1,scale:'1',easing:'cubic-bezier(.27,.65,.25,1)'},
-          {translate:`${x*1.6}px ${y*1.4}px`,opacity:0,scale:'.84'}
-        ],710,Math.min(175,Math.hypot(x,y)*3));
-      }
-      animate(leaving,[
-        {opacity:1,transform:'scale(1)'},{opacity:.46,transform:'scale(.96)',offset:.23},
-        {opacity:.33,transform:'scale(.94)',offset:.74},{opacity:0,transform:'scale(.88)'}
-      ],total-fall);
-      animate(leaving.querySelector('h1'),[{opacity:1},{opacity:0}],220);
       animate(sky,[{opacity:0},{opacity:1}],690,total-fall-640);
       function release(){
         flight.onfinish=null;
         moves.forEach(a=>a.cancel());
-        reverse.remove();leaving.remove();
+        reverse.remove();
         exhibit.append(stage);
         frame.remove();
         dialog.classList.remove('airborne');
@@ -306,6 +367,7 @@ function createGuide(){
         }
         record.querySelector('h1').focus({preventScroll:true});
         unbox(withImpact && !reduce.matches);
+        advanceAfter(5150,()=>show(2));
       }
       flight.onfinish=()=>land(true);
       pending={finish:()=>land(false),cancel:release};
@@ -313,15 +375,17 @@ function createGuide(){
     stage.append(face);
     render();
     if(origin && !reduce.matches)liftTile();
-    else unbox(false);
-    const halt=()=>pending?.finish();
-    document.addEventListener('editions-suspend',halt);
+    else {
+      unbox(false);
+      advanceAfter(4150,()=>show(2));
+    }
+    const halt=()=>{if(!stopped())pending?.finish()};
+    window.addEventListener('resize',halt);
     reduce.addEventListener('change',halt);
     stopView=()=>{
       pending?.cancel();
       sky.remove();
-      dialog.querySelector('.departing')?.remove();
-      document.removeEventListener('editions-suspend',halt);
+      window.removeEventListener('resize',halt);
       reduce.removeEventListener('change',halt);
     };
   }
@@ -357,7 +421,7 @@ function createGuide(){
     }
     body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
       <div class="chatHead">
-        <h1 id="tourTitle" tabindex="-1"><button class="replayChat" aria-label="Concierge · Replay demo">Concierge</button></h1>
+        <h1 id="tourTitle" tabindex="-1"><span class="meetLead" aria-hidden="true">Meet the</span><button class="replayChat" aria-label="Concierge · Replay demo">Concierge</button></h1>
       </div>
       <div class="chatThread">
         <div class="exchange">
@@ -426,7 +490,7 @@ function createGuide(){
     }
     function clear(){
       timer?.cancel();
-      motions.forEach(m=>{m.onfinish=null;m.cancel()});
+      motions.forEach(m=>{m.onfinish=null;m.cancel();frozen.delete(m)});
       motions=[];
       layer?.remove();
       layer=null;
@@ -438,14 +502,16 @@ function createGuide(){
     function finish(){
       clear();
       chat.classList.add('sent','matched','waiting','answered','merged');
+      dialog.classList.remove('stillMeet');
       dialog.classList.add('chatReady');
+      advanceAfter(5000,()=>close(false));
       replay.disabled=reduce.matches;
       thread.scrollTop=thread.scrollHeight;
     }
     function animate(el,frames,duration,delay=0,easing='cubic-bezier(.22,.7,.21,1)'){
       const m=el.animate(frames,{duration,delay,easing,fill:'both'});
       motions.push(m);
-      if(suspended)m.pause();
+      if(stopped()){m.pause();frozen.add(m)}
       return m;
     }
     // Keep the thread bottom-aligned while each new message displaces the previous one.
@@ -547,6 +613,7 @@ function createGuide(){
       later(type,540);
     }
     function attach(source){
+      cancelAdvance();
       clear();
       if(reduce.matches){finish();return}
       incoming.querySelector('gift-motion')?.remove();
@@ -573,44 +640,61 @@ function createGuide(){
       const lift=Math.min(45,Math.max(0,y-size/2-headerBottom-12));
       const scale=target.width/size;
       const pose=(a,b,k,r=0)=>`translate3d(${a}px,${b}px,0) rotate(${r}deg) scale(${k})`;
+      const meet=source && automatic;
+      const hold=meet?1460:0;
       if(source){
         layer.prepend(source.scene);
         animate(source.scene.querySelector('.record'),[
           {opacity:1,transform:'none'},{opacity:0,transform:'translateY(38px) scale(.94)'}
         ],355);
         animate(source.scene,[{opacity:1},{opacity:0}],490,120).onfinish=()=>source.scene.remove();
-        animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],520,465);
+        if(meet){
+          const heading=chat.querySelector('.chatHead h1');
+          const header=heading.getBoundingClientRect();
+          const scaleTitle=Math.min(2,dialog.clientWidth*.68/header.width);
+          const titleY=headerBottom+(dialog.clientHeight-headerBottom)*.225;
+          const enter=titleY-header.top-header.height/2;
+          const at=dy=>'translateY('+dy+'px) scale('+scaleTitle+')';
+          animate(heading,[
+            {opacity:0,transform:at(enter+18),easing:'ease-out'},
+            {opacity:1,transform:at(enter),offset:.26},
+            {opacity:1,transform:at(enter),offset:.70,easing:'cubic-bezier(.42,0,.2,1)'},
+            {opacity:1,transform:'none'}
+          ],1820,360,'linear');
+          animate(chat.querySelector('.meetLead'),[
+            {opacity:0},{opacity:1,offset:.21},{opacity:1,offset:.80},{opacity:0}
+          ],1360,325,'linear');
+        }else animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],520,465);
       }
-      animate(input,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}],460,435);
+      animate(input,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}],460,435+hold);
       animate(glass,[
         {transform:'scale(.65)',opacity:0},{transform:'scale(1.04)',opacity:1,offset:.7},
         {transform:'scale(1)',opacity:1}
       ],470,135);
       // Ease into a short hover, then accelerate vertically until the glass hits the field.
+      const duration=1460+hold;
+      const hover=meet?headerBottom+(dialog.clientHeight-headerBottom)*.575-y:-lift;
+      const k0=meet?Math.min(.86,dialog.clientHeight*.324/size):1;
       const path=[
         {transform:pose(0,0,1),easing:'cubic-bezier(.15,.72,.24,1)'},
-        {transform:pose(0,-lift,1.035,-4),offset:.27,easing:'ease-in-out'},
-        {transform:pose(0,-lift+4,1,2),offset:.42}
+        {transform:pose(0,hover,k0*1.035,-4),offset:(394+hold*.16)/duration,easing:'ease-in-out'},
+        {transform:pose(0,hover+4,k0,2),offset:(613+hold)/duration}
       ];
       for(let i=1;i<=28;i++){
         const t=i/28;
-        const x=dx*t*(2-t), y=(4-lift)*(1-t*t)+dy*t*t;
-        const k=1+(scale-1)*t*(.55+.45*t);
-        path.push({offset:.42+.58*t,transform:pose(x,y,k,2*(1-t)-7*Math.sin(Math.PI*t))});
+        const x=dx*t*(2-t), y=(4+hover)*(1-t*t)+dy*t*t;
+        const k=k0+(scale-k0)*t*(.55+.45*t);
+        path.push({offset:(613+hold+847*t)/duration,transform:pose(x,y,k,2*(1-t)-7*Math.sin(Math.PI*t))});
       }
-      animate(tile,path,1460,0,'linear').onfinish=compose;
+      animate(tile,path,duration,0,'linear').onfinish=compose;
     }
     replay.onclick=giftButton.onclick=()=>attach();
     sendButton.onclick=send;
-    const pause=()=>motions.forEach(m=>{if(m.playState==='running')m.pause()});
-    const resume=()=>motions.forEach(m=>{if(m.playState==='paused')m.play()});
     const resize=()=>{
-      if(!layer || suspended || document.hidden)return;
+      if(!layer || stopped())return;
       clear();
       compose();
     };
-    document.addEventListener('editions-suspend',pause);
-    document.addEventListener('editions-resume',resume);
     window.addEventListener('resize',resize);
     reduce.addEventListener('change',finish);
     // Keep Back in Telegram's own header, clear of the centered title.
@@ -626,13 +710,18 @@ function createGuide(){
         nativeBack.hide();
       }
       clear();
-      dialog.classList.remove('chatReady');
-      document.removeEventListener('editions-suspend',pause);
-      document.removeEventListener('editions-resume',resume);
+      dialog.classList.remove('chatReady','stillMeet');
       window.removeEventListener('resize',resize);
       reduce.removeEventListener('change',finish);
     };
-    if(origin)attach(origin);else finish();
+    if(origin)attach(origin);
+    else if(automatic && reduce.matches){
+      dialog.classList.add('stillMeet');
+      advanceAfter(1750,()=>{
+        dialog.classList.remove('stillMeet');
+        finish();
+      });
+    }else finish();
   }
   function personalize(){
     body.innerHTML=`<div class="tourChoose">
@@ -667,20 +756,12 @@ function createGuide(){
     counter();render(true);
   }
   function show(i){
+    cancelAdvance();
     let origin;
-    if(page===0 && i===1){
-      const leaving=body.querySelector('.welcomeScene');
-      const wolf=leaving.querySelector('[data-token="heartlocket"]');
-      const b=wolf.getBoundingClientRect();
-      origin={tile:wolf,x:b.x+b.width/2,y:b.y+b.height/2,width:wolf.offsetWidth,angle:wolf.style.getPropertyValue('--tilt')};
-      if(!reduce.matches){
-        wolf.remove();
-        leaving.querySelector('[data-reflection="heartlocket"]').remove();
-        leaving.classList.add('departing');
-        leaving.setAttribute('aria-hidden','true');
-        leaving.querySelector('h1').removeAttribute('id');
-        dialog.append(leaving);
-      }
+    if(page===0 && i===1 && !reduce.matches){
+      const wolf=body.querySelector('[data-token="heartlocket"]');
+      origin={tile:wolf,x:dialog.clientWidth/2,y:dialog.clientHeight*.52,width:wolf.offsetWidth*.74,angle:-10};
+      wolf.remove();
     }
     if(page===1 && i===2 && !reduce.matches && !dialog.classList.contains('airborne')){
       const img=body.querySelector('.current');
@@ -698,14 +779,16 @@ function createGuide(){
     dialog.dataset.page=i;
     backButton.hidden=i===0;
     skip.hidden=i===3;
-    next.textContent=['Get started','Next','Continue','Enter εditions'][i];
+    next.textContent=['Get started','Next',automatic?'Choose favorites':'Continue','Enter εditions'][i];
     track.setAttribute('aria-label','Step '+(i+1)+' of 4');
     track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
     [welcome,discover,concierge,personalize][page](origin);
     body.scrollTop=0;
     if(!intro.open && !dialog.classList.contains('airborne'))body.querySelector('h1').focus({preventScroll:true});
+    if(stopped())syncPlayback();
   }
   function close(commit){
+    stopAutoplay();
     stopView?.();stopView=null;
     if(commit){
       for(const id of saved)if(collectionBySlug.has(id))saved.delete(id);
@@ -714,6 +797,7 @@ function createGuide(){
     finished=true;
     persist();
     dialog.close();
+    frozen.clear();
     body.replaceChildren();
     if(!current && !demo)catalogGrid();
   }
@@ -725,10 +809,20 @@ function createGuide(){
     dialog.showModal();
     show(0);
   }
-  next.onclick=()=>{pulse('light');if(page===3)close(true);else show(page+1)};
-  backButton.onclick=()=>{pulse('soft');show(page-1)};
+  next.onclick=()=>{
+    pulse('light');
+    if(page===0){if(!automatic)startGuide();return}
+    if(page===3){close(true);return}
+    if(page===2)stopAutoplay();
+    show(page+1);
+  };
+  backButton.onclick=()=>{
+    pulse('soft');
+    stopAutoplay();
+    if(page)show(page-1);
+  };
   skip.onclick=()=>close(false);
-  dialog.oncancel=e=>{e.preventDefault();if(page)show(page-1);else close(false)};
+  dialog.oncancel=e=>{e.preventDefault();if(page || automatic)backButton.click();else close(false)};
   backButton.innerHTML=icon('back',22);
   function firstRun(){
     const url=new URL(location.href);

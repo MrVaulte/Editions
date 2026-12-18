@@ -184,12 +184,6 @@ body:has(#intro[open]) #guide .glassGift::after { animation-play-state:paused!im
 body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   animation:none; opacity:0;
 }
-.welcomeScene.departing {
-  position:absolute; inset:0; pointer-events:none; z-index:1;
-  --pill-w:min(calc(100% - var(--gutter)*2),460px);
-  --pill-h:55px; --pill-gap:max(8px,calc(var(--bottom) + 4px));
-}
-.departing :is(.glyph,.focusHalo,.glassGift) { animation:none }
 #guide[data-page="1"] .tourFrame { grid-template-rows:minmax(0,1fr) auto; z-index:2; padding-bottom:max(10px,calc(var(--bottom) + 5px)) }
 #guide[data-page="1"] .tourNext { margin-top:0; position:relative; border-radius:999px; animation:tourReveal .5s .3s var(--ease) both }
 #guide[data-page="1"] .tourBar { display:none }
@@ -639,4 +633,60 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   .tg-fullscreen .wolfArt {
     height:clamp(33px,calc(15.5dvh - 49.5px - max(0px,(var(--top) + var(--bottom) - 78px)/4)),8.7dvh);
   }
+}
+
+/* One tap starts the story. The controls stay outside the animated scenes. */
+.playback:not([hidden]) {
+  position:absolute; z-index:9; top:calc(var(--brand-center) - 22px); transition:top .45s ease;
+  left:50%; transform:translateX(-50%); width:min(100%,520px);
+  padding:0 calc(12px + var(--right)) 0 calc(12px + var(--left));
+  display:flex; align-items:center; justify-content:space-between; pointer-events:none;
+}
+.playback button {
+  pointer-events:auto; height:44px; min-width:44px; display:grid; place-items:center;
+  font-size:14px; color:#e4e6ed; text-shadow:0 1px 5px #000b;
+}
+.playback svg { width:17px; height:17px }
+.toggleGuide:not(.paused) .playMark,.toggleGuide.paused .pauseMark { display:none }
+.tg-fullscreen .playback { top:var(--top) }
+#guide.automatic[data-page="2"] .playback { top:calc(var(--brand-top) + clamp(13px,2.6dvh,23px) + var(--brand-height)/2 - 22px) }
+.tg-fullscreen #guide.automatic[data-page="2"] .playback { top:var(--top) }
+.tg-fullscreen #guide.automatic[data-page="2"] .chatThread { margin-top:36px }
+#guide.introducing .tourBar,#guide.introducing .tourNext,#guide.automatic[data-page="1"] .tourNext { display:none }
+#guide.introducing .dockLogo { opacity:0 }
+#guide.introducing .welcomeScene { opacity:0; transition:opacity .42s ease-in,transform .56s ease-out; transform:scale(.94) }
+.openingTitle {
+  position:absolute; inset:0; z-index:5; pointer-events:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font:bold clamp(23px,min(9.1vw,8dvh),49px)/1.16 "Courier New",Courier,monospace;
+  letter-spacing:-.06em; text-align:center;
+}
+.openingTitle span { animation:titleLift .56s .22s var(--ease) backwards,titleLeave .38s 1.74s ease-in forwards }
+.openingTitle span+span { color:#b9c9de; animation-delay:.58s,1.82s }
+@keyframes titleLift { from { opacity:0; transform:translateY(.58em) scale(.96) } to { opacity:1; transform:none } }
+@keyframes titleLeave { to { opacity:0; transform:translateY(-.46em) scale(1.02) } }
+#guide.automatic[data-page="1"] .tourFrame { padding-bottom:calc(16px + var(--bottom)) }
+.chatHead h1 { position:relative }
+.meetLead {
+  position:absolute; width:100%; bottom:calc(50% + 1.25em); pointer-events:none; opacity:0;
+  text-align:center; font:500 .52em/1.2 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  letter-spacing:-.015em; color:#c6cfdb;
+}
+#guide.stillMeet .chatThread,#guide.stillMeet .chatInput { visibility:hidden }
+#guide.stillMeet .chatHead { grid-row:1/-1; font-size:min(11vw,42px) }
+#guide.stillMeet .meetLead { opacity:1 }
+#guide.automatic.chatReady .tourNext { overflow:hidden }
+#guide.automatic.chatReady .tourNext::after {
+  content:""; position:absolute; bottom:0; left:0; width:100%; height:2px; background:#ffffffaf;
+  transform-origin:left; animation:galleryTimer 5s linear both;
+}
+@keyframes galleryTimer { to { transform:scaleX(0) } }
+@media(prefers-reduced-motion:reduce) {
+  #guide.automatic.chatReady .tourNext::after { display:none }
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  #guide.automatic.chatReady::backdrop { background:transparent }
+  #guide.automatic.chatReady { animation:finishGuide .38s 4.62s ease-in both }
+  @keyframes finishGuide { from { opacity:1 } to { opacity:0 } }
 }
