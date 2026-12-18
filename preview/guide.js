@@ -13,12 +13,9 @@ function createGuide(){
   const track=dialog.querySelector('.tourTrack');
   const body=dialog.querySelector('.tourBody');
   const next=dialog.querySelector('.tourNext');
-  const skip=dialog.querySelector('.tourSkip');
   const backButton=dialog.querySelector('.tourBack');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const controls=dialog.querySelector('.playback');
-  const toggle=controls.querySelector('.toggleGuide');
-  let automatic=false, paused=false, countdown, title;
+  let automatic=false, countdown, title;
   // Keep the autoplay holds, motion and CSS countdown on the same timeline.
   const stretch=1.4, replyHold=8000;
   const paced=ms=>automatic?Math.round(ms*stretch):ms;
@@ -26,7 +23,7 @@ function createGuide(){
   dialog.style.setProperty('--intro-hold',introHold+'ms');
   dialog.style.setProperty('--reply-hold',replyHold+'ms');
   const frozen=new Set();
-  const stopped=()=>paused || suspended || document.hidden;
+  const stopped=()=>suspended || document.hidden;
   function syncPlayback(){
     if(!dialog.open)return;
     if(stopped()){
@@ -60,24 +57,15 @@ function createGuide(){
     };
     if(stopped())syncPlayback();
   }
-  function pauseGuide(value){
-    paused=value;
-    toggle.classList.toggle('paused',paused);
-    toggle.setAttribute('aria-label',paused?'Resume guide':'Pause guide');
-    syncPlayback();
-  }
   function stopAutoplay(){
     cancelAdvance();
     automatic=false;
-    controls.hidden=true;
     title?.remove();
     title=null;
     dialog.classList.remove('automatic','introducing');
-    pauseGuide(false);
   }
   function startGuide(){
     automatic=true;
-    controls.hidden=false;
     dialog.classList.add('automatic','introducing');
     title=document.createElement('div');
     title.className='openingTitle';
@@ -94,7 +82,6 @@ function createGuide(){
       return run;
     });
     dialog.append(title);
-    toggle.focus({preventScroll:true});
     advanceAfter(introHold,()=>{
       title.remove();
       title=null;
@@ -129,8 +116,6 @@ function createGuide(){
     }
     typeTitle();
   }
-  toggle.onclick=()=>pauseGuide(!paused);
-  controls.querySelector('.skipGuide').onclick=()=>close(false);
   document.addEventListener('editions-suspend',syncPlayback);
   document.addEventListener('editions-resume',syncPlayback);
   document.addEventListener('visibilitychange',syncPlayback);
@@ -821,7 +806,6 @@ function createGuide(){
     stopView?.();stopView=null;page=i;
     dialog.dataset.page=i;
     backButton.hidden=i===0;
-    skip.hidden=i===3;
     next.textContent=['Get started','Next',automatic?'Choose favorites':'Continue','Enter εditions'][i];
     track.setAttribute('aria-label','Step '+(i+1)+' of 4');
     track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
@@ -864,7 +848,6 @@ function createGuide(){
     stopAutoplay();
     if(page)show(page-1);
   };
-  skip.onclick=()=>close(false);
   dialog.oncancel=e=>{e.preventDefault();if(page || automatic)backButton.click();else close(false)};
   backButton.innerHTML=icon('back',22);
   function firstRun(){

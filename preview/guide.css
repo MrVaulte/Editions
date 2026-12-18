@@ -17,7 +17,6 @@
 .tourBar { margin:0 var(--gutter); display:grid; grid-template-columns:52px auto 52px; align-items:center; min-height:50px }
 .tourBar button { min-height:44px; font-size:15px; color:#b6c3d6 }
 .tourBack { grid-column:1; text-align:left }
-.tourSkip { grid-column:3; text-align:right }
 .tourTrack { grid-area:1/2; display:flex; align-items:center; justify-content:center; gap:7px }
 .tourTrack span { width:6px; height:6px; border-radius:20px; background:#ffffff32; transition:width .25s }
 .tourTrack .done { background:#6795d3 }
@@ -69,7 +68,6 @@ body:has(#intro[open].docking) :is(.dockLogo,#app .logo) { visibility:hidden }
   75% { opacity:1; transform:translateY(-1px) scale(1.008) }
   to { opacity:1; visibility:visible; transform:none }
 }
-#guide[data-page="0"] .tourSkip { color:white; text-shadow:0 1px 5px #000 }
 #guide[data-page="0"] .tourTrack span:not(.now) { background:#ffffff55 }
 #guide[data-page="0"] .dockLogo { text-shadow:0 1px 7px #000 }
 
@@ -635,23 +633,6 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   }
 }
 
-/* One tap starts the story. The controls stay outside the animated scenes. */
-.playback:not([hidden]) {
-  position:absolute; z-index:9; top:calc(var(--brand-center) - 22px); transition:top .45s ease;
-  left:50%; transform:translateX(-50%); width:min(100%,520px);
-  padding:0 calc(12px + var(--right)) 0 calc(12px + var(--left));
-  display:flex; align-items:center; justify-content:space-between; pointer-events:none;
-}
-.playback button {
-  pointer-events:auto; height:44px; min-width:44px; display:grid; place-items:center;
-  font-size:14px; color:#e4e6ed; text-shadow:0 1px 5px #000b;
-}
-.playback svg { width:17px; height:17px }
-.toggleGuide:not(.paused) .playMark,.toggleGuide.paused .pauseMark { display:none }
-.tg-fullscreen .playback { top:var(--top) }
-#guide.automatic[data-page="2"] .playback { top:calc(var(--brand-top) + clamp(13px,2.6dvh,23px) + var(--brand-height)/2 - 22px) }
-.tg-fullscreen #guide.automatic[data-page="2"] .playback { top:var(--top) }
-.tg-fullscreen #guide.automatic[data-page="2"] .chatThread { margin-top:36px }
 #guide.introducing .tourBar,#guide.introducing .tourNext,#guide.automatic[data-page="1"] .tourNext { display:none }
 #guide.introducing .dockLogo { opacity:0 }
 #guide.introducing .welcomeScene { opacity:0; transition:opacity .42s ease-in,transform .56s ease-out; transform:scale(.94) }
