@@ -364,15 +364,16 @@ function createGuide(){
           ${post(gift.sample)}
           <div class="chatSent">${prompt}</div>
           <div class="wolfMatch" role="group" aria-label="Two more White Wolves to complete the set of three">${additions.map(post).join('')}</div>
+          <div class="wolfTraits">
+            ${additions.map(item=>`<div class="${item.theme}" role="group" aria-label="Heart Locket #${item.serial}">
+              <span class="wolfBackdrop" aria-label="Backdrop: ${item.backdrop}">${item.backdrop}</span>
+              <span class="wolfSymbol" aria-label="Symbol: ${item.symbol}">${item.symbol}</span>
+            </div>`).join('')}
+          </div>
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
             <div class="found">
-              <div class="wolfTraits">
-                ${additions.map(item=>`<div class="${item.theme}" role="group" aria-label="Heart Locket #${item.serial}">
-                  <span class="wolfBackdrop" aria-label="Backdrop: ${item.backdrop}">${item.backdrop}</span>
-                  <span class="wolfSymbol" aria-label="Symbol: ${item.symbol}">${item.symbol}</span>
-                </div>`).join('')}
-              </div>
+              <p class="conciergeReply">Great pick! These two complete your set.</p>
               <div class="setQuote" role="group" aria-label="Demo estimate for the two additional wolves">
                 <span>Total</span><strong>${ton(estimate)}</strong>
               </div>
