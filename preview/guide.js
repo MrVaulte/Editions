@@ -339,13 +339,15 @@ function createGuide(){
   });
   function concierge(origin){
     const prompt='Find me a set of wolves';
-    const pair=[gift.sample,{serial:263,model:'White Wolf',backdrop:'Roman Silver',symbol:'Celtic Wolf'}];
-    // This demo uses #1284's asking price as a reference for both pieces.
-    // #263 has no active ask. Never represent the set as a live offer.
+    const additions=[
+      {serial:263,model:'White Wolf',backdrop:'Roman Silver',symbol:'Celtic Wolf',theme:'silverWolf'},
+      {serial:820,model:'White Wolf',backdrop:'Dark Lilac',symbol:'Twin Koi',theme:'lilacWolf'}
+    ];
+    // Demo only. Price the two additions at the sample's reference price.
     const ton=value=>value.toLocaleString('en-US')+' TON';
-    const estimate=gift.price*pair.length;
+    const estimate=gift.price*additions.length;
     function post(item){
-      return `<a class="wolfPost${item===gift.sample?'':' silverWolf'}" ${giftLink(item.serial)}
+      return `<a class="wolfPost${item.theme?' '+item.theme:''}" ${giftLink(item.serial)}
         aria-label="Open ${item.model}, Heart Locket #${item.serial}, ${item.backdrop}, ${item.symbol} in Telegram">
         <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
         <strong>${item.model}</strong>
@@ -355,28 +357,17 @@ function createGuide(){
     }
     body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
       <div class="chatHead">
-        <button class="replayChat" aria-label="Replay Concierge demo">
-          <svg class="starAvatar" viewBox="29 19 46 46" fill="white" aria-hidden="true">
-            <g class="twinkles">
-              <path d="M58 25C60 35 60 35 70 37C60 39 60 39 58 49C56 39 56 39 46 37C56 35 56 35 58 25Z"/>
-              <path d="M43 40C44 47 45 48 52 49C45 50 44 51 43 58C42 51 41 50 34 49C41 48 42 47 43 40Z"/>
-              <path d="M41 25Q42 29 46 30Q42 31 41 35Q40 31 36 30Q40 29 41 25Z"/>
-            </g>
-          </svg>
-        </button>
-        <h1 id="tourTitle" tabindex="-1">Concierge</h1>
+        <h1 id="tourTitle" tabindex="-1"><button class="replayChat" aria-label="Concierge · Replay demo">Concierge</button></h1>
       </div>
       <div class="chatThread">
         <div class="exchange">
           ${post(gift.sample)}
           <div class="chatSent">${prompt}</div>
-          <div class="wolfMatch" role="group" aria-label="White Wolf set">${pair.map(post).join('')}</div>
+          <div class="wolfMatch" role="group" aria-label="Two more White Wolves to complete the set of three">${additions.map(post).join('')}</div>
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
-            <div class="found">
-              <p>I’d pair <b>${pair[0].backdrop}</b> with <b>${pair[1].backdrop}</b>.</p>
-              <div class="setQuote"><span>Estimated total</span><strong>${ton(estimate)}</strong></div>
-              <small>Based on ${ton(gift.price)} per wolf</small>
+            <div class="found setQuote" role="group" aria-label="Demo estimate for the two additional wolves">
+              <span>Total</span><strong>${ton(estimate)}</strong>
             </div>
           </div>
         </div>
@@ -469,7 +460,6 @@ function createGuide(){
         {transform:'translateY(-2px) rotate(.7deg) scale(1.025)',opacity:1,offset:.72},
         {transform:'none',opacity:1}
       ],480,i*125,'cubic-bezier(.22,.62,.35,1)'));
-      animate(replay,[{transform:'none'},{transform:'scale(1.12) rotate(9deg)'},{transform:'none'}],460);
       later(()=>{
         advance('waiting');
         later(()=>{
