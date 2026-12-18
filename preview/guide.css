@@ -661,8 +661,8 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   font:bold clamp(23px,min(9.1vw,8dvh),49px)/1.16 "Courier New",Courier,monospace;
   letter-spacing:-.06em; text-align:center;
 }
-.openingTitle span { animation:titleLift .56s .22s var(--ease) backwards,titleLeave .38s 1.74s ease-in forwards }
-.openingTitle span+span { color:#b9c9de; animation-delay:.58s,1.82s }
+.openingTitle span { animation:titleLift .72s .25s var(--ease) backwards,titleLeave .5s calc(var(--intro-hold) - .6s) ease-in forwards }
+.openingTitle span+span { color:#b9c9de; animation-delay:.78s,calc(var(--intro-hold) - .5s) }
 @keyframes titleLift { from { opacity:0; transform:translateY(.58em) scale(.96) } to { opacity:1; transform:none } }
 @keyframes titleLeave { to { opacity:0; transform:translateY(-.46em) scale(1.02) } }
 #guide.automatic[data-page="1"] .tourFrame { padding-bottom:calc(16px + var(--bottom)) }
@@ -678,7 +678,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 #guide.automatic.chatReady .tourNext { overflow:hidden }
 #guide.automatic.chatReady .tourNext::after {
   content:""; position:absolute; bottom:0; left:0; width:100%; height:2px; background:#ffffffaf;
-  transform-origin:left; animation:galleryTimer 5s linear both;
+  transform-origin:left; animation:galleryTimer var(--reply-hold) linear both;
 }
 @keyframes galleryTimer { to { transform:scaleX(0) } }
 @media(prefers-reduced-motion:reduce) {
@@ -687,6 +687,6 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 
 @media(prefers-reduced-motion:no-preference) {
   #guide.automatic.chatReady::backdrop { background:transparent }
-  #guide.automatic.chatReady { animation:finishGuide .38s 4.62s ease-in both }
+  #guide.automatic.chatReady { animation:finishGuide .5s calc(var(--reply-hold) - .5s) ease-in both }
   @keyframes finishGuide { from { opacity:1 } to { opacity:0 } }
 }

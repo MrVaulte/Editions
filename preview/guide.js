@@ -19,6 +19,12 @@ function createGuide(){
   const controls=dialog.querySelector('.playback');
   const toggle=controls.querySelector('.toggleGuide');
   let automatic=false, paused=false, countdown, title;
+  // Keep the autoplay holds, motion and CSS countdown on the same timeline.
+  const stretch=1.4, replyHold=8000;
+  const paced=ms=>automatic?Math.round(ms*stretch):ms;
+  const introHold=Math.round(2200*stretch);
+  dialog.style.setProperty('--intro-hold',introHold+'ms');
+  dialog.style.setProperty('--reply-hold',replyHold+'ms');
   const frozen=new Set();
   const stopped=()=>paused || suspended || document.hidden;
   function syncPlayback(){
@@ -79,7 +85,7 @@ function createGuide(){
     title.innerHTML='<span>Every collectible.</span> <span>Every detail.</span>';
     dialog.append(title);
     toggle.focus({preventScroll:true});
-    advanceAfter(2200,()=>{
+    advanceAfter(introHold,()=>{
       title.remove();
       title=null;
       dialog.classList.remove('introducing');
@@ -209,8 +215,8 @@ function createGuide(){
     face.replaceChildren(image);
     // Reserve the complete text layout, then reveal letters in reading order.
     function typeDetails(){
-      const step=19;
-      let delay=190;
+      const step=paced(19);
+      let delay=paced(190);
       for(const row of record.querySelectorAll('h1, dl div, .tonPrice')){
         const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
         const nodes=[];
@@ -232,7 +238,7 @@ function createGuide(){
           }
           node.replaceWith(fragment);
         }
-        delay+=55;
+        delay+=paced(55);
       }
     }
     function render(){
@@ -295,7 +301,7 @@ function createGuide(){
       const pose=(z,x,y)=>`rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`;
       const moves=[];
       function animate(node,frames,duration=total,delay=0){
-        const motion=node.animate(frames,{duration,delay,fill:'both'});
+        const motion=node.animate(frames,{duration:paced(duration),delay:paced(delay),fill:'both'});
         moves.push(motion);
         return motion;
       }
@@ -367,7 +373,7 @@ function createGuide(){
         }
         record.querySelector('h1').focus({preventScroll:true});
         unbox(withImpact && !reduce.matches);
-        advanceAfter(5150,()=>show(2));
+        advanceAfter(paced(5150),()=>show(2));
       }
       flight.onfinish=()=>land(true);
       pending={finish:()=>land(false),cancel:release};
@@ -377,7 +383,7 @@ function createGuide(){
     if(origin && !reduce.matches)liftTile();
     else {
       unbox(false);
-      advanceAfter(4150,()=>show(2));
+      advanceAfter(paced(4150),()=>show(2));
     }
     const halt=()=>{if(!stopped())pending?.finish()};
     window.addEventListener('resize',halt);
@@ -504,12 +510,12 @@ function createGuide(){
       chat.classList.add('sent','matched','waiting','answered','merged');
       dialog.classList.remove('stillMeet');
       dialog.classList.add('chatReady');
-      advanceAfter(5000,()=>close(false));
+      advanceAfter(replyHold,()=>close(false));
       replay.disabled=reduce.matches;
       thread.scrollTop=thread.scrollHeight;
     }
     function animate(el,frames,duration,delay=0,easing='cubic-bezier(.22,.7,.21,1)'){
-      const m=el.animate(frames,{duration,delay,easing,fill:'both'});
+      const m=el.animate(frames,{duration:paced(duration),delay:paced(delay),easing,fill:'both'});
       motions.push(m);
       if(stopped()){m.pause();frozen.add(m)}
       return m;
@@ -717,7 +723,7 @@ function createGuide(){
     if(origin)attach(origin);
     else if(automatic && reduce.matches){
       dialog.classList.add('stillMeet');
-      advanceAfter(1750,()=>{
+      advanceAfter(paced(1750),()=>{
         dialog.classList.remove('stillMeet');
         finish();
       });
