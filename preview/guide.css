@@ -641,22 +641,15 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   font:bold clamp(23px,min(11.6vw,8dvh),55px)/1.08 "Courier New",Courier,monospace;
   letter-spacing:-.06em;
-  animation:titleLeave .55s calc(var(--intro-hold) - .55s) ease-in forwards;
+  animation:openingFade var(--intro-hold) cubic-bezier(.4,0,.2,1) both;
 }
-/* Reserve both lines so typing never shifts the letters already on screen. */
-.openingTitle > span { display:grid; white-space:pre }
-.openingTitle > span::before { content:attr(data-line); visibility:hidden; grid-area:1/1 }
-.openingTitle > span > span { position:relative; grid-area:1/1; justify-self:start }
+.openingTitle > span { white-space:nowrap }
 .openingTitle > span:last-child { font-size:1.28em; color:#c1d0e3; margin-top:.04em }
-@media(prefers-reduced-motion:no-preference) {
-  .openingTitle .typing::after {
-    content:""; position:absolute; left:calc(100% + .08em); top:.12em; height:.8em;
-    width:.056em; border-radius:1em; background:currentColor;
-  }
-  .openingTitle .complete::after { animation:titleCaret .88s steps(1,end) 2 forwards }
+@keyframes openingFade {
+  0%,5% { opacity:0; transform:translateY(12px) }
+  36%,79% { opacity:1; transform:none }
+  100% { opacity:0; transform:translateY(-8px) }
 }
-@keyframes titleCaret { 0% { opacity:1 } 50%,100% { opacity:0 } }
-@keyframes titleLeave { to { opacity:0; transform:translateY(-.46em) scale(1.02) } }
 #guide.automatic[data-page="1"] .tourFrame { padding-bottom:calc(16px + var(--bottom)) }
 .chatHead h1 { position:relative }
 .meetLead {

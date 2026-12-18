@@ -70,17 +70,7 @@ function createGuide(){
     title=document.createElement('div');
     title.className='openingTitle';
     title.setAttribute('role','status');
-    const lines=['Enjoy every','detail.'];
-    title.setAttribute('aria-label',lines.join(' '));
-    const runs=lines.map(line=>{
-      const row=document.createElement('span');
-      row.dataset.line=line;
-      row.setAttribute('aria-hidden','true');
-      const run=document.createElement('span');
-      row.append(run);
-      title.append(row);
-      return run;
-    });
+    title.innerHTML='<span>Enjoy every</span> <span>detail.</span>';
     dialog.append(title);
     advanceAfter(introHold,()=>{
       title.remove();
@@ -88,33 +78,6 @@ function createGuide(){
       dialog.classList.remove('introducing');
       show(1);
     });
-    // Read the same clock that advances the tour so pauses also stop the typewriter.
-    const clock=countdown;
-    const strikes=[];
-    let at=550;
-    lines.forEach((line,row)=>{
-      if(row)at+=410;
-      for(let n=1;n<=line.length;n++){
-        const key=line[n-1];
-        if(key==='.')at+=200;
-        strikes.push({at,row,n});
-        at+=key===' '?235:135;
-      }
-    });
-    let pos=0;
-    function typeTitle(){
-      if(clock!==countdown)return;
-      const elapsed=reduce.matches?introHold:clock.currentTime;
-      while(pos<strikes.length && strikes[pos].at<=elapsed){
-        const {row,n}=strikes[pos++];
-        if(row && n===1)runs[row-1].classList.remove('typing');
-        runs[row].classList.add('typing');
-        runs[row].textContent=lines[row].slice(0,n);
-      }
-      if(pos<strikes.length)requestAnimationFrame(typeTitle);
-      else runs[runs.length-1].classList.add('complete');
-    }
-    typeTitle();
   }
   document.addEventListener('editions-suspend',syncPlayback);
   document.addEventListener('editions-resume',syncPlayback);
