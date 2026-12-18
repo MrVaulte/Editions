@@ -70,7 +70,7 @@ function createGuide(){
     title=document.createElement('div');
     title.className='openingTitle';
     title.setAttribute('role','status');
-    title.innerHTML='<span>Enjoy every</span> <span>detail.</span>';
+    title.innerHTML='<span>Enjoy every</span> <span>detail.<sup>™</sup></span>';
     dialog.append(title);
     advanceAfter(introHold,()=>{
       title.remove();

@@ -644,7 +644,11 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   animation:openingFade var(--intro-hold) cubic-bezier(.4,0,.2,1) both;
 }
 .openingTitle > span { white-space:nowrap }
-.openingTitle > span:last-child { font-size:1.28em; color:#c1d0e3; margin-top:.04em }
+.openingTitle > span:last-child { position:relative; font-size:1.28em; color:#c1d0e3; margin-top:.04em }
+.openingTitle sup {
+  position:absolute; left:100%; top:.32em;
+  font:600 .44em/1 Arial,sans-serif; letter-spacing:normal;
+}
 @keyframes openingFade {
   0%,5% { opacity:0; transform:translateY(12px) }
   36%,79% { opacity:1; transform:none }
