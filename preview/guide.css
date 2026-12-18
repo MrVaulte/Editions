@@ -661,8 +661,9 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
   font:bold clamp(23px,min(9.1vw,8dvh),49px)/1.16 "Courier New",Courier,monospace;
   letter-spacing:-.06em; text-align:center;
 }
-.openingTitle span { animation:titleLift .72s .25s var(--ease) backwards,titleLeave .5s calc(var(--intro-hold) - .6s) ease-in forwards }
-.openingTitle span+span { color:#b9c9de; animation-delay:.78s,calc(var(--intro-hold) - .5s) }
+.openingTitle > span { white-space:nowrap; animation:titleLeave .55s calc(var(--intro-hold) - .55s) ease-in forwards }
+.openingTitle > span:last-child { color:#b9c9de; margin-top:.24em }
+.openingTitle span span { display:inline-block; animation:titleLift .85s var(--at) var(--ease) backwards }
 @keyframes titleLift { from { opacity:0; transform:translateY(.58em) scale(.96) } to { opacity:1; transform:none } }
 @keyframes titleLeave { to { opacity:0; transform:translateY(-.46em) scale(1.02) } }
 #guide.automatic[data-page="1"] .tourFrame { padding-bottom:calc(16px + var(--bottom)) }

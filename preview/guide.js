@@ -22,7 +22,7 @@ function createGuide(){
   // Keep the autoplay holds, motion and CSS countdown on the same timeline.
   const stretch=1.4, replyHold=8000;
   const paced=ms=>automatic?Math.round(ms*stretch):ms;
-  const introHold=Math.round(2200*stretch);
+  const introHold=5600;
   dialog.style.setProperty('--intro-hold',introHold+'ms');
   dialog.style.setProperty('--reply-hold',replyHold+'ms');
   const frozen=new Set();
@@ -82,7 +82,10 @@ function createGuide(){
     title=document.createElement('div');
     title.className='openingTitle';
     title.setAttribute('role','status');
-    title.innerHTML='<span>Every collectible.</span> <span>Every detail.</span>';
+    title.innerHTML=`
+      <span><span style="--at:.3s">Enjoy</span> <span style="--at:.83s">every</span></span>
+      <span><span style="--at:1.36s">collectible.</span></span>
+      <span><span style="--at:2.33s">Every</span> <span style="--at:2.86s">detail.</span></span>`;
     dialog.append(title);
     toggle.focus({preventScroll:true});
     advanceAfter(introHold,()=>{
@@ -647,7 +650,7 @@ function createGuide(){
       const scale=target.width/size;
       const pose=(a,b,k,r=0)=>`translate3d(${a}px,${b}px,0) rotate(${r}deg) scale(${k})`;
       const meet=source && automatic;
-      const hold=meet?1460:0;
+      const hold=meet?2200:0;
       if(source){
         layer.prepend(source.scene);
         animate(source.scene.querySelector('.record'),[
@@ -666,10 +669,10 @@ function createGuide(){
             {opacity:1,transform:at(enter),offset:.26},
             {opacity:1,transform:at(enter),offset:.70,easing:'cubic-bezier(.42,0,.2,1)'},
             {opacity:1,transform:'none'}
-          ],1820,360,'linear');
+          ],hold+360,360,'linear');
           animate(chat.querySelector('.meetLead'),[
             {opacity:0},{opacity:1,offset:.21},{opacity:1,offset:.80},{opacity:0}
-          ],1360,325,'linear');
+          ],hold-100,325,'linear');
         }else animate(chat.querySelector('.chatHead'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],520,465);
       }
       animate(input,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}],460,435+hold);
@@ -723,7 +726,7 @@ function createGuide(){
     if(origin)attach(origin);
     else if(automatic && reduce.matches){
       dialog.classList.add('stillMeet');
-      advanceAfter(paced(1750),()=>{
+      advanceAfter(paced(2400),()=>{
         dialog.classList.remove('stillMeet');
         finish();
       });
