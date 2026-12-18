@@ -70,11 +70,18 @@ function createGuide(){
     title=document.createElement('div');
     title.className='openingTitle';
     title.setAttribute('role','status');
-    title.innerHTML='<span>Enjoy every</span> <span>detail.<sup>™</sup></span>';
+    title.innerHTML='<span>Enjoy every</span> <span>detail<sup>™</sup></span>';
     dialog.append(title);
-    advanceAfter(introHold,()=>{
-      title.remove();
-      title=null;
+    // Let the wolf rise through the last part of the title fade.
+    const opening=title;
+    function clearTitle(){
+      opening.remove();
+      if(title===opening)title=null;
+    }
+    opening.addEventListener('animationend',clearTitle,{once:true});
+    opening.addEventListener('animationcancel',clearTitle,{once:true});
+    advanceAfter(introHold-(reduce.matches?0:620),()=>{
+      if(reduce.matches)clearTitle();
       dialog.classList.remove('introducing');
       show(1);
     });
@@ -276,7 +283,7 @@ function createGuide(){
       frame.append(stage);
       dialog.append(frame);
       dialog.classList.add('airborne');
-      const lift=435, hold=205, spin=1240, fall=285;
+      const lift=640, hold=205, spin=1340, fall=310;
       const total=lift+hold+spin+fall;
       const hoverX=dialog.clientWidth/2-cx;
       const hoverY=dialog.clientHeight*.47-cy;
@@ -290,10 +297,10 @@ function createGuide(){
         moves.push(motion);
         return motion;
       }
-      if(automatic)animate(frame,[{opacity:0},{opacity:1}],330);
+      if(automatic)animate(frame,[{opacity:0},{opacity:.12,offset:.3},{opacity:1}],640);
       const liftEnd=lift/total, spinStart=(lift+hold)/total, summit=1-fall/total;
       const flight=animate(frame,[
-        {transform:point(origin.x-cx,origin.y-cy,origin.width/box.width),easing:'cubic-bezier(.15,.64,.27,1)'},
+        {transform:point(origin.x-cx,origin.y-cy,origin.width/box.width),easing:'cubic-bezier(.22,.42,.18,1)'},
         {transform:point(hoverX,hoverY,zoom),offset:liftEnd},
         {transform:point(hoverX,hoverY-5,zoom),offset:spinStart,easing:'ease-in-out'},
         {transform:point(hoverX+box.width*.08,hoverY-38,zoom*.94),offset:.63,easing:'cubic-bezier(.33,.04,.25,1)'},
@@ -715,36 +722,111 @@ function createGuide(){
     }else finish();
   }
   function personalize(){
+    const featured=['heartlocket','durovscap','astralshard','plushpepe','lootbag','witchhat',
+      'magicpotion','swisswatch','toybear','nekohelmet','preciouspeach','eternalrose',
+      'tophat','lovepotion','electricskull','diamondring','easteregg','eternalcandle',
+      'genielamp','hangingstar','jellybunny','jinglebells','lovecandle','petsnake',
+      'rarebird','recordplayer','sakuraflower','santahat','signetring','snowglobe',
+      'starnotepad','tamagadget','valentinebox'];
+    const roster=[...featured.map(id=>id===gift.slug?gift:collectionBySlug.get(id)),
+      ...collections.filter(x=>!featured.includes(x.slug))];
+    const colors=['62 167 119','130 154 188','173 132 223','106 163 197','215 169 105','98 142 201',
+      '152 137 222','123 155 173','207 134 153','85 144 159','205 123 143','158 127 160'];
+    const posters=new Map(roster.map((x,i)=>[x.slug,i===0?'highlights/heartlocket.png':
+      i<featured.length?'collage/'+x.slug+'.png':modelArt(x,x.sample.model,128)]));
     body.innerHTML=`<div class="tourChoose">
-      ${copy('Make it yours','Pick your favorites to see them first. You can change them later with the heart.')}
-      <input class="modelSearch" type="search" aria-label="Search all collections" placeholder="Search ${collections.length} collections">
+      ${copy('Choose collectibles','Your picks appear first in the gallery.')}
+      <label class="pickerSearch">${icon('search',18)}
+        <input class="modelSearch" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search collectibles" placeholder="Search ${collections.length} collectibles">
+      </label>
       <div class="pickGrid"></div></div>`;
     const input=body.querySelector('input');
     const grid=body.querySelector('.pickGrid');
+    next.innerHTML='<span class="pickStack" aria-hidden="true"></span>Enter εditions<span class="pickCount" aria-live="polite"></span>';
+    const stack=next.querySelector('.pickStack'), count=next.querySelector('.pickCount');
+    const flights=new Set();
     function counter(){
-      next.textContent='Enter εditions'+(picks.size?' · '+picks.size:'');
+      stack.replaceChildren();
+      for(const id of [...picks].slice(-3)){
+        const img=new Image();
+        img.alt='';
+        img.referrerPolicy='no-referrer';
+        img.onerror=()=>img.remove();
+        img.src=posters.get(id);
+        stack.append(img);
+      }
+      count.textContent=picks.size||'';
+      next.setAttribute('aria-label','Enter Editions, '+picks.size+' selected');
     }
-    function render(entering=false){
-      grid.classList.toggle('reveal',entering);
-      const items=[gift,...collections.filter(x=>x.slug!==gift.slug)]
-        .filter(x=>clean(x.title).includes(clean(filter)) || (x===gift && clean(gift.sample.model).includes(clean(filter))));
-      grid.innerHTML=items.map((x,i)=>`<button type="button" class="pick" style="--lag:${95+Math.floor(i/3)*53+(i%3)*36}ms" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
-        <span class="art nft">${x===gift?'<img class="pickWolf" src="highlights/heartlocket.png" alt="White Wolf">':nftImage(x)}<i>${icon('check',16)}</i></span>
-        <span>${esc(x.title)}</span></button>`).join('') || '<p class="emptyModels">No collections found.</p>';
+    function collect(pick){
+      const image=pick.querySelector('img');
+      const target=stack.lastElementChild;
+      if(reduce.matches || !image?.naturalWidth || !target)return;
+      const start=image.getBoundingClientRect(), end=target.getBoundingClientRect();
+      const dx=end.left+end.width/2-start.left-start.width/2;
+      const dy=end.top+end.height/2-start.top-start.height/2;
+      const flight=image.cloneNode();
+      flight.removeAttribute('loading');
+      flight.className='pickFlight';
+      flight.style.cssText=`top:${start.top}px;left:${start.left}px;width:${start.width}px;height:${start.height}px`;
+      dialog.append(flight);
+      flights.add(flight);
+      target.animate([{opacity:0},{opacity:0,offset:.77},{opacity:1}],490);
+      const move=flight.animate([
+        {transform:'none'},
+        {transform:`translate3d(${dx*.34}px,${dy*.16-22}px,0) rotate(-8deg) scale(.91)`,offset:.32},
+        {transform:`translate3d(${dx}px,${dy}px,0) scale(${end.width/start.width})`}
+      ],{duration:480,easing:'cubic-bezier(.36,.03,.24,1)'});
+      move.onfinish=move.oncancel=()=>{flight.remove();flights.delete(flight)};
+    }
+    // Keep tiles mounted while filtering so a search doesn't reload the artwork.
+    grid.innerHTML=roster.map((x,i)=>`<button type="button" class="pick" style="--shine:${colors[i%colors.length]}" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
+      <span class="pickArt"><img src="${esc(posters.get(x.slug))}" alt="" loading="${i<9?'eager':'lazy'}" decoding="async" referrerpolicy="no-referrer" draggable="false"></span>
+      <span class="pickName">${esc(x.title)}</span><i>${icon('check',13)}</i></button>`).join('')+
+      '<p class="pickEmpty" hidden>No matches. Try another name.</p>';
+    grid.addEventListener('error',event=>{
+      const img=event.target;
+      if(!(img instanceof HTMLImageElement))return;
+      const id=img.closest('.pick').dataset.slug;
+      const fallback=tokenArt(collectionBySlug.get(id));
+      if(img.src===fallback){img.parentNode.innerHTML=icon('spark',26);return}
+      posters.set(id,fallback);
+      img.src=fallback;
+    },true);
+    const tiles=Array.from(grid.querySelectorAll('.pick'));
+    const keys=roster.map(x=>[clean(x.title),clean(x.sample.model)]);
+    function render(){
+      const q=clean(filter);
+      let shown=0;
+      tiles.forEach((tile,i)=>{
+        tile.hidden=!keys[i].some(k=>k.includes(q));
+        if(tile.hidden)return;
+        if(shown<12)tile.style.setProperty('--lag',(q?0:100+shown*42)+'ms');
+        tile.classList.toggle('arriving',shown++<12);
+      });
+      grid.querySelector('.pickEmpty').hidden=!!shown;
       grid.scrollTop=0;
     }
     grid.onclick=e=>{
-      const pick=e.target.closest('button');
+      const pick=e.target.closest('.pick');
       if(!pick)return;
       const key=pick.dataset.slug;
-      if(picks.has(key))picks.delete(key);else picks.add(key);
-      pick.setAttribute('aria-pressed',String(picks.has(key)));
-      pulse(picks.has(key)?'medium':'soft');
+      const adding=!picks.has(key);
+      if(adding)picks.add(key);else picks.delete(key);
+      pick.setAttribute('aria-pressed',String(adding));
+      pulse(adding?'medium':'soft');
       counter();
+      if(adding)collect(pick);
+      if(!reduce.matches && picks.size)count.animate([{transform:'scale(.72)'},{transform:'scale(1.12)'},{transform:'none'}],320);
     };
     input.value=filter;
     input.oninput=()=>{filter=input.value;render()};
-    counter();render(true);
+    input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+    counter();render();
+    stopView=()=>{
+      for(const flight of flights)flight.remove();
+      next.removeAttribute('aria-label');
+    };
   }
   function show(i){
     cancelAdvance();
@@ -769,7 +851,7 @@ function createGuide(){
     stopView?.();stopView=null;page=i;
     dialog.dataset.page=i;
     backButton.hidden=i===0;
-    next.textContent=['Get started','Next',automatic?'Choose favorites':'Continue','Enter εditions'][i];
+    next.textContent=['Get started','Next',automatic?'Choose collectibles':'Continue','Enter εditions'][i];
     track.setAttribute('aria-label','Step '+(i+1)+' of 4');
     track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
     [welcome,discover,concierge,personalize][page](origin);
@@ -799,11 +881,27 @@ function createGuide(){
     dialog.showModal();
     show(0);
   }
+  function openPicker(){
+    stopAutoplay();
+    if(reduce.matches){show(3);return}
+    const frame=dialog.querySelector('.tourFrame');
+    const exit=frame.animate([{opacity:1,transform:'none'},
+      {opacity:0,transform:'translateY(-12px) scale(.985)'}],{duration:270,easing:'ease-in',fill:'both'});
+    next.disabled=true;
+    const cleanup=stopView;
+    stopView=()=>{
+      exit.onfinish=null;
+      exit.cancel();
+      next.disabled=false;
+      cleanup();
+    };
+    exit.onfinish=()=>show(3);
+  }
   next.onclick=()=>{
     pulse('light');
     if(page===0){if(!automatic)startGuide();return}
     if(page===3){close(true);return}
-    if(page===2)stopAutoplay();
+    if(page===2){openPicker();return}
     show(page+1);
   };
   backButton.onclick=()=>{
