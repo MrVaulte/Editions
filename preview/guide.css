@@ -503,8 +503,29 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 .thinking i:nth-child(2){ animation-delay:-.25s }
 .thinking i:last-child{ animation-delay:-.5s }
 @keyframes searchBeat { from {opacity:.3;transform:translateY(2px)} to {opacity:1;transform:translateY(-3px)} }
+.wolfTraits {
+  display:grid; grid-template-columns:repeat(2,var(--card-width)); gap:var(--card-gap);
+  padding:4px 0 0; font-size:clamp(12px,1.62dvh,13px); letter-spacing:-.02em;
+}
+.wolfTraits span {
+  display:flex; align-items:center; gap:5px; padding-left:3px; white-space:nowrap; line-height:18px;
+}
+.wolfBackdrop { font-weight:500; color:#f4f5f8 }
+.wolfSymbol { margin-top:3px; color:#bcc2cc }
+.wolfBackdrop::before,.wolfSymbol::before {
+  content:""; flex:none; width:13px; height:13px;
+}
+.wolfBackdrop::before {
+  border-radius:50%; transform:scale(.8);
+  background:radial-gradient(circle at 35% 20%,var(--center),var(--edge));
+  box-shadow:inset 0 0 0 1px #fff3;
+}
+.wolfSymbol::before {
+  background:currentColor;
+  -webkit-mask:var(--symbol) center/contain no-repeat; mask:var(--symbol) center/contain no-repeat;
+}
 .setQuote {
-  width:calc(2 * var(--card-width) + var(--card-gap)); padding:12px 3px 4px; margin-top:7px;
+  width:calc(2 * var(--card-width) + var(--card-gap)); padding:12px 3px 4px; margin-top:11px;
   display:flex; justify-content:space-between; align-items:baseline; gap:6px; white-space:nowrap;
   background:repeating-linear-gradient(90deg,#ffffff70 0 5px,transparent 5px 10px) top left / 100% 1px no-repeat;
 }

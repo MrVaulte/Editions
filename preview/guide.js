@@ -348,7 +348,7 @@ function createGuide(){
     const estimate=gift.price*additions.length;
     function post(item){
       return `<a class="wolfPost${item.theme?' '+item.theme:''}" ${giftLink(item.serial)}
-        aria-label="Open ${item.model}, Heart Locket #${item.serial}, ${item.backdrop}, ${item.symbol} in Telegram">
+        aria-label="Open ${item.model}, Heart Locket #${item.serial}, ${item.backdrop} backdrop, ${item.symbol} symbol in Telegram">
         <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
         <strong>${item.model}</strong>
         <small>#${item.serial}</small>
@@ -366,8 +366,16 @@ function createGuide(){
           <div class="wolfMatch" role="group" aria-label="Two more White Wolves to complete the set of three">${additions.map(post).join('')}</div>
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
-            <div class="found setQuote" role="group" aria-label="Demo estimate for the two additional wolves">
-              <span>Total</span><strong>${ton(estimate)}</strong>
+            <div class="found">
+              <div class="wolfTraits">
+                ${additions.map(item=>`<div class="${item.theme}" role="group" aria-label="Heart Locket #${item.serial}">
+                  <span class="wolfBackdrop" aria-label="Backdrop: ${item.backdrop}">${item.backdrop}</span>
+                  <span class="wolfSymbol" aria-label="Symbol: ${item.symbol}">${item.symbol}</span>
+                </div>`).join('')}
+              </div>
+              <div class="setQuote" role="group" aria-label="Demo estimate for the two additional wolves">
+                <span>Total</span><strong>${ton(estimate)}</strong>
+              </div>
             </div>
           </div>
         </div>
