@@ -375,10 +375,10 @@ function createGuide(){
       </div>
       <div class="chatInput">
         <button class="giftDemo" aria-label="Replay gift delivery">
-          <svg viewBox="460 210 616 604" fill="none" stroke="currentColor" stroke-width="29" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M768 394C722 179 560 243 579 326C587 365 635 394 684 394M768 394C814 179 976 243 957 326C949 365 901 394 852 394"/>
-            <rect x="499" y="394" width="537" height="118" rx="43"/>
-            <path d="M537 512V716Q537 776 597 776H938Q998 776 998 716V512M728 394V776M808 394V776"/>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="bow" d="M12 7.5C10.8 3.9 9.35 2 7.55 2a2.67 2.67 0 0 0-2.7 2.7c0 1.87 1.55 2.8 4 2.8h6.3c2.45 0 4-.93 4-2.8a2.67 2.67 0 0 0-2.7-2.7C14.65 2 13.2 3.9 12 7.5Z"/>
+            <rect x="2.25" y="7.5" width="19.5" height="4.25" rx="1.75"/>
+            <path d="M3.9 11.75v6.15q0 3.85 3.85 3.85h8.5q3.85 0 3.85-3.85v-6.15M12 7.5v14.25"/>
           </svg>
         </button>
         <div class="typeGlass" aria-hidden="true">
@@ -387,9 +387,9 @@ function createGuide(){
           <span class="draft"></span>
         </div>
         <button class="sendDemo" aria-label="Send demo message" disabled>
-          <svg viewBox="454 385 420 420" fill="currentColor" aria-hidden="true">
-            <path fill-rule="evenodd" d="M510 546 776 428C814 410 856 444 841 489L761 731C752 760 716 772 689 753L651 726 617 757C600 773 573 763 575 738L580 682Q581 671 572 667L506 635C470 619 468 565 510 546Z
-              M521 577C510 582 510 597 521 602L593 640 742 528C746 525 750 529 746 533L628 671Q617 683 615 698L609 727 642 690Q648 683 657 690L708 725Q723 735 728 718L808 477Q815 451 790 459Z"/>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18.8 2.45 3.14 8.67C1.37 9.38 1.45 11 3.28 11.57L10 13.7l2.26 6.84c.59 1.79 2.24 1.83 2.9.06l6.03-15.81c.69-1.82-.58-3.06-2.39-2.34Z"/>
+            <path d="m10 13.7 6.5-6.53"/>
           </svg>
         </button>
       </div>
@@ -606,7 +606,18 @@ function createGuide(){
     document.addEventListener('editions-resume',resume);
     window.addEventListener('resize',resize);
     reduce.addEventListener('change',finish);
+    // Keep Back in Telegram's own header, clear of the centered title.
+    const nativeBack=telegram?.isVersionAtLeast?.('6.1') && telegram.BackButton;
+    const goBack=()=>{ if(dialog.open && page===2)backButton.click() };
+    if(nativeBack){
+      nativeBack.onClick(goBack);
+      nativeBack.show();
+    }
     stopView=()=>{
+      if(nativeBack){
+        nativeBack.offClick(goBack);
+        nativeBack.hide();
+      }
       clear();
       dialog.classList.remove('chatReady');
       document.removeEventListener('editions-suspend',pause);
