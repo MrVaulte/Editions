@@ -338,14 +338,18 @@ function createGuide(){
     }
   });
   function concierge(origin){
-    const prompt='Find me one like this';
-    const match={serial:263,model:'White Wolf',backdrop:'Roman Silver',symbol:'Celtic Wolf'};
-    function post(item,incoming=false){
-      return `<a class="wolfPost${incoming?' wolfMatch':''}" ${giftLink(item.serial)}
+    const prompt='Find me a set of wolves';
+    const pair=[gift.sample,{serial:263,model:'White Wolf',backdrop:'Roman Silver',symbol:'Celtic Wolf'}];
+    // This demo uses #1284's asking price as a reference for both pieces.
+    // #263 has no active ask. Never represent the set as a live offer.
+    const ton=value=>value.toLocaleString('en-US')+' TON';
+    const estimate=gift.price*pair.length;
+    function post(item){
+      return `<a class="wolfPost${item===gift.sample?'':' silverWolf'}" ${giftLink(item.serial)}
         aria-label="Open ${item.model}, Heart Locket #${item.serial}, ${item.backdrop}, ${item.symbol} in Telegram">
         <div class="wolfArt"><img src="highlights/heartlocket.png" alt=""></div>
         <strong>${item.model}</strong>
-        <small>Heart Locket #${item.serial}</small>
+        <small>#${item.serial}</small>
         <svg class="giftArrow" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
       </a>`;
     }
@@ -366,10 +370,14 @@ function createGuide(){
         <div class="exchange">
           ${post(gift.sample)}
           <div class="chatSent">${prompt}</div>
-          ${post(match,true)}
+          <div class="wolfMatch" role="group" aria-label="White Wolf set">${pair.map(post).join('')}</div>
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
-            <p class="found">Here’s one in <b>${match.backdrop}</b>.</p>
+            <div class="found">
+              <p>I’d pair <b>${pair[0].backdrop}</b> with <b>${pair[1].backdrop}</b>.</p>
+              <div class="setQuote"><span>Estimated total</span><strong>${ton(estimate)}</strong></div>
+              <small>Based on ${ton(gift.price)} per wolf</small>
+            </div>
           </div>
         </div>
       </div>
@@ -455,12 +463,12 @@ function createGuide(){
       motion.dataset.key='white-wolf';
       motion.dataset.once='';
       motion.setAttribute('aria-hidden','true');
-      incoming.querySelector('.wolfArt').prepend(motion);
-      animate(incoming,[
-        {transform:'translate3d(-12px,22px,0) rotate(-5deg) scale(.72)',opacity:0},
-        {transform:'translateY(-3px) rotate(1deg) scale(1.025)',opacity:1,offset:.72},
+      incoming.querySelector('.silverWolf .wolfArt').prepend(motion);
+      Array.from(incoming.children).forEach((item,i)=>animate(item,[
+        {transform:'translate3d(-8px,16px,0) rotate(-4deg) scale(.76)',opacity:0},
+        {transform:'translateY(-2px) rotate(.7deg) scale(1.025)',opacity:1,offset:.72},
         {transform:'none',opacity:1}
-      ],510,0,'cubic-bezier(.22,.62,.35,1)');
+      ],480,i*125,'cubic-bezier(.22,.62,.35,1)'));
       animate(replay,[{transform:'none'},{transform:'scale(1.12) rotate(9deg)'},{transform:'none'}],460);
       later(()=>{
         advance('waiting');
