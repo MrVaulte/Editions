@@ -10,7 +10,6 @@ function createGuide(){
   // Prices are listed asks on Fragment, checked 15 Dec 2026.
   const gift={...collectionBySlug.get('heartlocket'),color:'57 172 121',price:9999,
     sample:{serial:1284,model:'White Wolf',backdrop:'Hunter Green',symbol:'Shinto Shrine'},odds:['1%','1.2%','0.5%']};
-  const track=dialog.querySelector('.tourTrack');
   const body=dialog.querySelector('.tourBody');
   const next=dialog.querySelector('.tourNext');
   const backButton=dialog.querySelector('.tourBack');
@@ -74,12 +73,13 @@ function createGuide(){
     dialog.append(title);
     // Let the wolf rise through the last part of the title fade.
     const opening=title;
-    function clearTitle(){
+    function clearTitle(event){
+      if(event && (event.target!==opening || event.animationName!=="openingFade"))return;
       opening.remove();
       if(title===opening)title=null;
     }
-    opening.addEventListener('animationend',clearTitle,{once:true});
-    opening.addEventListener('animationcancel',clearTitle,{once:true});
+    opening.addEventListener('animationend',clearTitle);
+    opening.addEventListener('animationcancel',clearTitle);
     advanceAfter(introHold-(reduce.matches?0:620),()=>{
       if(reduce.matches)clearTitle();
       dialog.classList.remove('introducing');
@@ -104,17 +104,11 @@ function createGuide(){
     if(!heading)return;
     const first=telegram?.initDataUnsafe?.user?.first_name;
     const name=(typeof first==='string'?first.trim():'') || (telegramLaunch?'':'Switz');
-    const prefix=name?'Welcome, ':'Welcome';
-    if(heading.textContent===prefix+name)return;
-    const segmenter=Intl.Segmenter?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
-    const letters=segmenter?Array.from(segmenter.segment(name),x=>x.segment):Array.from(name);
-    const step=Math.min(80,1250/(prefix.length+letters.length));
-    function typed(chars,start){
-      return chars.map((ch,i)=>`<span class="glyph" style="--at:${Math.round((start+i)*step)}ms">${esc(ch)}</span>`).join('');
-    }
-    heading.innerHTML=typed([...prefix],0)+(name?`<bdi class="hello">${typed(letters,prefix.length)}</bdi>`:'');
-    heading.setAttribute('aria-label',prefix+name);
-    heading.closest('.welcomeScene').style.setProperty('--typing',Math.round(step*(prefix.length+letters.length))+'ms');
+    const label=name?'Welcome, '+name:'Welcome';
+    if(heading.getAttribute('aria-label')===label)return;
+    heading.setAttribute('aria-label',label);
+    heading.classList.toggle('longName',Array.from(name).length>11);
+    heading.innerHTML=name?`<span>Welcome,</span> <bdi class="hello">${esc(name)}</bdi>`:'Welcome';
   }
   function copy(title,subtitle){
     return `<div class="tourCopy"><h1 id="tourTitle" tabindex="-1">${title}</h1><p>${subtitle}</p></div>`;
@@ -123,40 +117,25 @@ function createGuide(){
   const dock=dialog.querySelector('.dockLogo');
   dock.innerHTML=`<span class="initial">${staticMark.outerHTML}</span><span class="letters">ditions</span>`;
   function makeCollage(){
-    const gifts=['astralshard','durovscap','electricskull','jellybunny','lootbag','lovecandle',
-      'lovepotion','nekohelmet','petsnake','preciouspeach','recordplayer','sakuraflower',
-      'signetring','starnotepad','swisswatch','tamagadget','tophat','toybear',
-      'magicpotion','diamondring','eternalrose','jinglebells','hangingstar','rarebird',
-      'santahat','genielamp','snowglobe','easteregg','valentinebox','eternalcandle','witchhat'];
-    for(let i=gifts.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [gifts[i],gifts[j]]=[gifts[j],gifts[i]];
-    }
-    gifts.splice(4,0,'heartlocket');
-    // Twelve full-bleed tiles, with the largest foreground pieces arriving last.
-    // Each taller screen uses three columns, each wider one uses four.
+    // Two shallow arcs leave a clear reading area between the glass tiles.
     const slots=[
-      [  4,12,  8,14,100,-13, 4], [49, 9,36,13, 94, 10, 0], [92,12,62,18,106, -9, 6],
-      [ 11,36, 90,11,101, 12, 8], [55,35,13,50,104,-12, 2], [98,38,38,48, 96, 14,10],
-      [  1,62, 65,52, 97, -8, 1], [46,61,94,49,102, 12,11], [88,64, 6,85,105,-14, 5],
-      [ 10,89, 34,84,108, 11, 3], [56,87,61,88, 98, -9, 9], [99,89,89,86,101, 10, 7]
+      ['astralshard', 8,23, .79,-16,1],
+      ['durovscap',93,25,.82,16,2],
+      ['magicpotion',6,69,.79,15,3],
+      ['lootbag',94,68,.76,-14,4],
+      ['tamagadget',29,76,.84,-9,5],
+      ['preciouspeach',71,76,.86,13,6],
+      ['heartlocket',50,28,1.08,-7,7]
     ];
-    const tiles=[], reflections=[];
-    slots.forEach(([x,y,u,v,size,tilt,order],i)=>{
-      const delay=40+order*91;
-      const beat=order%2===1 ? `data-impact="${order===11?'medium':'light'}"`:'';
-      const style=`--x:${x}%;--y:${y}%;--wide-x:${u}%;--wide-y:${v}%;--size:${size};--tilt:${tilt}deg;z-index:${order}`;
-      const src='collage/'+gifts[i]+'.png';
-      tiles.push(`<span class="glassGift" data-token="${gifts[i]}" ${beat} style="${style};--delay:${delay}ms">
-        <img src="${src}" width="256" height="256" alt="" draggable="false">
-      </span>`);
-      // A static copy under a soft mask avoids WebKit's backdrop-filter issues in modal dialogs.
-      reflections.push(`<span class="imprint" data-reflection="${gifts[i]}" style="${style};background-image:url(${src})"></span>`);
-    });
-    return `<div class="giftGlass" aria-hidden="true">${tiles.join('')}</div>
-      <div class="focusHalo" aria-hidden="true"><div class="softArt">${reflections.join('')}</div></div>`;
+    return '<div class="giftGlass" aria-hidden="true">'+slots.map(([slug,x,y,k,tilt,order])=>{
+      const style=`--x:${x}%;--y:${y}%;--size:${k};--tilt:${tilt}deg;--delay:${order*108}ms`;
+      const beat=order===7?'data-impact="light"':'';
+      return `<span class="glassGift" data-token="${slug}" ${beat} style="${style}">
+        <img src="${slug==='heartlocket'?'highlights':'collage'}/${slug}.png" width="256" height="256" alt="" draggable="false">
+      </span>`;
+    }).join('')+'</div>';
   }
-  // One impact per wave. CSS pauses and navigation also stop the feedback.
+  // A single pulse as the locket settles.
   body.addEventListener('animationend',event=>{
     const impact=event.target.dataset.impact;
     if(event.animationName==='touchDown' && impact && page===0 && dialog.open && !intro.open)
@@ -186,6 +165,15 @@ function createGuide(){
     body.innerHTML=`<section class="showcase" aria-label="White Wolf">
       <div class="exhibit">
         <div class="specimen"></div>
+        <div class="engraving" aria-hidden="true">
+          <svg viewBox="0 0 300 300" fill="none" stroke="currentColor">
+            <circle cx="150" cy="150" r="141" opacity=".22" stroke-width=".7"/>
+            <circle cx="150" cy="150" r="134" stroke-width="3" stroke-dasharray=".7 6.316" opacity=".34"/>
+            <circle cx="150" cy="150" r="117" opacity=".15" stroke-width=".7"/>
+            <path d="M37 66A141 141 0 0 1 124 11M176 289A141 141 0 0 0 263 234" stroke-width="1" opacity=".54"/>
+            <path d="M150 2Q151 8 157 9Q151 10 150 16Q149 10 143 9Q149 8 150 2M150 284Q151 290 157 291Q151 292 150 298Q149 292 143 291Q149 290 150 284" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
       </div>
       <div class="record" aria-live="polite"></div>
     </section>`;
@@ -205,34 +193,6 @@ function createGuide(){
     image.onerror=()=>{image.onerror=null;image.src='collage/heartlocket.png'};
     image.src='highlights/heartlocket.png';
     face.replaceChildren(image);
-    // Reserve the complete text layout, then reveal letters in reading order.
-    function typeDetails(){
-      const step=paced(19);
-      let delay=paced(190);
-      for(const row of record.querySelectorAll('h1, dl div, .tonPrice')){
-        const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
-        const nodes=[];
-        while(walker.nextNode())if(walker.currentNode.data.trim())nodes.push(walker.currentNode);
-        for(const node of nodes){
-          const chip=node.parentElement.closest('.tonPrice, .rarity, .traitArrow');
-          if(chip){
-            chip.style.animationDelay=Math.max(0,delay-70)+'ms';
-            chip.classList.add('inkChip');
-          }
-          const fragment=document.createElement('span');fragment.className='inkRun';
-          for(const char of node.data){
-            const glyph=document.createElement('span');
-            glyph.className='typedInk';
-            glyph.textContent=char;
-            glyph.style.animationDelay=delay+'ms';
-            fragment.append(glyph);
-            delay+=step;
-          }
-          node.replaceWith(fragment);
-        }
-        delay+=paced(55);
-      }
-    }
     function render(){
       const s=gift.sample;
       const tint=document.createElement('div');
@@ -249,7 +209,7 @@ function createGuide(){
           <a class="tonPrice" href="https://fragment.com/gift/${gift.slug}-${s.serial}" target="_blank" rel="noopener noreferrer"
             title="Asking price on Fragment · 15 Dec 2026" aria-label="${price}, asking price on Fragment, 15 December 2026">${price}</a>
         </div>`;
-      if(!reduce.matches && fromWelcome)typeDetails();
+      if(fromWelcome)record.classList.add('revealRecord');
     }
     function unbox(pop){
       if(pop){
@@ -309,7 +269,7 @@ function createGuide(){
       ]);
       // Match the visible side explicitly. WebKit can paint a mirrored back
       // when a child SVG or a filtered image creates its own compositing layer.
-      const turns=2;
+      const turns=1;
       const tilt=[
         {transform:pose(parseFloat(origin.angle),0,0),easing:'ease-out'},
         {transform:pose(-3,-8,8),offset:liftEnd}
@@ -354,8 +314,8 @@ function createGuide(){
             `<i style="--star:${5+i*7%11}px;--angle:${360*i/n+8}deg;--lag:${55+i*53%140}ms;--reach:${box.width*(.48+i*13%18/100)}px"></i>`).join('');
           stage.append(sparks);
           panel.animate([
-            {transform:'translateY(0)'},{transform:'translateY(7px)',offset:.13},
-            {transform:'translateY(-3px)',offset:.36},{transform:'translateY(1px)',offset:.62},
+            {transform:'translateY(0)'},{transform:'translateY(2px)',offset:.13},
+            {transform:'translateY(-1px)',offset:.36},{transform:'translateY(1px)',offset:.62},
             {transform:'translateY(0)'}
           ],{duration:285,easing:'ease-out'});
           stage.animate([
@@ -851,9 +811,7 @@ function createGuide(){
     stopView?.();stopView=null;page=i;
     dialog.dataset.page=i;
     backButton.hidden=i===0;
-    next.textContent=['Get started','Next',automatic?'Choose collectibles':'Continue','Enter εditions'][i];
-    track.setAttribute('aria-label','Step '+(i+1)+' of 4');
-    track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
+    next.textContent=['Get Started','Next',automatic?'Choose collectibles':'Continue','Enter εditions'][i];
     [welcome,discover,concierge,personalize][page](origin);
     body.scrollTop=0;
     if(!intro.open && !dialog.classList.contains('airborne'))body.querySelector('h1').focus({preventScroll:true});
