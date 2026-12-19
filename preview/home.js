@@ -15,7 +15,7 @@ function createSections(){
   };
   Object.assign(icons,paths);
   const tabs=names.map(n=>n.toLowerCase());
-  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],tabs[i]==='concierge'?25:23)}</button>`).join('');
+  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],tabs[i]==='concierge'?20:23)}</button>`).join('');
   let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
