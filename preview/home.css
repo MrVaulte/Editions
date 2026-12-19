@@ -39,18 +39,12 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
 .tg-fullscreen .sectionHead,.tg-fullscreen .homeHead { height:0 }
 .tg-fullscreen #app .homeHead .logo,.tg-fullscreen #app .sectionHead .logo { pointer-events:none }
 .marketHeader {
-  display:grid; grid-template-columns:minmax(132px,1fr) minmax(max-content,1fr);
-  column-gap:var(--gap); align-items:center; margin:4px 0 9px; row-gap:6px; container-type:inline-size;
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:var(--gap); margin:4px 0 16px;
 }
-.marketHeader .vault { display:contents; container-type:normal }
-.marketHeader .vaultPill { grid-area:1/2 }
-.marketHeader .vaultTotal { flex:1; justify-content:center; padding-right:0; white-space:nowrap }
-.marketHeader .vaultLabel { grid-area:2/2; justify-self:end; padding:0 4px }
 .marketHeader .localNotice { grid-column:1/-1 }
 .inventoryTools { display:flex; align-items:center; justify-self:start; width:108px; height:44px }
 .homeSearch .searchSpacer { flex:none; width:44px }
 .homeSearch input:not(:placeholder-shown) + .searchSpacer { width:14px }
-.marketHeader h1 { grid-area:2/1; margin:0 auto 0 3px; font:bold clamp(18px,5.7vw,24px)/1.12 var(--mono); letter-spacing:-.06em }
 .inventoryTools > button,.homeSearch button {
   display:grid; place-items:center; flex:none; height:44px; width:44px; border-radius:50%; color:#f7f7f9;
 }

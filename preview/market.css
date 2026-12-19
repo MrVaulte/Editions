@@ -2,17 +2,12 @@
 :root { --ink:#f7f8fa; --silver:#abb3bc; --jade:#b0f2d6; --softEdge:inset 0 0 0 1px #ffffff12 }
 body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:clamp(10px,3vw,16px) }
 .homeHead { height:47px }
-.vault,.vaultPill,.vaultLabel,.vaultTotal,.vaultAdd,.tonUnit,.actionSolid { display:flex; align-items:center }
-.vault { justify-content:space-between; margin:4px 0 7px; gap:4px; container-type:inline-size }
-.vaultLabel { min-height:44px; padding-left:4px; gap:7px; color:#aaaeb5; font-size:14px; letter-spacing:-.02em; font-weight:500 }
+.vaultTotal,.privacyToggle,.gramUnit,.actionSolid { display:flex; align-items:center }
+.privacyToggle { min-height:40px; gap:8px; color:inherit }
 .vaultPill,.inventoryTools { background:linear-gradient(164deg,#25262a,#191a1e 54%,#222327); box-shadow:var(--rim); border-radius:50px }
-.vaultTotal { height:44px; padding:0 3px 0 15px; font-size:17px; letter-spacing:-.035em; font-variant-numeric:tabular-nums; gap:5px; border-radius:25px }
+.vaultTotal { height:44px; min-width:108px; justify-content:center; padding:0 15px; font-size:17px; letter-spacing:-.035em; font-variant-numeric:tabular-nums; gap:7px; white-space:nowrap }
 .vaultTotal b { font-weight:600 }
-.vaultTotal small { font-size:12px; letter-spacing:-.015em; font-weight:500; color:#bbbfc7 }
-.vaultTotal svg,.tonUnit svg { color:var(--jade) }
-.vaultTotal svg path,.tonUnit svg path { stroke-width:2.5 }
-.vaultAdd { width:44px; height:44px; justify-content:center; border-radius:50% }
-.vaultAdd svg { background:#f6f7f8; width:29px; height:29px; padding:5px; stroke-width:2.25; color:#15171a; border-radius:50% }
+#app[data-section=profile] .vaultTotal { margin:6px auto 0 }
 .homeOrder[data-sorted=true] { color:var(--jade) }
 .homeGrid { row-gap:20px }
 .homeTile .giftPrint { aspect-ratio:1.04; border-radius:22px }
@@ -25,15 +20,14 @@ body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:c
 .saveEdition { top:0; right:0; bottom:auto; color:white; width:44px; height:44px; z-index:2 }
 .saveEdition svg { width:29px; height:29px; padding:6px; border-radius:50%; background:#15161a30; stroke-width:2.1 }
 .saveEdition[aria-pressed=true] svg { background:#f5faf9; fill:#191b20; stroke:#191b20; animation:popCheck .3s ease-out }
-.tonUnit { gap:4px; font-size:15px; font-weight:600; color:var(--ink); letter-spacing:-.02em; line-height:1.35; font-variant-numeric:tabular-nums; white-space:nowrap }
-.tonUnit span { color:#b4b8c0; font-size:.79em; font-weight:500; line-height:1; margin-top:.16em }
-.tonUnit svg { color:var(--jade); width:1.04em; height:1.04em }
-.homeTile .tonUnit,.homeTile .ownedText { margin-left:3px }
+.gramUnit { gap:4px; font-size:15px; font-weight:600; color:var(--ink); letter-spacing:-.02em; line-height:1.35; font-variant-numeric:tabular-nums; white-space:nowrap }
+.gramUnit svg { width:1.04em; height:1.04em }
+.homeTile .gramUnit,.homeTile .ownedText { margin-left:3px }
 .ownedText { font-size:13px; font-weight:550; letter-spacing:-.02em; color:var(--jade); line-height:20px }
 .tradeBar { display:flex; align-items:center; justify-content:space-between; gap:9px; margin-top:22px; padding:12px 12px 12px 17px;
   text-align:left; background:linear-gradient(118deg,#22272b,#171c20); box-shadow:var(--softEdge); border-radius:24px }
 .tradeBar small { color:#bbc3cd; font-size:13px }
-.tradeBar .tonUnit { font-size:19px; margin-top:2px }
+.tradeBar .gramUnit { font-size:19px; margin-top:2px }
 .actionSolid { justify-content:center; width:100%; padding:0 17px; min-height:49px; background:#f6faf9; color:#131619; font-size:16px; font-weight:600; letter-spacing:-.03em; border-radius:30px }
 .tradeBar .actionSolid { width:44%; padding-inline:8px }
 .tokenDetail dl { margin-top:12px }
@@ -98,29 +92,18 @@ body:has(#marketSheet[open]) { overflow:hidden }
 .filterActions .actionSolid { margin-top:0; flex:2 }
 #app[data-section=profile] .pageName { display:none }
 #app[data-section=profile] .person { margin-top:15px; padding:15px }
-.deskRow > span.tonUnit,.deskRow > span.ownedText { flex:none; width:auto; font-size:13px; max-width:33%; text-align:right }
-.deskRow .tonUnit span { display:none }
-.deskRow .tonUnit svg { transform:none; color:var(--jade) }
+.deskRow > span.gramUnit,.deskRow > span.ownedText { flex:none; width:auto; font-size:13px; max-width:33%; text-align:right }
+.deskRow .gramUnit svg { transform:none }
 .deskRow { gap:11px; padding:13px }
 .deskRow > span { min-width:0; overflow-wrap:anywhere }
 .simLabel { display:block; margin-bottom:8px; color:var(--silver) }
-@container (max-width:340px) {
-  .vaultTotal { font-size:16px; padding-left:12px }
-  .vaultTotal small { display:none }
-  .vaultLabel { font-size:13px; gap:5px }
-}
-@container (max-width:310px) {
-  .marketHeader .vaultTotal { font-size:14px; padding-left:9px; gap:3px }
-  .marketHeader .vaultTotal svg { width:15px }
-}
 @media(max-height:700px) {
-  .vault { margin:2px 0 4px }
-  .marketHeader { margin:2px 0 7px; row-gap:4px }
+  .marketHeader { margin:2px 0 13px }
   .tradeBar { padding-block:9px; margin-top:13px }
   .tradeBar .actionSolid { min-height:43px }
 }
 @media(max-width:355px) {
-  .tradeBar .tonUnit { font-size:16px }
+  .tradeBar .gramUnit { font-size:16px }
   .tradeBar .actionSolid { font-size:14px }
   .homeTile .giftPrint .miniArt { top:21%; width:66%; height:68% }
   .homeTile .giftPrint small { top:8px; left:7px; padding:4px 6px }

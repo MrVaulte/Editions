@@ -260,7 +260,6 @@ function createSections(){
         <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
       </div>
       ${market.wallet()}
-      <h1>${onlySaved?'Saved':'Collectibles'}</h1>
     </div>
     <div class="homeSearch" role="search">
       <button class="findGift" aria-label="Focus search">${icon('search',22)}</button>
@@ -269,7 +268,7 @@ function createSections(){
       <span role="status"></span>
     </div>
     <div class="homeHint" role="status"></div>
-    <section class="homeGrid" aria-label="Collectibles"></section>
+    <section class="homeGrid" aria-label="${onlySaved?'Saved collectibles':'Collectibles'}"></section>
     ${credits()}`;
     const field=app.querySelector('.homeSearch input');
     app.querySelector('.findGift').onclick=()=>field.focus({preventScroll:true});
@@ -363,7 +362,7 @@ function createSections(){
     return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${market.quote(x,active==='profile'&&market.owned.has(x.key))}</button>`;
   }
   function searchTerm(){
-    const budget=answer.match(/\b(under|below|up to)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:ton)?\b/i);
+    const budget=answer.match(/\b(under|below|up to)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:ton|grams?)?\b/i);
     const term=(budget?answer.replace(budget[0],''):answer).replace(/\b(find|show|search|for|me|some|gifts?|collectibles?|models?|backdrops?|symbols?|collections?|please|with|the|a|an|in|of|set|want|i|looking)\b/gi,' ');
     const q=clean(term).replace(/^wolves$/,'wolf')||(budget?'':clean(answer));
     const cap=budget?Number(budget[2].replaceAll(',',''))*100+Number((budget[3]||'').padEnd(2,'0'))-(budget[1].toLowerCase()==='up to'?0:1):null;
@@ -383,7 +382,7 @@ function createSections(){
     if(!answer){
       thread.innerHTML=`<div class="askIntro">${icon('spark',35)}<h2>What are you looking for?</h2>
       <p>Search ${feed.size} collectibles by name, model, backdrop or symbol. Prices are simulated.</p></div>
-      <div class="prompts">${['Find White Wolf','Gifts under 15 TON','Show me silver gifts'].map(v=>`<button data-ask="${v}">${v}</button>`).join('')}</div>`;
+      <div class="prompts">${['Find White Wolf','Gifts under 15 GRAM','Show me silver gifts'].map(v=>`<button data-ask="${v}">${v}</button>`).join('')}</div>`;
       return;
     }
     const {q,cap}=searchTerm();
@@ -392,7 +391,7 @@ function createSections(){
     else matches.sort((a,b)=>Number(clean(b.title)===q)-Number(clean(a.title)===q));
     thread.innerHTML=`<div class="question">${esc(answer)}</div>
       <p>${matches.length?'I found '+matches.length+' matching collectible'+(matches.length===1?'':'s')+'.':'I couldn’t find that in the catalog. Try a gift or model name.'}</p>
-      ${matches.length?'<small class="simLabel">Demo prices in TON</small>':''}
+      ${matches.length?'<small class="simLabel">Demo prices in GRAM</small>':''}
       <div class="deskRows">${matches.map(row).join('')}</div><button class="deskLink" data-home="clear">New search</button>`;
   }
   function profile(){
