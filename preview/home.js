@@ -253,17 +253,19 @@ function createSections(){
     cancelVoice();
     const filterButton=`<button class="homeOrder" data-market="filters" data-sorted="${!!market.filterLabel()}" aria-label="Market filters">${icon('order',21)}</button>`;
     app.innerHTML=`<header class="homeHead">${logo}</header>
-    ${market.wallet()}
-    <div class="inventoryTools">
+    <div class="marketHeader">
+      <div class="inventoryTools" role="group" aria-label="Collectible controls">
+        ${filterButton}
+        <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
+        <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
+      </div>
+      ${market.wallet()}
       <h1>${onlySaved?'Saved':'Collectibles'}</h1>
-      ${Speech?filterButton:''}
-      <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
-      <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
     </div>
     <div class="homeSearch" role="search">
       <button class="findGift" aria-label="Focus search">${icon('search',22)}</button>
       <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search" aria-label="Search collectibles by name, number, or trait">
-      ${Speech?`<button class="voiceSearch" aria-label="Voice search">${icon('mic',22)}</button>`:filterButton}
+      ${Speech?`<button class="voiceSearch" aria-label="Voice search">${icon('mic',22)}</button>`:'<span class="searchSpacer" aria-hidden="true"></span>'}
       <span role="status"></span>
     </div>
     <div class="homeHint" role="status"></div>

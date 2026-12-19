@@ -5,7 +5,7 @@ body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:c
 .vault,.vaultPill,.vaultLabel,.vaultTotal,.vaultAdd,.tonUnit,.actionSolid { display:flex; align-items:center }
 .vault { justify-content:space-between; margin:4px 0 7px; gap:4px; container-type:inline-size }
 .vaultLabel { min-height:44px; padding-left:4px; gap:7px; color:#aaaeb5; font-size:14px; letter-spacing:-.02em; font-weight:500 }
-.vaultPill { background:linear-gradient(164deg,#25262a,#191a1e 54%,#222327); box-shadow:var(--rim); border-radius:50px }
+.vaultPill,.inventoryTools { background:linear-gradient(164deg,#25262a,#191a1e 54%,#222327); box-shadow:var(--rim); border-radius:50px }
 .vaultTotal { height:44px; padding:0 3px 0 15px; font-size:17px; letter-spacing:-.035em; font-variant-numeric:tabular-nums; gap:5px; border-radius:25px }
 .vaultTotal b { font-weight:600 }
 .vaultTotal small { font-size:12px; letter-spacing:-.015em; font-weight:500; color:#bbbfc7 }
@@ -13,7 +13,6 @@ body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:c
 .vaultTotal svg path,.tonUnit svg path { stroke-width:2.5 }
 .vaultAdd { width:44px; height:44px; justify-content:center; border-radius:50% }
 .vaultAdd svg { background:#f6f7f8; width:29px; height:29px; padding:5px; stroke-width:2.25; color:#15171a; border-radius:50% }
-.inventoryTools { margin:0 0 9px }
 .homeOrder[data-sorted=true] { color:var(--jade) }
 .homeGrid { row-gap:20px }
 .homeTile .giftPrint { aspect-ratio:1.04; border-radius:22px }
@@ -105,14 +104,18 @@ body:has(#marketSheet[open]) { overflow:hidden }
 .deskRow { gap:11px; padding:13px }
 .deskRow > span { min-width:0; overflow-wrap:anywhere }
 .simLabel { display:block; margin-bottom:8px; color:var(--silver) }
-@container (max-width:330px) {
+@container (max-width:340px) {
   .vaultTotal { font-size:16px; padding-left:12px }
   .vaultTotal small { display:none }
   .vaultLabel { font-size:13px; gap:5px }
 }
+@container (max-width:310px) {
+  .marketHeader .vaultTotal { font-size:14px; padding-left:9px; gap:3px }
+  .marketHeader .vaultTotal svg { width:15px }
+}
 @media(max-height:700px) {
   .vault { margin:2px 0 4px }
-  .inventoryTools { margin-bottom:7px }
+  .marketHeader { margin:2px 0 7px; row-gap:4px }
   .tradeBar { padding-block:9px; margin-top:13px }
   .tradeBar .actionSolid { min-height:43px }
 }

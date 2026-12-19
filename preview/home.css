@@ -38,15 +38,26 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
 .homeHead .logo,.sectionHead .logo { font-size:var(--brand-size) }
 .tg-fullscreen .sectionHead,.tg-fullscreen .homeHead { height:0 }
 .tg-fullscreen #app .homeHead .logo,.tg-fullscreen #app .sectionHead .logo { pointer-events:none }
-.inventoryTools { display:flex; align-items:center; gap:0 }
-.inventoryTools h1 { margin:0 auto 0 3px; font:bold clamp(18px,5.7vw,24px)/1.12 var(--mono); letter-spacing:-.06em }
+.marketHeader {
+  display:grid; grid-template-columns:minmax(132px,1fr) minmax(max-content,1fr);
+  column-gap:var(--gap); align-items:center; margin:4px 0 9px; row-gap:6px; container-type:inline-size;
+}
+.marketHeader .vault { display:contents; container-type:normal }
+.marketHeader .vaultPill { grid-area:1/2 }
+.marketHeader .vaultTotal { flex:1; justify-content:center; padding-right:0; white-space:nowrap }
+.marketHeader .vaultLabel { grid-area:2/2; justify-self:end; padding:0 4px }
+.marketHeader .localNotice { grid-column:1/-1 }
+.inventoryTools { display:flex; align-items:center; justify-content:space-evenly; height:44px }
+.homeSearch .searchSpacer { flex:none; width:44px }
+.homeSearch input:not(:placeholder-shown) + .searchSpacer { width:14px }
+.marketHeader h1 { grid-area:2/1; margin:0 auto 0 3px; font:bold clamp(18px,5.7vw,24px)/1.12 var(--mono); letter-spacing:-.06em }
 .inventoryTools > button,.homeSearch button {
   display:grid; place-items:center; flex:none; height:44px; width:44px; border-radius:50%; color:#f7f7f9;
 }
-.inventoryTools > button { color:#d5d5da }
+.inventoryTools > button { color:#e7e7ea; flex:1; max-width:58px }
 .inventoryTools [aria-pressed=true] svg { fill:#fff; stroke:#fff }
 .homeOrder { position:relative }
-.homeOrder[data-sorted=true]::after { content:""; position:absolute; right:6px; top:7px; background:currentColor; width:5px; height:5px; border-radius:50% }
+.homeOrder[data-sorted=true]::after { content:""; position:absolute; right:calc(50% - 16px); top:7px; background:currentColor; width:5px; height:5px; border-radius:50% }
 .homeSearch,.deskAsk {
   z-index:7; position:fixed; left:max(var(--left),var(--pad)); right:max(var(--right),var(--pad)); margin:0 auto;
   max-width:calc(520px - var(--pad)*2); bottom:calc(var(--barH) + 4px);
