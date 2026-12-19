@@ -7,7 +7,7 @@
   <title>εditions · Gift gallery</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css?v=31">
-  <link rel="stylesheet" href="guide.css?v=45">
+  <link rel="stylesheet" href="guide.css?v=46">
   <style>
     /* Use SVG units for WebKit and retire the pen mask once the stroke finishes. */
     #intro .ink { stroke-dasharray:2830 }
@@ -29,8 +29,8 @@
     }
     .android .serial,.android .detail .heart { background-color:#101421bd }
     .android #sheet { background-color:#10141afa }
-    .android #guide .glassDetails { background-color:#091b18ed }
-    .android #guide:is([data-page="0"],[data-page="1"]) .tourNext { background-color:#1b2129ec }
+    .android #guide .glassDetails { background-color:#121314ed }
+    .android #guide:is([data-page="0"],[data-page="1"]) .tourNext { background-color:#273952e6 }
     .android.tg-fullscreen #app::before { background:#090a0d }
     .android .letters span { filter:none !important }
   </style>
@@ -51,7 +51,7 @@
   <script defer src="collections.js?v=11"></script>
   <script defer src="fixtures.js"></script>
   <script defer src="artwork.js"></script>
-  <script defer src="guide.js?v=45"></script>
+  <script defer src="guide.js?v=46"></script>
   <script defer src="app.js?v=21"></script>
   <script defer src="motion.js?v=31"></script>
 </head>
@@ -83,6 +83,7 @@
     <div class="tourFrame">
       <div class="tourBar">
         <button class="tourBack" aria-label="Previous step"></button>
+        <div class="tourTrack" role="img"></div>
       </div>
       <div class="tourBody"></div>
       <button class="tourNext"></button>

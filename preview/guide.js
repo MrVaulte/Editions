@@ -10,6 +10,7 @@ function createGuide(){
   // Prices are listed asks on Fragment, checked 15 Dec 2026.
   const gift={...collectionBySlug.get('heartlocket'),color:'57 172 121',price:9999,
     sample:{serial:1284,model:'White Wolf',backdrop:'Hunter Green',symbol:'Shinto Shrine'},odds:['1%','1.2%','0.5%']};
+  const track=dialog.querySelector('.tourTrack');
   const body=dialog.querySelector('.tourBody');
   const next=dialog.querySelector('.tourNext');
   const backButton=dialog.querySelector('.tourBack');
@@ -73,13 +74,12 @@ function createGuide(){
     dialog.append(title);
     // Let the wolf rise through the last part of the title fade.
     const opening=title;
-    function clearTitle(event){
-      if(event && (event.target!==opening || event.animationName!=="openingFade"))return;
+    function clearTitle(){
       opening.remove();
       if(title===opening)title=null;
     }
-    opening.addEventListener('animationend',clearTitle);
-    opening.addEventListener('animationcancel',clearTitle);
+    opening.addEventListener('animationend',clearTitle,{once:true});
+    opening.addEventListener('animationcancel',clearTitle,{once:true});
     advanceAfter(introHold-(reduce.matches?0:620),()=>{
       if(reduce.matches)clearTitle();
       dialog.classList.remove('introducing');
@@ -104,11 +104,17 @@ function createGuide(){
     if(!heading)return;
     const first=telegram?.initDataUnsafe?.user?.first_name;
     const name=(typeof first==='string'?first.trim():'') || (telegramLaunch?'':'Switz');
-    const label=name?'Welcome, '+name:'Welcome';
-    if(heading.getAttribute('aria-label')===label)return;
-    heading.setAttribute('aria-label',label);
-    heading.classList.toggle('longName',Array.from(name).length>11);
-    heading.innerHTML=name?`<span>Welcome,</span> <bdi class="hello">${esc(name)}</bdi>`:'Welcome';
+    const prefix=name?'Welcome, ':'Welcome';
+    if(heading.textContent===prefix+name)return;
+    const segmenter=Intl.Segmenter?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+    const letters=segmenter?Array.from(segmenter.segment(name),x=>x.segment):Array.from(name);
+    const step=Math.min(80,1250/(prefix.length+letters.length));
+    function typed(chars,start){
+      return chars.map((ch,i)=>`<span class="glyph" style="--at:${Math.round((start+i)*step)}ms">${esc(ch)}</span>`).join('');
+    }
+    heading.innerHTML=typed([...prefix],0)+(name?`<bdi class="hello">${typed(letters,prefix.length)}</bdi>`:'');
+    heading.setAttribute('aria-label',prefix+name);
+    heading.closest('.welcomeScene').style.setProperty('--typing',Math.round(step*(prefix.length+letters.length))+'ms');
   }
   function copy(title,subtitle){
     return `<div class="tourCopy"><h1 id="tourTitle" tabindex="-1">${title}</h1><p>${subtitle}</p></div>`;
@@ -117,25 +123,40 @@ function createGuide(){
   const dock=dialog.querySelector('.dockLogo');
   dock.innerHTML=`<span class="initial">${staticMark.outerHTML}</span><span class="letters">ditions</span>`;
   function makeCollage(){
-    // Two shallow arcs leave a clear reading area between the glass tiles.
+    const gifts=['astralshard','durovscap','electricskull','jellybunny','lootbag','lovecandle',
+      'lovepotion','nekohelmet','petsnake','preciouspeach','recordplayer','sakuraflower',
+      'signetring','starnotepad','swisswatch','tamagadget','tophat','toybear',
+      'magicpotion','diamondring','eternalrose','jinglebells','hangingstar','rarebird',
+      'santahat','genielamp','snowglobe','easteregg','valentinebox','eternalcandle','witchhat'];
+    for(let i=gifts.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [gifts[i],gifts[j]]=[gifts[j],gifts[i]];
+    }
+    gifts.splice(4,0,'heartlocket');
+    // Twelve full-bleed tiles, with the largest foreground pieces arriving last.
+    // Each taller screen uses three columns, each wider one uses four.
     const slots=[
-      ['astralshard', 8,23, .79,-16,1],
-      ['durovscap',93,25,.82,16,2],
-      ['magicpotion',6,69,.79,15,3],
-      ['lootbag',94,68,.76,-14,4],
-      ['tamagadget',29,76,.84,-9,5],
-      ['preciouspeach',71,76,.86,13,6],
-      ['heartlocket',50,28,1.08,-7,7]
+      [  4,12,  8,14,100,-13, 4], [49, 9,36,13, 94, 10, 0], [92,12,62,18,106, -9, 6],
+      [ 11,36, 90,11,101, 12, 8], [55,35,13,50,104,-12, 2], [98,38,38,48, 96, 14,10],
+      [  1,62, 65,52, 97, -8, 1], [46,61,94,49,102, 12,11], [88,64, 6,85,105,-14, 5],
+      [ 10,89, 34,84,108, 11, 3], [56,87,61,88, 98, -9, 9], [99,89,89,86,101, 10, 7]
     ];
-    return '<div class="giftGlass" aria-hidden="true">'+slots.map(([slug,x,y,k,tilt,order])=>{
-      const style=`--x:${x}%;--y:${y}%;--size:${k};--tilt:${tilt}deg;--delay:${order*108}ms`;
-      const beat=order===7?'data-impact="light"':'';
-      return `<span class="glassGift" data-token="${slug}" ${beat} style="${style}">
-        <img src="${slug==='heartlocket'?'highlights':'collage'}/${slug}.png" width="256" height="256" alt="" draggable="false">
-      </span>`;
-    }).join('')+'</div>';
+    const tiles=[], reflections=[];
+    slots.forEach(([x,y,u,v,size,tilt,order],i)=>{
+      const delay=40+order*91;
+      const beat=order%2===1 ? `data-impact="${order===11?'medium':'light'}"`:'';
+      const style=`--x:${x}%;--y:${y}%;--wide-x:${u}%;--wide-y:${v}%;--size:${size};--tilt:${tilt}deg;z-index:${order}`;
+      const src='collage/'+gifts[i]+'.png';
+      tiles.push(`<span class="glassGift" data-token="${gifts[i]}" ${beat} style="${style};--delay:${delay}ms">
+        <img src="${src}" width="256" height="256" alt="" draggable="false">
+      </span>`);
+      // A static copy under a soft mask avoids WebKit's backdrop-filter issues in modal dialogs.
+      reflections.push(`<span class="imprint" data-reflection="${gifts[i]}" style="${style};background-image:url(${src})"></span>`);
+    });
+    return `<div class="giftGlass" aria-hidden="true">${tiles.join('')}</div>
+      <div class="focusHalo" aria-hidden="true"><div class="softArt">${reflections.join('')}</div></div>`;
   }
-  // A single pulse as the locket settles.
+  // One impact per wave. CSS pauses and navigation also stop the feedback.
   body.addEventListener('animationend',event=>{
     const impact=event.target.dataset.impact;
     if(event.animationName==='touchDown' && impact && page===0 && dialog.open && !intro.open)
@@ -165,15 +186,6 @@ function createGuide(){
     body.innerHTML=`<section class="showcase" aria-label="White Wolf">
       <div class="exhibit">
         <div class="specimen"></div>
-        <div class="engraving" aria-hidden="true">
-          <svg viewBox="0 0 300 300" fill="none" stroke="currentColor">
-            <circle cx="150" cy="150" r="141" opacity=".22" stroke-width=".7"/>
-            <circle cx="150" cy="150" r="134" stroke-width="3" stroke-dasharray=".7 6.316" opacity=".34"/>
-            <circle cx="150" cy="150" r="117" opacity=".15" stroke-width=".7"/>
-            <path d="M37 66A141 141 0 0 1 124 11M176 289A141 141 0 0 0 263 234" stroke-width="1" opacity=".54"/>
-            <path d="M150 2Q151 8 157 9Q151 10 150 16Q149 10 143 9Q149 8 150 2M150 284Q151 290 157 291Q151 292 150 298Q149 292 143 291Q149 290 150 284" fill="currentColor" stroke="none"/>
-          </svg>
-        </div>
       </div>
       <div class="record" aria-live="polite"></div>
     </section>`;
@@ -227,104 +239,40 @@ function createGuide(){
       link.setAttribute('aria-label','Open White Wolf #1284 in Telegram');
       face.append(link);
     }
-    // Keep the real collage tile above both pages until its bottom edge lands.
+    // Keep a single tile in viewport coordinates as the title gives way to the record.
     function liftTile(){
       const box=stage.getBoundingClientRect();
-      const cx=box.left+box.width/2, cy=box.top+box.height/2;
+      const exhibit=stage.parentElement;
       const frame=document.createElement('div');
       frame.className='liftRig';
       frame.setAttribute('aria-hidden','true');
       frame.style.cssText=`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-      const reverse=document.createElement('span');
-      reverse.className='giftFace reverse seal';
-      reverse.append(staticMark.cloneNode(true));
-      const exhibit=stage.parentElement;
-      stage.append(reverse);
       frame.append(stage);
       dialog.append(frame);
       dialog.classList.add('airborne');
-      const lift=640, hold=205, spin=1340, fall=310;
-      const total=lift+hold+spin+fall;
-      const hoverX=dialog.clientWidth/2-cx;
-      const hoverY=dialog.clientHeight*.47-cy;
-      const zoom=Math.min(1.15,dialog.clientWidth*.76/box.width);
-      const above=-Math.min(86,cy*.32);
-      const point=(x,y,k)=>`translate3d(${x}px,${y}px,0) scale(${k})`;
-      const pose=(z,x,y)=>`rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`;
-      const moves=[];
-      function animate(node,frames,duration=total,delay=0){
-        const motion=node.animate(frames,{duration:paced(duration),delay:paced(delay),fill:'both'});
-        moves.push(motion);
-        return motion;
-      }
-      if(automatic)animate(frame,[{opacity:0},{opacity:.12,offset:.3},{opacity:1}],640);
-      const liftEnd=lift/total, spinStart=(lift+hold)/total, summit=1-fall/total;
-      const flight=animate(frame,[
-        {transform:point(origin.x-cx,origin.y-cy,origin.width/box.width),easing:'cubic-bezier(.22,.42,.18,1)'},
-        {transform:point(hoverX,hoverY,zoom),offset:liftEnd},
-        {transform:point(hoverX,hoverY-5,zoom),offset:spinStart,easing:'ease-in-out'},
-        {transform:point(hoverX+box.width*.08,hoverY-38,zoom*.94),offset:.63,easing:'cubic-bezier(.33,.04,.25,1)'},
-        {transform:point(0,above,1),offset:summit,easing:'cubic-bezier(.53,0,.85,.58)'},
-        {transform:point(0,0,1)}
-      ]);
-      // Match the visible side explicitly. WebKit can paint a mirrored back
-      // when a child SVG or a filtered image creates its own compositing layer.
-      const turns=1;
-      const tilt=[
-        {transform:pose(parseFloat(origin.angle),0,0),easing:'ease-out'},
-        {transform:pose(-3,-8,8),offset:liftEnd}
-      ];
-      for(let i=0;i<=64;i++){
-        const t=i/64, u=(1-Math.cos(t*Math.PI))/2;
-        tilt.push({transform:pose(-3+6*u,-8+15*u,-360*turns*u),offset:spinStart+(summit-spinStart)*t});
-      }
-      tilt.push({transform:pose(0,0,-360*turns),offset:1});
-      animate(stage,tilt);
-      const switches=Array.from({length:turns*2},(_,i)=>{
-        const t=Math.acos(1-2*(90+180*i)/(360*turns))/Math.PI;
-        return spinStart+(summit-spinStart)*t;
-      });
-      [face,reverse].forEach((side,i)=>{
-        const frames=[0,...switches].map((offset,j)=>({
-          offset,opacity:Number(j%2===i),easing:'steps(1,end)'
-        }));
-        frames.push({offset:1,opacity:Number(i===0)});
-        animate(side,frames);
-      });
-      animate(sky,[{opacity:0},{opacity:1}],690,total-fall-640);
+      const dy=dialog.clientHeight*.48-box.top-box.height/2;
+      const pose=(y,rx,ry,scale)=>`translate3d(0,${y}px,0) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scale})`;
+      const duration=paced(1830);
+      const flight=stage.animate([
+        {transform:pose(dy+24,8,-19,.82),opacity:0,easing:'cubic-bezier(.22,.56,.27,1)'},
+        {transform:pose(dy,0,-3,.96),opacity:1,offset:.48,easing:'cubic-bezier(.42,0,.23,1)'},
+        {transform:pose(0,0,0,1),opacity:1}
+      ],{duration,fill:'both'});
+      const light=sky.animate([{opacity:0},{opacity:1}],{duration,fill:'both',easing:'ease-in-out'});
       function release(){
         flight.onfinish=null;
-        moves.forEach(a=>a.cancel());
-        reverse.remove();
+        flight.cancel();
+        light.cancel();
         exhibit.append(stage);
         frame.remove();
         dialog.classList.remove('airborne');
         pending=null;
       }
-      function land(withImpact){
+      function land(animated){
         release();
-        if(withImpact){
-          pulse('heavy');
-          exhibit.classList.add('struck');
-          const sparks=document.createElement('span');
-          sparks.className='sparks';
-          sparks.setAttribute('aria-hidden','true');
-          const n=document.documentElement.classList.contains('android')?8:13;
-          sparks.innerHTML=Array.from({length:n},(_,i)=>
-            `<i style="--star:${5+i*7%11}px;--angle:${360*i/n+8}deg;--lag:${55+i*53%140}ms;--reach:${box.width*(.48+i*13%18/100)}px"></i>`).join('');
-          stage.append(sparks);
-          panel.animate([
-            {transform:'translateY(0)'},{transform:'translateY(2px)',offset:.13},
-            {transform:'translateY(-1px)',offset:.36},{transform:'translateY(1px)',offset:.62},
-            {transform:'translateY(0)'}
-          ],{duration:285,easing:'ease-out'});
-          stage.animate([
-            {transform:'translateY(0)'},{transform:'translateY(-6px)',offset:.38},
-            {transform:'translateY(0)'}
-          ],{duration:215,easing:'ease-out'});
-        }
+        if(animated)pulse('light');
         record.querySelector('h1').focus({preventScroll:true});
-        unbox(withImpact && !reduce.matches);
+        unbox(animated && !reduce.matches);
         advanceAfter(paced(5150),()=>show(2));
       }
       flight.onfinish=()=>land(true);
@@ -395,7 +343,7 @@ function createGuide(){
           <div class="answer" aria-live="polite">
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
             <div class="found">
-              <p class="conciergeReply">Great pick! These two complete your set.</p>
+              <p class="conciergeReply">Great pick. These two complete your set.</p>
               <div class="setQuote" role="group" aria-label="Demo estimate for the two additional wolves">
                 <span>Total</span><strong>${ton(estimate)}</strong>
               </div>
@@ -626,24 +574,19 @@ function createGuide(){
       }
       animate(input,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}],460,435+hold);
       animate(glass,[
-        {transform:'scale(.65)',opacity:0},{transform:'scale(1.04)',opacity:1,offset:.7},
+        {transform:'scale(.94)',opacity:0},
         {transform:'scale(1)',opacity:1}
-      ],470,135);
-      // Ease into a short hover, then accelerate vertically until the glass hits the field.
+      ],600,65);
+      // Carry the tile in a shallow arc, easing to rest precisely inside the composer.
       const duration=1460+hold;
       const hover=meet?headerBottom+(dialog.clientHeight-headerBottom)*.575-y:-lift;
-      const k0=meet?Math.min(.86,dialog.clientHeight*.324/size):1;
+      const k0=meet?Math.min(.96,dialog.clientWidth*.68/size,dialog.clientHeight*.38/size):1;
       const path=[
-        {transform:pose(0,0,1),easing:'cubic-bezier(.15,.72,.24,1)'},
-        {transform:pose(0,hover,k0*1.035,-4),offset:(394+hold*.16)/duration,easing:'ease-in-out'},
-        {transform:pose(0,hover+4,k0,2),offset:(613+hold)/duration}
+        {transform:pose(0,0,1),easing:'cubic-bezier(.22,.74,.21,1)'},
+        {transform:pose(0,hover,k0,-2),offset:(415+hold*.18)/duration,easing:'ease-in-out'},
+        {transform:pose(0,hover+3,k0,0),offset:(530+hold)/duration,easing:'cubic-bezier(.47,0,.24,1)'},
+        {transform:pose(dx,dy,scale)}
       ];
-      for(let i=1;i<=28;i++){
-        const t=i/28;
-        const x=dx*t*(2-t), y=(4+hover)*(1-t*t)+dy*t*t;
-        const k=k0+(scale-k0)*t*(.55+.45*t);
-        path.push({offset:(613+hold+847*t)/duration,transform:pose(x,y,k,2*(1-t)-7*Math.sin(Math.PI*t))});
-      }
       animate(tile,path,duration,0,'linear').onfinish=compose;
     }
     replay.onclick=giftButton.onclick=()=>attach();
@@ -690,8 +633,6 @@ function createGuide(){
       'starnotepad','tamagadget','valentinebox'];
     const roster=[...featured.map(id=>id===gift.slug?gift:collectionBySlug.get(id)),
       ...collections.filter(x=>!featured.includes(x.slug))];
-    const colors=['62 167 119','130 154 188','173 132 223','106 163 197','215 169 105','98 142 201',
-      '152 137 222','123 155 173','207 134 153','85 144 159','205 123 143','158 127 160'];
     const posters=new Map(roster.map((x,i)=>[x.slug,i===0?'highlights/heartlocket.png':
       i<featured.length?'collage/'+x.slug+'.png':modelArt(x,x.sample.model,128)]));
     body.innerHTML=`<div class="tourChoose">
@@ -740,7 +681,7 @@ function createGuide(){
       move.onfinish=move.oncancel=()=>{flight.remove();flights.delete(flight)};
     }
     // Keep tiles mounted while filtering so a search doesn't reload the artwork.
-    grid.innerHTML=roster.map((x,i)=>`<button type="button" class="pick" style="--shine:${colors[i%colors.length]}" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
+    grid.innerHTML=roster.map((x,i)=>`<button type="button" class="pick" data-slug="${x.slug}" aria-pressed="${picks.has(x.slug)}">
       <span class="pickArt"><img src="${esc(posters.get(x.slug))}" alt="" loading="${i<9?'eager':'lazy'}" decoding="async" referrerpolicy="no-referrer" draggable="false"></span>
       <span class="pickName">${esc(x.title)}</span><i>${icon('check',13)}</i></button>`).join('')+
       '<p class="pickEmpty" hidden>No matches. Try another name.</p>';
@@ -749,7 +690,7 @@ function createGuide(){
       if(!(img instanceof HTMLImageElement))return;
       const id=img.closest('.pick').dataset.slug;
       const fallback=tokenArt(collectionBySlug.get(id));
-      if(img.src===fallback){img.parentNode.innerHTML=icon('spark',26);return}
+      if(img.src===fallback){img.parentNode.textContent=collectionBySlug.get(id).title.slice(0,1);return}
       posters.set(id,fallback);
       img.src=fallback;
     },true);
@@ -793,7 +734,7 @@ function createGuide(){
     let origin;
     if(page===0 && i===1 && !reduce.matches){
       const wolf=body.querySelector('[data-token="heartlocket"]');
-      origin={tile:wolf,x:dialog.clientWidth/2,y:dialog.clientHeight*.52,width:wolf.offsetWidth*.74,angle:-10};
+      origin={tile:wolf};
       wolf.remove();
     }
     if(page===1 && i===2 && !reduce.matches && !dialog.classList.contains('airborne')){
@@ -811,7 +752,9 @@ function createGuide(){
     stopView?.();stopView=null;page=i;
     dialog.dataset.page=i;
     backButton.hidden=i===0;
-    next.textContent=['Get Started','Next',automatic?'Choose collectibles':'Continue','Enter εditions'][i];
+    next.textContent=['Get started','Next',automatic?'Choose collectibles':'Continue','Enter εditions'][i];
+    track.setAttribute('aria-label','Step '+(i+1)+' of 4');
+    track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
     [welcome,discover,concierge,personalize][page](origin);
     body.scrollTop=0;
     if(!intro.open && !dialog.classList.contains('airborne'))body.querySelector('h1').focus({preventScroll:true});
