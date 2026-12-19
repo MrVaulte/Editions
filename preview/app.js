@@ -104,6 +104,12 @@ function route(){
     demo=isDemo; sort=0; query=''; searching=false; viewSaved=false; galleryY=0; lastGift=null;
   }
   if(sheet.open && (!panel || next!==current)) sheet.close();
+  const tab=sections.route(id,next);
+  if(tab){
+    current=null;
+    sections.open(tab);
+    return;
+  }
   if(next) {
     if(current!==next) {
       current=next;lastGift=id;resetSession();
@@ -331,6 +337,7 @@ sheet.onclick=e=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape' && !sheet.open && !document.querySelector('#guide').open){
     if(current) back();
+    else if(sections.escape())return;
     else if(searching)app.querySelector('[data-act=search]').click();
   }
 });
@@ -476,6 +483,7 @@ function connectTelegram(){
   telegram=window.Telegram.WebApp;
   document.documentElement.classList.toggle('tg-ios',telegram.platform==='ios' || /iPhone|iPod/.test(navigator.userAgent));
   guide.welcomeName();
+  sections.syncProfile();
   telegram.onEvent('deactivated',suspend);
   telegram.onEvent('activated',resume);
   telegram.onEvent('safeAreaChanged',syncInset);
@@ -496,6 +504,7 @@ function connectTelegram(){
   telegram.ready();
   if(!suspended) prepareWindow();
 }
+const sections=createSections();
 const guide=createGuide();
 history.scrollRestoration='manual';
 route();

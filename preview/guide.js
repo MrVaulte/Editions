@@ -794,7 +794,7 @@ function createGuide(){
     dialog.close();
     frozen.clear();
     body.replaceChildren();
-    if(!current && !demo)catalogGrid();
+    if(!current && !demo && !sections.refresh())catalogGrid();
   }
   function open(){
     if(dialog.open)return;

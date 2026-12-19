@@ -1,0 +1,318 @@
+'use strict';
+
+function createSections(){
+  const nav=document.querySelector('#sections');
+  const names=['Home','Concierge','Poker','Profile'];
+  const paths={
+    home:'<path d="M3.3 10.1 10.5 4a2.3 2.3 0 0 1 3 0l7.2 6.1v8.7a2 2 0 0 1-2 2H15v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H5.3a2 2 0 0 1-2-2Z"/>',
+    concierge:'<path d="M20.9 11.6a8.6 8.6 0 0 1-8.8 8.6 9.2 9.2 0 0 1-4.1-.9L3 21l1.5-4.8a8.4 8.4 0 0 1-1.4-4.6C3.1 6.8 7.1 3 12 3s8.9 3.8 8.9 8.6Z"/><path d="M12 7c.5 3.3 1.4 4.1 4.6 4.6-3.2.5-4.1 1.3-4.6 4.6-.5-3.3-1.4-4.1-4.6-4.6C10.6 11.1 11.5 10.3 12 7Z" stroke-width=".6" fill="currentColor"/>',
+    poker:'<path d="M12 3C10 6 3.4 9 3.4 13.4a4.25 4.25 0 0 0 7.4 2.9c-.2 1.8-1 3.1-2.2 4.4h6.8c-1.2-1.3-2-2.6-2.2-4.4a4.25 4.25 0 0 0 7.4-2.9C20.6 9 14 6 12 3Z"/>',
+    profile:'<circle cx="12" cy="7.5" r="4.1"/><path d="M4.6 19.7c0-3.3 3.1-5.8 7.4-5.8s7.4 2.5 7.4 5.8c0 .7-.5 1-1.2 1H5.8c-.7 0-1.2-.3-1.2-1Z"/>',
+    order:'<path d="M3 8h18M3 15h11"/>',
+    grid:'<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>',
+    up:'<path d="M12 20V4m-7 7 7-7 7 7"/>'
+  };
+  Object.assign(icons,paths);
+  const tabs=names.map(n=>n.toLowerCase());
+  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}" title="${name}"><span>${icon(tabs[i],24)}</span></button>`).join('');
+  let active='',homeSearch='',onlySaved=false,order=0,answer='',hold,originY=0;
+  let hand=[],deck=[],drawn=false,held=new Set();
+  // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
+  const local=new Set('nekohelmet electricskull lovepotion plushpepe durovscap jellybunny preciouspeach tophat lootbag swisswatch starnotepad tamagadget signetring santahat'.split(' '));
+  const locket=collectionBySlug.get('heartlocket');
+  const wolves=[
+    [1284,'Hunter Green','Shinto Shrine'],[263,'Roman Silver','Celtic Wolf'],[820,'Dark Lilac','Twin Koi']
+  ].map(([serial,backdrop,symbol])=>({...locket,sample:{serial,model:'White Wolf',backdrop,symbol}}));
+  const feed=new Map([...wolves,...collections].map(x=>{
+    const key=x.slug+'-'+x.sample.serial;
+    return [key,{...x,key}];
+  }));
+  const featured='heartlocket-1284 durovscap-2766 astralshard-7 plushpepe-751 lootbag-13236 swisswatch-12422 jellybunny-88380 preciouspeach-1744 heartlocket-263 electricskull-3441 tamagadget-75893 starnotepad-9684 nekohelmet-601 tophat-21232 lovepotion-5682 heartlocket-820'.split(' ');
+  const orderMap=new Map(featured.map((id,i)=>[id,i]));
+  const orders=['Featured','Lowest number','Highest number','A – Z'];
+  const favoriteKey='editions.savedTokens.v1';
+  const favorites=new Set();
+  try{
+    const ids=JSON.parse(localStorage.getItem(favoriteKey));
+    if(Array.isArray(ids))for(const id of ids)if(feed.has(id))favorites.add(id);
+  }catch{}
+  function favorite(id){
+    if(favorites.has(id))favorites.delete(id);else favorites.add(id);
+    try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]))}catch{}
+    telegram?.HapticFeedback?.selectionChanged?.();
+  }
+  const poster=x=>x.slug==='heartlocket' && x.sample.model==='White Wolf'?'highlights/heartlocket.png':
+    local.has(x.slug)?'collage/'+x.slug+'.png':modelArt(x,x.sample.model,256);
+  const art=x=>`<img class="miniArt" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(poster(x))}" data-art="${x.key}" draggable="false" alt="">`;
+  app.addEventListener('error',e=>{
+    const img=e.target,x=feed.get(img.dataset?.art);
+    if(!x)return;
+    if(!img.dataset.retry){img.dataset.retry='1';img.src=tokenArt(x)}
+    else img.outerHTML=`<span class="miniArt fallbackLetter">${esc(x.title[0])}</span>`;
+  },true);
+  let selectedGift;
+  const titleOf=x=>esc(x.title)+' #'+x.sample.serial;
+  function tint(x){
+    const t=x.sample.backdrop;
+    return ({'Hunter Green':'#24503d','Dark Lilac':'#513458','Roman Silver':'#454858','Copper':'#703b2c','Onyx Black':'#25262b','Black':'#262830'})[t]||'#293143';
+  }
+  function gift(){
+    const x=selectedGift, t=x.sample;
+    app.innerHTML=`
+      <header class="detailhead">${button('back','Back','back')}${logo}
+        <button class="circle" data-home="favorite" aria-label="Save ${titleOf(x)}" aria-pressed="${favorites.has(x.key)}">${icon('heart')}</button></header>
+      <section class="detail tokenDetail" style="--tint:${tint(x)}">
+        <div class="tokenScene">${art(x)}</div>
+        <h1 tabindex="-1">${titleOf(x)}</h1>
+        <dl>${['Model','Backdrop','Symbol'].map(k=>`<div><dt>${k}</dt><dd>${esc(t[k.toLowerCase()])}</dd></div>`).join('')}</dl>
+        <a class="deskAction" data-tg href="${tokenUrl(x)}" target="_blank" rel="noopener noreferrer">Open in Telegram</a>
+        <button class="deskLink" data-home="collection">View ${esc(x.title)} collection</button>
+      </section>`;
+    app.querySelector('h1').focus({preventScroll:true});
+  }
+  // iOS overlays the keyboard on the layout viewport. Keep the active field above it.
+  function fitField(){
+    const view=window.visualViewport;
+    const inset=view && document.activeElement?.matches('.deskAsk input,.homeSearch input')
+      ? Math.max(0,innerHeight-view.height-view.offsetTop):0;
+    document.body.classList.toggle('editingField',inset>90);
+    if(inset>90)document.body.style.setProperty('--keyboard',inset+'px');
+  }
+  window.visualViewport?.addEventListener('resize',fitField);
+  window.visualViewport?.addEventListener('scroll',fitField);
+  app.addEventListener('focusin',fitField);
+  app.addEventListener('focusout',()=>requestAnimationFrame(fitField));
+  function route(id,item){
+    cancelHold();
+    document.body.classList.remove('editingField');
+    selectedGift=feed.get(location.hash.match(/^#\/gift\/([a-z0-9]+-\d+)$/)?.[1]);
+    const tab=selectedGift?'gift':item?'':tabs.includes(id)?id:(!id?'home':'');
+    if(active==='home')originY=scrollY;
+    active=tab;
+    app.dataset.section=tab;
+    nav.hidden=Boolean(item||selectedGift);
+    document.body.classList.toggle('hasSections',!nav.hidden);
+    const selected=tab||'home';
+    for(const child of nav.children){
+      if(child.dataset.section===selected)child.setAttribute('aria-current','page');
+      else child.removeAttribute('aria-current');
+    }
+    return tab;
+  }
+  nav.onclick=e=>{
+    const name=e.target.closest('button')?.dataset.section;
+    if(!name)return;
+    if(name===active){
+      if(name==='home' && (homeSearch||onlySaved)){homeSearch='';onlySaved=false;home()}
+      scrollTo(0,0);
+    }else go('#/'+name);
+  };
+  function open(tab){
+    ({home,concierge,poker,profile,gift})[tab]();
+    scrollTo(0,tab==='home'?originY:0);
+  }
+  function top(title){
+    return `<header class="sectionHead">${logo}</header><h1 class="pageName">${title}</h1>`;
+  }
+  function home(){
+    app.innerHTML=`<header class="homeHead">
+      <label class="homeOrder">${icon('order',22)}<select aria-label="Sort collectibles">${orders.map((v,i)=>`<option value="${i}" ${i===order?'selected':''}>${v}</option>`).join('')}</select></label>
+      ${logo}
+      <button data-home="saved" aria-pressed="${onlySaved}" aria-label="Saved collectibles">${icon('heart',21)}</button>
+    </header>
+    <div class="homeHint" role="status"></div>
+    <section class="homeGrid" aria-label="Collectibles"></section>
+    ${credits()}
+    <div class="searchShelf"><div class="homeSearch">${icon('search',20)}<input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search" aria-label="Search collectibles by name, number, or trait">
+      <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
+    </div></div>`;
+    const field=app.querySelector('.homeSearch input');
+    field.value=homeSearch;
+    field.oninput=()=>{homeSearch=field.value;drawHome();scrollTo(0,0)};
+    field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
+    app.querySelector('select').onchange=e=>{order=Number(e.target.value);drawHome();scrollTo(0,0)};
+    drawHome();
+  }
+  function results(q){
+    return [...feed.values()].filter(x=>!q || matchesCollection(x,q) || clean(x.key).includes(q));
+  }
+  function drawHome(){
+    const q=clean(homeSearch);
+    const serial=homeSearch.trim().match(/^#([0-9]+)$/)?.[1];
+    const rows=results(q).filter(x=>(!serial || String(x.sample.serial)===serial) && (!onlySaved || favorites.has(x.key)));
+    if(order===0)rows.sort((a,b)=>Number(favorites.has(b.key))-Number(favorites.has(a.key))||
+      Number(saved.has(b.slug))-Number(saved.has(a.slug))||
+      (orderMap.get(a.key)??999)-(orderMap.get(b.key)??999));
+    if(order===1)rows.sort((a,b)=>a.sample.serial-b.sample.serial);
+    if(order===2)rows.sort((a,b)=>b.sample.serial-a.sample.serial);
+    if(order===3)rows.sort((a,b)=>a.title.localeCompare(b.title,'en'));
+    app.querySelector('.homeHint').textContent=q||onlySaved||order?
+      rows.length+(onlySaved?' saved':'')+' collectible'+(rows.length===1?'':'s')+(order?' · '+orders[order]:''):'Touch and hold a collectible to save it';
+    app.querySelector('.homeGrid').innerHTML=rows.map(x=>
+      `<button class="homeTile" data-open="${x.key}" style="--tint:${tint(x)}" aria-label="${titleOf(x)}, ${esc(x.sample.model)}${favorites.has(x.key)?', saved':''}">
+      <strong>${esc(x.title)}</strong><small>#${x.sample.serial}</small>
+      ${art(x)}${favorites.has(x.key)?icon('heart',16):''}</button>`
+    ).join('') || `<div class="homeEmpty"><h2>${q?'No matches':'No saved collectibles'}</h2><p>${q?'Try a different gift, number or trait.':'Hold a collectible to save it here.'}</p><button class="deskAction" data-home="all">Show all collectibles</button></div>`;
+  }
+  function cancelHold(){clearTimeout(hold?.timer);hold=null}
+  let suppressed;
+  function toggleSaved(tile){
+    const id=tile.dataset.open;
+    favorite(id);
+    drawHome();
+    const hint=app.querySelector('.homeHint');
+    const original=hint.textContent;
+    hint.textContent=favorites.has(id)?'Saved to Profile':'Removed from saved collectibles';
+    const message=hint.textContent;
+    setTimeout(()=>{if(hint.textContent===message)hint.textContent=original},1650);
+    const updated=app.querySelector(`[data-open="${id}"]`);
+    if(!reducedMotion.matches)updated?.animate([{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'none'}],230);
+  }
+  app.addEventListener('pointerdown',e=>{
+    suppressed=null;
+    cancelHold();
+    const tile=e.target.closest('.homeTile');
+    if(!tile || e.button!==0 || !e.isPrimary)return;
+    hold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      suppressed=tile;cancelHold();toggleSaved(tile);
+    },440)};
+  });
+  app.addEventListener('pointermove',e=>{if(hold && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9)cancelHold()});
+  for(const name of ['pointerup','pointercancel','scroll','blur'])window.addEventListener(name,cancelHold,{passive:true});
+  app.addEventListener('contextmenu',e=>{
+    const tile=e.target.closest('.homeTile');
+    if(tile){e.preventDefault();if(e.pointerType==='mouse' && !suppressed)toggleSaved(tile)}
+  });
+  app.addEventListener('keydown',e=>{
+    if(e.target.matches('.homeTile') && e.key.toLowerCase()==='s' && !e.ctrlKey && !e.metaKey){
+      e.preventDefault();toggleSaved(e.target);
+      app.querySelector(`[data-open="${e.target.dataset.open}"]`)?.focus({preventScroll:true});
+    }
+  });
+  function row(x){
+    return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${icon('back',17)}</button>`;
+  }
+  function searchTerm(){
+    const term=answer.replace(/\b(find|show|search|for|me|some|gifts?|models?|backdrops?|symbols?|collections?|please|with|the|a|an|in|of|set|want|i|looking)\b/gi,' ');
+    return clean(term).replace(/^wolves$/,'wolf')||clean(answer);
+  }
+  function concierge(){
+    app.innerHTML=top('Concierge')+`<section class="assistantDesk">
+      <div class="conversation" aria-live="polite"></div>
+      <form class="deskAsk"><input type="text" maxlength="100" placeholder="Find a gift, model or trait" aria-label="Ask Concierge" autocomplete="off" required><button aria-label="Send">${icon('up',20)}</button></form></section>`;
+    const form=app.querySelector('.deskAsk');
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const value=form.querySelector('input').value.trim();
+      if(value){form.querySelector('input').blur();answer=value;concierge();scrollTo(0,0)}
+    };
+    const thread=app.querySelector('.conversation');
+    if(!answer){
+      thread.innerHTML=`<div class="askIntro">${icon('spark',35)}<h2>What are you looking for?</h2>
+      <p>Search ${feed.size} collectibles by name, model, backdrop or symbol.</p></div>
+      <div class="prompts">${['Find White Wolf','Show me silver gifts','Durov’s Cap'].map(v=>`<button data-ask="${v}">${v}</button>`).join('')}</div>`;
+      return;
+    }
+    const q=searchTerm();
+    const matches=q?results(q):[];
+    matches.sort((a,b)=>Number(clean(b.title)===q)-Number(clean(a.title)===q));
+    thread.innerHTML=`<div class="question">${esc(answer)}</div>
+      <p>${matches.length?'I found '+matches.length+' matching collectible'+(matches.length===1?'':'s')+'.':'I couldn’t find that in the catalog. Try a gift or model name.'}</p>
+      <div class="deskRows">${matches.map(row).join('')}</div><button class="deskLink" data-home="clear">New search</button>`;
+  }
+  function profile(){
+    const user=telegram?.initDataUnsafe?.user;
+    const name=[user?.first_name,user?.last_name].filter(Boolean).join(' ')||'Guest';
+    const items=[...favorites].map(id=>feed.get(id));
+    app.innerHTML=top('Profile')+`<section class="person"><span>${esc([...name][0].toUpperCase())}</span>
+      <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):'Saved on this device'}</small></div></section>
+      <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>
+      <div class="deskRows">${items.map(row).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>
+      <button class="deskAction" data-act="tour">Replay guide</button>`;
+  }
+  // Five-card draw practice. A single exchange, no chips or balances.
+  function deal(){
+    deck=Array.from({length:52},(_,i)=>i);
+    for(let i=51;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [deck[i],deck[j]]=[deck[j],deck[i]];
+    }
+    held.clear();drawn=false;hand=deck.splice(0,5);
+  }
+  function poker(){
+    if(!hand.length)deal();
+    app.innerHTML=top('Poker')+`<section class="practice">
+       <div class="practiceLabel">Five-card draw · Solo practice</div>
+       <div class="cards">${hand.map((id,i)=>{
+         const rank='23456789TJQKA'[id%13].replace('T','10'),suit=Math.floor(id/13);
+         return `<button data-card="${i}" aria-label="${rank} of ${['spades','hearts','diamonds','clubs'][suit]}" aria-pressed="${held.has(i)}" ${drawn?'disabled':''}>
+          <span class="playingCard ${suit===1||suit===2?'redSuit':''}"><b>${rank}</b><span>${'♠♥♦♣'[suit]}</span></span><small></small></button>`;
+       }).join('')}</div>
+       <h2>${handName(hand)}</h2><p>${drawn?'Final hand':'Tap the cards you want to keep.'}</p>
+       <button class="deskAction" data-home="draw"></button>
+       <details><summary>Hand rankings</summary><ol>${hands.slice().reverse().map(v=>`<li>${v}</li>`).join('')}</ol></details>
+    </section>`;
+    updateDraw();
+  }
+  function updateDraw(){
+    app.querySelector('[data-home="draw"]').textContent=drawn?'Deal again':held.size===5?'Keep all five':'Draw '+(5-held.size);
+  }
+  function resetHome(){
+    onlySaved=false;homeSearch='';originY=0;
+    if(active!=='home')go('#/home');else {home();scrollTo(0,0)}
+  }
+  app.addEventListener('click',e=>{
+    if(!active)return;
+    const b=e.target.closest('button');
+    if(!b || b===suppressed)return;
+    if(b.dataset.open){go('#/gift/'+b.dataset.open);return}
+    if(b.dataset.ask){answer=b.dataset.ask;concierge();return}
+    if(b.dataset.card!==undefined && !drawn){
+      const i=Number(b.dataset.card);
+      if(held.has(i))held.delete(i);else held.add(i);
+      b.setAttribute('aria-pressed',held.has(i));updateDraw();return;
+    }
+    switch(b.dataset.home){
+      case 'favorite':
+        favorite(selectedGift.key);
+        b.setAttribute('aria-pressed',favorites.has(selectedGift.key));
+        break;
+      case 'collection':
+        query='';searching=false;
+        go('#/'+selectedGift.slug);break;
+      case 'draw':
+        if(drawn)deal();
+        else {hand=hand.map((card,i)=>held.has(i)?card:deck.pop());drawn=true;held.clear()}
+        poker();break;
+      case 'saved':onlySaved=!onlySaved;homeSearch='';home();scrollTo(0,0);break;
+      case 'all':resetHome();break;
+      case 'gallery':
+        query="";searching=false;viewSaved=false;sort=0;galleryY=0;lastGift=null;
+        go('#/collections');break;
+      case 'clear':answer='';concierge();scrollTo(0,0);break;
+    }
+  });
+  return {route,open,syncProfile(){if(active==='profile')profile()},
+    refresh(){if(!active)return false;open(active);return true},
+    escape(){
+      if(active==='gift'){back();return true}
+      if(active==='home' && (homeSearch||onlySaved))resetHome();
+      else if(active==='concierge' && answer){answer='';concierge()}
+      else if(active && active!=='home')go('#/home');
+      return Boolean(active);
+    }};
+}
+
+const hands=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
+function handName(cards){
+  const values=cards.map(n=>n%13).sort((a,b)=>a-b);
+  const counts=[...new Set(values)].map(n=>values.filter(x=>x===n).length).sort((a,b)=>b-a);
+  const flush=cards.every(n=>Math.floor(n/13)===Math.floor(cards[0]/13));
+  const straight=counts.length===5 && (values[4]-values[0]===4 || values.join()==='0,1,2,3,12');
+  if(flush && straight)return hands[values[0]===8?9:8];
+  if(counts[0]===4)return hands[7];
+  if(counts[0]===3 && counts[1]===2)return hands[6];
+  if(flush)return hands[5];
+  if(straight)return hands[4];
+  return hands[counts[0]===3?3:counts[1]===2?2:counts[0]===2?1:0];
+}
