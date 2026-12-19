@@ -335,7 +335,7 @@ sheet.onclick=e=>{
   }
 };
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && !sheet.open && !document.querySelector('#guide').open){
+  if(e.key==='Escape' && !document.getElementById('marketSheet').open && !sheet.open && !document.querySelector('#guide').open){
     if(current) back();
     else if(sections.escape())return;
     else if(searching)app.querySelector('[data-act=search]').click();

@@ -15,7 +15,7 @@ function createSections(){
   Object.assign(icons,paths);
   const tabs=names.map(n=>n.toLowerCase());
   nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}" title="${name}"><span>${icon(tabs[i],23)}</span><small>${name}</small></button>`).join('');
-  let active='',homeSearch='',onlySaved=false,order=0,answer='',hold,originY=0;
+  let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
   const local=new Set('nekohelmet electricskull lovepotion plushpepe durovscap jellybunny preciouspeach tophat lootbag swisswatch starnotepad tamagadget signetring santahat'.split(' '));
@@ -29,7 +29,6 @@ function createSections(){
   }));
   const featured='heartlocket-1284 durovscap-2766 astralshard-7 plushpepe-751 lootbag-13236 toybear-2 jellybunny-88380 diamondring-10 swisswatch-12422 rarebird-5 preciouspeach-1744 electricskull-3441 heartlocket-263 tamagadget-75893 starnotepad-9684 nekohelmet-601 tophat-21232 lovepotion-5682 heartlocket-820'.split(' ');
   const orderMap=new Map(featured.map((id,i)=>[id,i]));
-  const orders=['Featured','Lowest number','Highest number','A – Z'];
   const favoriteKey='editions.savedTokens.v1';
   const favorites=new Set();
   try{
@@ -135,6 +134,16 @@ function createSections(){
       if(patterns)patterns.observe(el);else showPattern(el);
     }
   }
+  const market=createMarket({feed,art,titleOf,tint,
+    refresh(){
+      if(active==='home'||active==='gift'||active==='profile'||active==='concierge'){
+        const offset=scrollY;
+        ({home,gift,profile,concierge})[active]();
+        scrollTo(0,offset);
+      }
+    },
+    applyFilters(){home();scrollTo(0,0)}
+  });
   function gift(){
     const x=selectedGift, t=x.sample;
     app.innerHTML=`
@@ -143,6 +152,7 @@ function createSections(){
       <section class="detail tokenDetail" style="${tint(x)}">
         <div class="tokenScene giftPrint" data-pattern="${x.key}">${art(x)}</div>
         <h1 tabindex="-1">${titleOf(x)}</h1>
+        ${market.trade(x)}
         <dl>${['Model','Backdrop','Symbol'].map(k=>`<div><dt>${k}</dt><dd>${esc(t[k.toLowerCase()])}</dd></div>`).join('')}</dl>
         <a class="deskAction" data-tg href="${tokenUrl(x)}" target="_blank" rel="noopener noreferrer">Open in Telegram</a>
         <button class="deskLink" data-home="collection">View ${esc(x.title)} collection</button>
@@ -163,6 +173,7 @@ function createSections(){
   app.addEventListener('focusin',fitField);
   app.addEventListener('focusout',()=>requestAnimationFrame(fitField));
   function route(id,item){
+    market.close();
     cancelHold();
     patterns?.disconnect();
     document.body.classList.remove('editingField');
@@ -184,7 +195,7 @@ function createSections(){
     const name=e.target.closest('button')?.dataset.section;
     if(!name)return;
     if(name===active){
-      if(name==='home' && (homeSearch||onlySaved)){homeSearch='';onlySaved=false;home()}
+      if(name==='home' && (homeSearch||onlySaved||market.filterLabel()))resetHome()
       scrollTo(0,0);
     }else go('#/'+name);
   };
@@ -197,12 +208,11 @@ function createSections(){
   }
   function home(){
     app.innerHTML=`<header class="homeHead">${logo}</header>
+    ${market.wallet()}
     <div class="inventoryTools">
       <div class="homeSearch">${icon('search',19)}
         <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search collectibles" aria-label="Search collectibles by name, number, or trait">
-        <label class="homeOrder" data-sorted="${order!==0}">${icon('order',19)}
-          <select aria-label="Sort collectibles">${orders.map((v,i)=>`<option value="${i}" ${i===order?'selected':''}>${v}</option>`).join('')}</select>
-        </label>
+        <button class="homeOrder" data-market="filters" data-sorted="${!!market.filterLabel()}" aria-label="Market filters">${icon('order',19)}</button>
       </div>
       <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
       <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
@@ -214,7 +224,6 @@ function createSections(){
     field.value=homeSearch;
     field.oninput=()=>{homeSearch=field.value;drawHome();scrollTo(0,0)};
     field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
-    app.querySelector('select').onchange=e=>{order=Number(e.target.value);e.target.parentElement.dataset.sorted=order!==0;drawHome();scrollTo(0,0)};
     drawHome();
   }
   function results(q){
@@ -223,7 +232,8 @@ function createSections(){
   function drawHome(){
     const q=clean(homeSearch);
     const serial=homeSearch.trim().match(/^#([0-9]+)$/)?.[1];
-    const rows=results(q).filter(x=>(!serial || String(x.sample.serial)===serial) && (!onlySaved || favorites.has(x.key)));
+    const order=market.sort;
+    const rows=results(q).filter(x=>market.visible(x) && (!serial || String(x.sample.serial)===serial) && (!onlySaved || favorites.has(x.key)));
     if(order===0){
       rows.sort((a,b)=>Number(favorites.has(b.key))-Number(favorites.has(a.key))||
         Number(saved.has(b.slug))-Number(saved.has(a.slug))||
@@ -241,22 +251,23 @@ function createSections(){
         }
       }
     }
-    if(order===1)rows.sort((a,b)=>a.sample.serial-b.sample.serial);
-    if(order===2)rows.sort((a,b)=>b.sample.serial-a.sample.serial);
-    if(order===3)rows.sort((a,b)=>a.title.localeCompare(b.title,'en'));
+    if(order===1||order===2)rows.sort((a,b)=>(order===1?1:-1)*(market.sortedCost(a)-market.sortedCost(b)));
+    if(order===3||order===4)rows.sort((a,b)=>(order===3?1:-1)*(a.sample.serial-b.sample.serial));
+    if(order===5)rows.sort((a,b)=>a.title.localeCompare(b.title,'en'));
     const info=app.querySelector('.homeHint');
-    info.textContent=q||onlySaved||order?
-      rows.length+(onlySaved?' saved':'')+' collectible'+(rows.length===1?'':'s')+(order?' · '+orders[order]:''):'';
+    const filters=market.filterLabel();
+    info.textContent=q||onlySaved||filters?
+      rows.length+(onlySaved?' saved':'')+' collectible'+(rows.length===1?'':'s')+(filters?' · '+filters:''):'';
     patterns?.disconnect();
     app.querySelector('.homeGrid').innerHTML=rows.map(x=>
       `<div class="editionEntry">
         <button class="homeTile" data-open="${x.key}" aria-label="${titleOf(x)}, ${esc(x.sample.model)}">
-          <span class="giftPrint" data-pattern="${x.key}" style="${tint(x)}">${art(x)}</span>
-          <strong>${esc(x.title)}</strong><small>#${x.sample.serial}</small>
+          <span class="giftPrint" data-pattern="${x.key}" style="${tint(x)}">${art(x)}<small>#${x.sample.serial}</small></span>
+          <strong>${esc(x.title)}</strong>${market.quote(x)}
         </button>
         <button class="saveEdition" data-save="${x.key}" aria-pressed="${favorites.has(x.key)}" aria-label="Save ${titleOf(x)}">${icon('heart',18)}</button>
       </div>`
-    ).join('') || `<div class="homeEmpty"><h2>${q?'No matches':'No saved collectibles'}</h2><p>${q?'Try a different gift, number or trait.':'Tap a heart to save a collectible.'}</p><button class="deskAction" data-home="all">Show all collectibles</button></div>`;
+    ).join('') || `<div class="homeEmpty"><h2>${q||filters?'No matches':'No saved collectibles'}</h2><p>${q||filters?'Try another gift or change your filters.':'Tap a heart to save a collectible.'}</p><button class="deskAction" data-home="all">Show all collectibles</button></div>`;
     watchArt();
   }
   function cancelHold(){clearTimeout(hold?.timer);hold=null}
@@ -293,11 +304,14 @@ function createSections(){
     }
   });
   function row(x){
-    return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${icon('back',17)}</button>`;
+    return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${market.quote(x,active==='profile'&&market.owned.has(x.key))}</button>`;
   }
   function searchTerm(){
-    const term=answer.replace(/\b(find|show|search|for|me|some|gifts?|models?|backdrops?|symbols?|collections?|please|with|the|a|an|in|of|set|want|i|looking)\b/gi,' ');
-    return clean(term).replace(/^wolves$/,'wolf')||clean(answer);
+    const budget=answer.match(/\b(under|below|up to)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:ton)?\b/i);
+    const term=(budget?answer.replace(budget[0],''):answer).replace(/\b(find|show|search|for|me|some|gifts?|collectibles?|models?|backdrops?|symbols?|collections?|please|with|the|a|an|in|of|set|want|i|looking)\b/gi,' ');
+    const q=clean(term).replace(/^wolves$/,'wolf')||(budget?'':clean(answer));
+    const cap=budget?Number(budget[2].replaceAll(',',''))*100+Number((budget[3]||'').padEnd(2,'0'))-(budget[1].toLowerCase()==='up to'?0:1):null;
+    return {q,cap};
   }
   function concierge(){
     app.innerHTML=top('Concierge')+`<section class="assistantDesk">
@@ -312,23 +326,28 @@ function createSections(){
     const thread=app.querySelector('.conversation');
     if(!answer){
       thread.innerHTML=`<div class="askIntro">${icon('spark',35)}<h2>What are you looking for?</h2>
-      <p>Search ${feed.size} collectibles by name, model, backdrop or symbol.</p></div>
-      <div class="prompts">${['Find White Wolf','Show me silver gifts','Durov’s Cap'].map(v=>`<button data-ask="${v}">${v}</button>`).join('')}</div>`;
+      <p>Search ${feed.size} collectibles by name, model, backdrop or symbol. Prices are simulated.</p></div>
+      <div class="prompts">${['Find White Wolf','Gifts under 15 TON','Show me silver gifts'].map(v=>`<button data-ask="${v}">${v}</button>`).join('')}</div>`;
       return;
     }
-    const q=searchTerm();
-    const matches=q?results(q):[];
-    matches.sort((a,b)=>Number(clean(b.title)===q)-Number(clean(a.title)===q));
+    const {q,cap}=searchTerm();
+    const matches=cap!==null?results(q).filter(x=>market.fitsBudget(x,cap)):q?results(q):[];
+    if(cap!==null)matches.sort((a,b)=>market.sortedCost(a)-market.sortedCost(b));
+    else matches.sort((a,b)=>Number(clean(b.title)===q)-Number(clean(a.title)===q));
     thread.innerHTML=`<div class="question">${esc(answer)}</div>
       <p>${matches.length?'I found '+matches.length+' matching collectible'+(matches.length===1?'':'s')+'.':'I couldn’t find that in the catalog. Try a gift or model name.'}</p>
+      ${matches.length?'<small class="simLabel">Demo prices in TON</small>':''}
       <div class="deskRows">${matches.map(row).join('')}</div><button class="deskLink" data-home="clear">New search</button>`;
   }
   function profile(){
     const user=telegram?.initDataUnsafe?.user;
     const name=[user?.first_name,user?.last_name].filter(Boolean).join(' ')||'Guest';
+    const portfolio=[...market.owned.keys()].reverse().map(key=>feed.get(key));
     const items=[...favorites].map(id=>feed.get(id));
-    app.innerHTML=top('Profile')+`<section class="person"><span>${esc([...name][0].toUpperCase())}</span>
+    app.innerHTML=top('Profile')+market.wallet()+`<section class="person"><span>${esc([...name][0].toUpperCase())}</span>
       <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):'Saved on this device'}</small></div></section>
+      <div class="profileHead"><h2>Demo portfolio</h2><span>${portfolio.length}</span></div>
+      <div class="deskRows portfolioList">${portfolio.map(row).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
       <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>
       <div class="deskRows">${items.map(row).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>
       <button class="deskAction" data-act="tour">Replay guide</button>`;
@@ -361,7 +380,7 @@ function createSections(){
     app.querySelector('[data-home="draw"]').textContent=drawn?'Deal again':held.size===5?'Keep all five':'Draw '+(5-held.size);
   }
   function resetHome(){
-    onlySaved=false;homeSearch='';originY=0;
+    market.reset();onlySaved=false;homeSearch='';originY=0;
     if(active!=='home')go('#/home');else {home();scrollTo(0,0)}
   }
   app.addEventListener('click',e=>{
