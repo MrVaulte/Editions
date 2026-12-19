@@ -1,19 +1,29 @@
-:root { --barH:calc(64px + var(--bottom)); --paper:#090a0d; --quiet:#a3a4ab; --mono:"Courier New",monospace }
+:root { --barH:calc(60px + var(--bottom)); --paper:#090a0d; --quiet:#a3a4ab; --mono:"Courier New",monospace }
 body.hasSections #app { padding-bottom:calc(var(--barH) + 24px) }
 #sections:not([hidden]) {
-  position:fixed; z-index:6; bottom:0; left:0; right:0; margin:auto;
-  width:min(100%,520px); height:var(--barH); display:grid; grid-template-columns:repeat(4,1fr);
-  background:var(--paper); padding:3px max(var(--right),9px) calc(var(--bottom) + 4px) max(var(--left),9px);
-  border-top:1px solid #ffffff0f;
+  position:fixed; z-index:6; bottom:0; left:max(14px,var(--left)); right:max(14px,var(--right)); margin:auto;
+  width:auto; max-width:342px; height:var(--barH); display:grid; grid-template-columns:repeat(4,1fr);
+  padding:4px 0 calc(var(--bottom) + 8px); isolation:isolate;
 }
-#sections button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:#94959e; border-radius:20px }
-#sections button span { display:grid; place-items:center; width:54px; height:30px; border-radius:20px; transition:background .22s,color .22s }
-#sections svg { stroke-width:1.75 }
-#sections button small { font-size:11px; font-weight:550; letter-spacing:-.02em; line-height:1.25 }
+#sections::before {
+  content:""; position:absolute; z-index:-2; bottom:0; left:50%; transform:translateX(-50%);
+  width:min(100vw,520px); height:calc(100% + 33px); pointer-events:none;
+  background:linear-gradient(to bottom,transparent,#090a0dec 27px,var(--paper) 34px);
+}
+#app[data-section="concierge"] + #sections::before { height:calc(100% + 4px); background:var(--paper) }
+#sections::after {
+  content:""; position:absolute; top:8px; left:0; width:25%; height:40px; z-index:-1;
+  background:#26272b; border-radius:99px; transform:translateX(calc(var(--tab,0)*100%)) scaleX(.76);
+  transition:transform .34s cubic-bezier(.22,.86,.24,1);
+}
+#sections button { display:grid; place-items:center; color:#a2a3ac; border-radius:30px; transition:color .22s,transform .18s }
+#sections svg { stroke-width:1.75; transition:transform .25s }
+#sections .star { fill:currentColor; stroke-width:.45 }
 #sections [aria-current] { color:#fff }
-#sections [aria-current] span { background:#27282d }
-#sections [aria-current] svg { animation:tabIn .28s ease-out }
-@keyframes tabIn { from { transform:scale(.88) } }
+#sections [aria-current] svg { fill:currentColor; animation:tabIn .32s ease-out }
+#sections [aria-current] .cut { stroke:#26272b; fill:#26272b }
+#sections button:active { transform:scale(.91) }
+@keyframes tabIn { from { transform:scale(.87) } 60% { transform:scale(1.05) } }
 body.hasSections #app[data-section="concierge"] { padding-bottom:calc(var(--barH) + 76px) }
 #app[data-section]:not([data-section=""]) { --gap:clamp(10px,3vw,16px); padding-top:calc(var(--top) + 6px) }
 .homeHead,.sectionHead { justify-content:center; height:48px; position:relative }

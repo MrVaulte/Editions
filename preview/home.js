@@ -4,17 +4,17 @@ function createSections(){
   const nav=document.querySelector('#sections');
   const names=['Home','Concierge','Poker','Profile'];
   const paths={
-    home:'<path d="M3.3 10.1 10.5 4a2.3 2.3 0 0 1 3 0l7.2 6.1v8.7a2 2 0 0 1-2 2H15v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H5.3a2 2 0 0 1-2-2Z"/>',
-    concierge:'<path d="M20.9 11.6a8.6 8.6 0 0 1-8.8 8.6 9.2 9.2 0 0 1-4.1-.9L3 21l1.5-4.8a8.4 8.4 0 0 1-1.4-4.6C3.1 6.8 7.1 3 12 3s8.9 3.8 8.9 8.6Z"/><path d="M12 7c.5 3.3 1.4 4.1 4.6 4.6-3.2.5-4.1 1.3-4.6 4.6-.5-3.3-1.4-4.1-4.6-4.6C10.6 11.1 11.5 10.3 12 7Z" stroke-width=".6" fill="currentColor"/>',
-    poker:'<path d="M12 3C10 6 3.4 9 3.4 13.4a4.25 4.25 0 0 0 7.4 2.9c-.2 1.8-1 3.1-2.2 4.4h6.8c-1.2-1.3-2-2.6-2.2-4.4a4.25 4.25 0 0 0 7.4-2.9C20.6 9 14 6 12 3Z"/>',
-    profile:'<circle cx="12" cy="7.5" r="4.1"/><path d="M4.6 19.7c0-3.3 3.1-5.8 7.4-5.8s7.4 2.5 7.4 5.8c0 .7-.5 1-1.2 1H5.8c-.7 0-1.2-.3-1.2-1Z"/>',
+    home:'<path d="M3 11.1c0-1.6.27-2.32 1.53-3.32l5.2-4.1c1.69-1.32 2.85-1.32 4.54 0l5.2 4.1c1.26 1 1.53 1.72 1.53 3.32v6.12C21 20 20 21 17.25 21H6.75C4 21 3 20 3 17.22Z"/><path class="cut" d="M9.5 17.1h5"/>',
+    concierge:'<path d="M21.5 11.65c0 5.26-4.11 9.05-9.52 9.05a11.2 11.2 0 0 1-4.19-.82l-4.3 1.27a.55.55 0 0 1-.7-.7l1.18-4a9.1 9.1 0 0 1-1.47-4.8c0-5.06 4.24-9.1 9.48-9.1 5.29 0 9.52 4.04 9.52 9.1Z"/><path class="cut star" d="M12 6.1c.92 3.84 1.7 4.62 5.5 5.55-3.8.93-4.58 1.69-5.5 5.55-.92-3.86-1.7-4.62-5.5-5.55 3.8-.93 4.58-1.71 5.5-5.55Z"/>',
+    poker:'<path d="M11.24 2.94a1.14 1.14 0 0 1 1.52 0l6.03 5.28c5.85 5.15.6 12.35-5.34 8.19.2 1.73.84 3.29 1.97 4.74H8.58c1.13-1.45 1.77-3.01 1.97-4.74-5.94 4.16-11.19-3.04-5.34-8.19Z"/>',
+    profile:'<circle cx="12" cy="7.05" r="4.25"/><path d="M5.12 21c-1.38 0-2.02-.87-1.62-2.18.92-3.02 4.06-4.79 8.5-4.79s7.58 1.77 8.5 4.79c.4 1.31-.24 2.18-1.62 2.18Z"/>',
     order:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>',
     up:'<path d="M12 20V4m-7 7 7-7 7 7"/>'
   };
   Object.assign(icons,paths);
   const tabs=names.map(n=>n.toLowerCase());
-  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}" title="${name}"><span>${icon(tabs[i],23)}</span><small>${name}</small></button>`).join('');
+  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],25)}</button>`).join('');
   let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
@@ -185,6 +185,7 @@ function createSections(){
     nav.hidden=Boolean(item||selectedGift);
     document.body.classList.toggle('hasSections',!nav.hidden);
     const selected=tab||'home';
+    nav.style.setProperty('--tab',Math.max(0,tabs.indexOf(selected)));
     for(const child of nav.children){
       if(child.dataset.section===selected)child.setAttribute('aria-current','page');
       else child.removeAttribute('aria-current');

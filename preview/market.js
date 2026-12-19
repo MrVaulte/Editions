@@ -56,24 +56,18 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   });
   const symbols={
     add:'<path d="M5 12h14M12 5v14"/>',
-    clock:'<path d="M3 11a9 9 0 1 1 2.4 7.1M3 5.7V11h5.3M12 7v5l3 2"/>',
     eye:'<path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     hide:'<path d="M3 3l18 18M9 5.5Q16 3 22 12l-3 3.8M6 7Q3 10 2 12q5.5 9 14 6M10 10a3 3 0 0 0 4 4"/>'
   };
   Object.assign(icons,symbols);
-  // Fine, overlapping contour lines stay static while the feed scrolls.
-  const ribbon=`<svg class="ribbon" aria-hidden="true" viewBox="0 0 380 106" preserveAspectRatio="none">
-    <g fill="none" stroke="currentColor" stroke-width=".58">${Array.from({length:34},(_,i)=>
-      `<path d="M ${65+i*3} 124 C 218 ${114-i*4} 270 ${-76+i*6} 403 ${38-i*2.7}"/>`).join('')}</g></svg>`;
   function wallet(includeNotice=true){
-    const a=privateView?'••••••':(balance/100).toLocaleString('en-US',{minimumFractionDigits:2}).split('.');
-    return `<section class="vault" aria-label="Demo wallet">${ribbon}
-      <div class="vaultLabel">Demo balance<button data-market="privacy" aria-label="${privateView?'Show':'Hide'} balance">${icon(privateView?'hide':'eye',16)}</button></div>
-      <button class="vaultTotal" data-market="activity" aria-label="Balance ${cash()}. View activity">${icon('ton',25)}<b>${privateView?a:a[0]}</b>${privateView?'':'<span>.'+a[1]+'</span>'}<small>TON</small></button>
-      <div class="vaultActions">
-        <button data-market="activity" title="Activity" aria-label="Wallet activity">${icon('clock',21)}</button>
-        <button data-market="credit" title="Add demo TON" aria-label="Add demo TON">${icon('add',23)}</button>
-      </div></section>${storageOK||!includeNotice?'':'<p class="localNotice">Demo activity lasts only for this session.</p>'}`;
+    return `<section class="vault" aria-label="Demo wallet">
+      <button class="vaultLabel" data-market="privacy" aria-label="${privateView?'Show':'Hide'} demo balance">Demo balance${icon(privateView?'hide':'eye',16)}</button>
+      <div class="vaultPill">
+        <button class="vaultTotal" data-market="activity" aria-label="Demo balance ${cash()}. View activity">${icon('ton',18)}<b>${privateView?'••••••':amount(balance)}</b><small>TON</small></button>
+        <button class="vaultAdd" data-market="credit" aria-label="Add demo TON">${icon('add',17)}</button>
+      </div>
+    </section>${storageOK||!includeNotice?'':'<p class="localNotice">Demo activity lasts only for this session.</p>'}`;
   }
   function quote(x,inPortfolio=false){
     const item=owned.get(x.key);
