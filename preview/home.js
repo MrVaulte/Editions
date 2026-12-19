@@ -362,10 +362,10 @@ function createSections(){
     return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${market.quote(x,active==='profile'&&market.owned.has(x.key))}</button>`;
   }
   function searchTerm(){
-    const budget=answer.match(/\b(under|below|up to)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:ton|grams?)?\b/i);
+    const budget=answer.match(/\b(under|below|up to)\s+(\d{1,3}(?:[,'’]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:ton|grams?)?\b/i);
     const term=(budget?answer.replace(budget[0],''):answer).replace(/\b(find|show|search|for|me|some|gifts?|collectibles?|models?|backdrops?|symbols?|collections?|please|with|the|a|an|in|of|set|want|i|looking)\b/gi,' ');
     const q=clean(term).replace(/^wolves$/,'wolf')||(budget?'':clean(answer));
-    const cap=budget?Number(budget[2].replaceAll(',',''))*100+Number((budget[3]||'').padEnd(2,'0'))-(budget[1].toLowerCase()==='up to'?0:1):null;
+    const cap=budget?Number(budget[2].replace(/[,'’]/g,''))*100+Number((budget[3]||'').padEnd(2,'0'))-(budget[1].toLowerCase()==='up to'?0:1):null;
     return {q,cap};
   }
   function concierge(){

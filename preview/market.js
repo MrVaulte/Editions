@@ -17,12 +17,16 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   const asks=new Map([...feed.keys()].map((key,i)=>[key,samples[key]??(425+((i*97+53)%389)*25)]));
   const price=x=>asks.get(x.key);
   let entries=[],balance=start,owned=new Map(),storageOK=true,privateView=false;
-  const amount=n=>(n/100).toLocaleString('en-US',{maximumFractionDigits:2});
+  const formatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+  const amount=n=>formatter.format(n/100).replaceAll(',',"'");
   const gram=n=>amount(n)+' GRAM';
   const diamond=size=>`<svg width="${size}" height="${size}" aria-hidden="true"><use href="#gramMark"/></svg>`;
   const unit=n=>`<span class="gramUnit" aria-label="${gram(n)}">${diamond(16)}${amount(n)}</span>`;
   const cash=()=>privateView?'••••••':gram(balance);
-  const parse=v=>/^\d{1,6}([.,]\d{1,2})?$/.test(v.trim())?Math.round(Number(v.trim().replace(',','.'))*100):NaN;
+  function parse(input){
+    if(!/^(?:\d{1,6}|\d{1,3}['’]\d{3})(?:[.,]\d{1,2})?$/.test(input))return NaN;
+    return Math.round(Number(input.replace(/['’]/g,'').replace(',','.'))*100);
+  }
   function record(e){
     const {kind,key,cost,time}=e;
     if(!Number.isSafeInteger(time)||time<=0||time>8640000000000000||!Number.isSafeInteger(cost)||cost<0||cost>limit)return false;
@@ -126,11 +130,11 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const item=owned.get(target?.key),listing=kind==='list';
     if(listing&&!item)return;
     const gap=previous==='buy'?Math.max(0,price(target)-balance):0;
-    const startValue=listing?amount(item.listing||item.paid).replaceAll(',',''):gap?(gap/100).toString():'';
+    const startValue=listing?((item.listing||item.paid)/100).toString():gap?(gap/100).toString():'';
     panel(kind,listing?(item.listing?'Edit listing':'List for sale'):'Add demo GRAM',`
       ${listing?summary(target):line('Available',cash())}
       <form class="valueForm">
-        <label>${listing?'Asking price':'Amount'}<span><input name="amount" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" value="${startValue}"><b>GRAM</b></span></label>
+        <label>${listing?'Asking price':'Amount'}<span><input name="amount" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0.00" value="${startValue}"><b>GRAM</b></span></label>
         ${listing?'':`<div class="quickAmounts">${[100,500,1000,5000].map(n=>`<button type="button" data-amount="${n}">${amount(n*100)}</button>`).join('')}</div>`}
         <p class="tradeNote">${listing?'Only you can see this demo listing. No gift will be transferred.':'Simulated funds only. No payment or wallet connection is required.'}</p>
         <button class="actionSolid" type="submit">${listing?(item.listing?'Update listing':'Create demo listing'):'Add to demo balance'}</button>
@@ -142,7 +146,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const key=kind==='credit'?null:target?.key;
     const origin=prior;
     load();
-    if(kind==='credit'&&balance+cost>limit){fail('The demo balance limit is 999,999.99 GRAM.');return}
+    if(kind==='credit'&&balance+cost>limit){fail(`The demo balance limit is ${gram(limit)}.`);return}
     if(!record({kind,cost,key,time:Date.now()})){
       fail('This action is unavailable. Check your balance or change the amount.');
       return;
@@ -165,7 +169,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     panel('filters','Market filters',`
       <form class="valueForm">
         <fieldset><legend>Sort by</legend><div class="sortChoices">${sorts.map((label,i)=>`<label><input type="radio" name="sort" value="${i}" ${prefs.sort===i?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
-        <label>Maximum price<span><input inputmode="decimal" name="amount" maxlength="9" autocomplete="off" placeholder="Any price" value="${prefs.cap===null?'':prefs.cap/100}"><b>GRAM</b></span></label>
+        <label>Maximum price<span><input inputmode="decimal" name="amount" maxlength="10" autocomplete="off" placeholder="Any price" value="${prefs.cap===null?'':prefs.cap/100}"><b>GRAM</b></span></label>
         <label class="balanceCheck">Within demo balance<input type="checkbox" name="affordable" ${prefs.affordable?'checked':''}></label>
         <div class="filterActions"><button type="button" data-market="reset">Reset</button><button type="submit" class="actionSolid">Apply filters</button></div>
       </form>`);
