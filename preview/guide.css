@@ -186,7 +186,7 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 #guide[data-page="1"] .tourNext { margin-top:0; position:relative; border-radius:999px; animation:tourReveal .5s .3s var(--ease) both }
 #guide[data-page="1"] .tourBar { display:none }
 .exhibitLight,.exhibitLight div { position:absolute; inset:0; pointer-events:none }
-.exhibitLight { background:#030303 }
+.exhibitLight { background:transparent }
 .exhibitLight div {
   background:radial-gradient(ellipse 75% 48% at 50% 34%,rgb(var(--beam) / .12),transparent 82%);
 }
@@ -713,12 +713,22 @@ body:has(#intro[open]) #guide[data-page="0"] :is(.tourBody,.tourBar,.tourNext) {
 }
 
 
-/* Only the welcome collage uses the original full-colour background. */
-#guide:not([data-page="0"]),#guide.introducing { background:#030303; color:#fafafa }
-#guide:not([data-page="0"])::before,#guide.introducing::before {
-  background:radial-gradient(ellipse 72% 45% at 50% 43%,#141416,transparent 95%);
+/* Keep Blackwater fixed behind the entire guide, including the handoff to chat. */
+#guide:not([data-page="0"]),#guide.introducing { color:#fafafa }
+#guide > .tourBack:not([hidden]) {
+  position:absolute; z-index:8; top:max(calc(var(--brand-center) - 22px),calc(var(--brand-top) + 3px));
+  left:max(calc(var(--left) + 12px),calc(50% - 242px));
+  display:grid; place-items:center; width:44px; height:44px;
+  color:#fff; border-radius:50%; background:linear-gradient(145deg,#ffffff17,#ffffff09);
+  box-shadow:inset 0 1px 1px #ffffff36,inset 0 0 0 1px #ffffff18;
 }
-#guide[data-page="2"]::before { background:linear-gradient(158deg,#0d0d0f,#030303 48%,#080809) }
+#guide[data-page="2"] > .tourBack {
+  margin-top:clamp(10px,2.6dvh,20px);
+}
+.tg-fullscreen #guide > .tourBack:not([hidden]) { top:calc(var(--top) + 4px); margin:0 }
+#guide .tourBack:active { background-color:#ffffff20 }
+#guide.nativeBack[data-page="3"] .tourBar { display:none }
+#guide.nativeBack .pickerSearch { margin-left:0 }
 #guide[data-page="3"] .dockLogo { font-size:calc(var(--brand-size)*.83); color:#d5d5d7 }
 #guide[data-page="3"] .tourCopy p,.pickerSearch input::placeholder { color:#a6a6aa }
 #guide[data-page="3"] .tourBack,.pickerSearch { background:#151516; box-shadow:inset 0 0 0 1px #ffffff16 }

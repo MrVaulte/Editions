@@ -64,8 +64,38 @@ function createGuide(){
     title=null;
     dialog.classList.remove('automatic','introducing');
   }
+  // One handler across scene changes. Use the web control when there is no host header.
+  let nativeBack=null;
+  const goBack=()=>{
+    if(!dialog.open || !(page || automatic))return;
+    pulse('soft');
+    stopAutoplay();
+    if(page)show(page-1);
+    else {
+      syncBack();
+      next.focus({preventScroll:true});
+    }
+  };
+  function syncBack(active=dialog.open && Boolean(page || automatic)){
+    const host=active && telegram?.isVersionAtLeast?.('6.1') && telegram.BackButton;
+    if(nativeBack && nativeBack!==host){
+      nativeBack.offClick(goBack);
+      nativeBack.hide();
+      nativeBack=null;
+    }
+    if(host && !nativeBack){
+      nativeBack=host;
+      nativeBack.onClick(goBack);
+      nativeBack.show();
+    }
+    dialog.classList.toggle('nativeBack',Boolean(nativeBack));
+    backButton.hidden=!active || Boolean(nativeBack);
+    const parent=page===3 ? track.parentElement : dialog;
+    if(backButton.parentElement!==parent)parent.prepend(backButton);
+  }
   function startGuide(){
     automatic=true;
+    syncBack();
     dialog.classList.add('automatic','introducing');
     title=document.createElement('div');
     title.className='openingTitle';
@@ -100,6 +130,8 @@ function createGuide(){
     try{localStorage.setItem(storageKey,JSON.stringify({revision,complete:finished,likes}))}catch{}
   }
   function welcomeName(){
+    // The Telegram SDK can finish loading after the guide opens.
+    if(dialog.open && (page || automatic))syncBack();
     const heading=dialog.querySelector('.welcomeScene h1');
     if(!heading)return;
     const first=telegram?.initDataUnsafe?.user?.first_name;
@@ -598,18 +630,7 @@ function createGuide(){
     };
     window.addEventListener('resize',resize);
     reduce.addEventListener('change',finish);
-    // Keep Back in Telegram's own header, clear of the centered title.
-    const nativeBack=telegram?.isVersionAtLeast?.('6.1') && telegram.BackButton;
-    const goBack=()=>{ if(dialog.open && page===2)backButton.click() };
-    if(nativeBack){
-      nativeBack.onClick(goBack);
-      nativeBack.show();
-    }
     stopView=()=>{
-      if(nativeBack){
-        nativeBack.offClick(goBack);
-        nativeBack.hide();
-      }
       clear();
       dialog.classList.remove('chatReady','stillMeet');
       window.removeEventListener('resize',resize);
@@ -751,7 +772,7 @@ function createGuide(){
     }
     stopView?.();stopView=null;page=i;
     dialog.dataset.page=i;
-    backButton.hidden=i===0;
+    syncBack();
     next.textContent=['Get started','Next',automatic?'Choose collectibles':'Continue','Enter εditions'][i];
     track.setAttribute('aria-label','Step '+(i+1)+' of 4');
     track.innerHTML=Array.from({length:4},(_,j)=>`<span class="${i===j?'now':i>j?'done':''}"></span>`).join('');
@@ -769,6 +790,7 @@ function createGuide(){
     }
     finished=true;
     persist();
+    syncBack(false);
     dialog.close();
     frozen.clear();
     body.replaceChildren();
@@ -805,12 +827,8 @@ function createGuide(){
     if(page===2){openPicker();return}
     show(page+1);
   };
-  backButton.onclick=()=>{
-    pulse('soft');
-    stopAutoplay();
-    if(page)show(page-1);
-  };
-  dialog.oncancel=e=>{e.preventDefault();if(page || automatic)backButton.click();else close(false)};
+  backButton.onclick=goBack;
+  dialog.oncancel=e=>{e.preventDefault();if(page || automatic)goBack();else close(false)};
   backButton.innerHTML=icon('back',22);
   function firstRun(){
     const url=new URL(location.href);
