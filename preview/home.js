@@ -8,13 +8,13 @@ function createSections(){
     concierge:'<path d="M20.9 11.6a8.6 8.6 0 0 1-8.8 8.6 9.2 9.2 0 0 1-4.1-.9L3 21l1.5-4.8a8.4 8.4 0 0 1-1.4-4.6C3.1 6.8 7.1 3 12 3s8.9 3.8 8.9 8.6Z"/><path d="M12 7c.5 3.3 1.4 4.1 4.6 4.6-3.2.5-4.1 1.3-4.6 4.6-.5-3.3-1.4-4.1-4.6-4.6C10.6 11.1 11.5 10.3 12 7Z" stroke-width=".6" fill="currentColor"/>',
     poker:'<path d="M12 3C10 6 3.4 9 3.4 13.4a4.25 4.25 0 0 0 7.4 2.9c-.2 1.8-1 3.1-2.2 4.4h6.8c-1.2-1.3-2-2.6-2.2-4.4a4.25 4.25 0 0 0 7.4-2.9C20.6 9 14 6 12 3Z"/>',
     profile:'<circle cx="12" cy="7.5" r="4.1"/><path d="M4.6 19.7c0-3.3 3.1-5.8 7.4-5.8s7.4 2.5 7.4 5.8c0 .7-.5 1-1.2 1H5.8c-.7 0-1.2-.3-1.2-1Z"/>',
-    order:'<path d="M3 8h18M3 15h11"/>',
+    order:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>',
     up:'<path d="M12 20V4m-7 7 7-7 7 7"/>'
   };
   Object.assign(icons,paths);
   const tabs=names.map(n=>n.toLowerCase());
-  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}" title="${name}"><span>${icon(tabs[i],24)}</span></button>`).join('');
+  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}" title="${name}"><span>${icon(tabs[i],23)}</span><small>${name}</small></button>`).join('');
   let active='',homeSearch='',onlySaved=false,order=0,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
@@ -27,7 +27,7 @@ function createSections(){
     const key=x.slug+'-'+x.sample.serial;
     return [key,{...x,key}];
   }));
-  const featured='heartlocket-1284 durovscap-2766 astralshard-7 plushpepe-751 lootbag-13236 swisswatch-12422 jellybunny-88380 preciouspeach-1744 heartlocket-263 electricskull-3441 tamagadget-75893 starnotepad-9684 nekohelmet-601 tophat-21232 lovepotion-5682 heartlocket-820'.split(' ');
+  const featured='heartlocket-1284 durovscap-2766 astralshard-7 plushpepe-751 lootbag-13236 toybear-2 jellybunny-88380 diamondring-10 swisswatch-12422 rarebird-5 preciouspeach-1744 electricskull-3441 heartlocket-263 tamagadget-75893 starnotepad-9684 nekohelmet-601 tophat-21232 lovepotion-5682 heartlocket-820'.split(' ');
   const orderMap=new Map(featured.map((id,i)=>[id,i]));
   const orders=['Featured','Lowest number','Highest number','A – Z'];
   const favoriteKey='editions.savedTokens.v1';
@@ -52,28 +52,108 @@ function createSections(){
   },true);
   let selectedGift;
   const titleOf=x=>esc(x.title)+' #'+x.sample.serial;
+  // Telegram backdrop colors in center, edge and pattern order.
+  const palettes={"Persimmon":["#e7a75a","#c5675f","#ad0e00"],
+    "Grape":["#9d74c1","#794da0","#3e0a6b"],
+    "Gunmetal":["#4c5d63","#2f3b42","#04080a"],
+    "Electric Purple":["#ca70c6","#9662d4","#620fb4"],
+    "Indigo Dye":["#537991","#416479","#031b29"],
+    "French Blue":["#5c9bc4","#37739a","#073b5c"],
+    "Chocolate":["#a46e58","#74443b","#3e0a02"],
+    "Ivory White":["#bab6b1","#a19d97","#665f52"],
+    "Orange":["#d19a3a","#c06f47","#9d3907"],
+    "Strawberry":["#dd8e6f","#b75a60","#a90c0c"],
+    "Navy Blue":["#6c9edd","#5c6ec9","#1239a2"],
+    "Rifle Green":["#64695c","#4b5241","#0f120b"],
+    "Cyberpunk":["#858ff3","#865fd3","#4318a6"],
+    "Midnight Blue":["#5c6985","#354057","#030a18"],
+    "Emerald":["#78c585","#42a171","#006532"],
+    "Mexican Pink":["#e36692","#c9497c","#750230"],
+    "Carmine":["#e0574a","#a8383b","#4f0100"],
+    "Gunship Green":["#558a65","#3d6657","#07261d"],
+    "Pistachio":["#97b07c","#5c814c","#28471b"],
+    "Lemongrass":["#aeb85a","#559345","#466a07"],
+    "Caramel":["#d09932","#b77431","#7d3600"],
+    "Moonstone":["#7eb1b4","#588390","#164552"],
+    "Khaki Green":["#adb070","#6b7d54","#39501b"],
+    "Onyx Black":["#4d5254","#313638","#000000"],
+    "Tomato":["#e6793e","#d44e3f","#800b00"],
+    "Black":["#363738","#0e0f0f","#6c6868"],
+    "Light Olive":["#c2af64","#887e45","#594c04"],
+    "Burgundy":["#a35e66","#6d414a","#340307"],
+    "Mint Green":["#7ecb82","#459e5a","#026b22"],
+    "Fire Engine":["#f05f4f","#c43949","#690009"],
+    "Dark Lilac":["#b17da5","#8c577a","#652852"],
+    "Silver Blue":["#80a4b8","#607c91","#15374b"],
+    "Fandango":["#e28ab6","#a4588b","#8e054e"],
+    "Burnt Sienna":["#d66f3c","#b54b2d","#6b0902"],
+    "Azure Blue":["#5db1cb","#448bab","#025074"],
+    "Sapphire":["#58a3c8","#5379c2","#0d45b6"],
+    "Satin Gold":["#bf9b47","#8d7739","#5d3b00"],
+    "Celtic Blue":["#45b8ed","#3886d9","#003e85"],
+    "Roman Silver":["#a3a8b5","#7c808a","#3f4550"],
+    "Pure Gold":["#ccab41","#987b32","#703c00"],
+    "Deep Cyan":["#31b5aa","#189599","#004f4f"],
+    "Raspberry":["#e07b85","#b65980","#890638"],
+    "Camo Green":["#75944d","#547341","#163701"],
+    "Rosewood":["#b77a77","#814c52","#551c22"],
+    "Hunter Green":["#8fae78","#4b825b","#1c491f"],
+    "Seal Brown":["#664d45","#47362e","#0a0605"],
+    "Jade Green":["#55c49c","#3b9977","#044931"],
+    "Copper":["#d08656","#9d6531","#602901"],
+    "Amber":["#dab345","#b1802a","#7a3100"],
+    "Pine Green":["#6ba97c","#3e7970","#0b4833"],
+    "Cobalt Blue":["#6088cf","#5162b8","#13247c"],
+    "Purple":["#ae6cae","#844784","#470c47"],
+    "Pacific Green":["#6fc793","#3b9c84","#006149"],
+    "English Violet":["#b186bb","#875a91","#54225f"],
+    "Carrot Juice":["#db9867","#c76f4f","#8e2100"],
+    "Coral Red":["#da896b","#c4654f","#891200"],
+    "Cappuccino":["#b1907e","#7c6356","#4a3226"],
+    "Mystic Pearl":["#d08b6d","#b05770","#9b0526"],
+    "Feldgrau":["#899288","#5e6b63","#1c261f"],
+    "Malachite":["#95b457","#3d9755","#046b06"],
+    "Battleship Grey":["#8c8c85","#6c6c66","#2b2a20"]};
   function tint(x){
-    const t=x.sample.backdrop;
-    return ({'Hunter Green':'#24503d','Dark Lilac':'#513458','Roman Silver':'#454858','Copper':'#703b2c','Onyx Black':'#25262b','Black':'#262830'})[t]||'#293143';
+    const [center,edge,pattern]=palettes[x.sample.backdrop]||palettes.Black;
+    return `--center:${center};--edge:${edge};--pattern:${pattern}`;
+  }
+  // Request symbol masks only for art that is about to scroll into view.
+  function showPattern(el){
+    const x=feed.get(el.dataset.pattern);
+    const url='https://api.changes.tg/symbol/'+x.id+'/'+encodeURIComponent(x.sample.symbol)+'.png?size=64';
+    el.style.setProperty('--motif',`url("${url}")`);
+  }
+  const patterns=window.IntersectionObserver && new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){
+      showPattern(entry.target);
+      patterns.unobserve(entry.target);
+    }
+  },{rootMargin:'190px'});
+  function watchArt(){
+    for(const el of app.querySelectorAll('[data-pattern]')){
+      if(patterns)patterns.observe(el);else showPattern(el);
+    }
   }
   function gift(){
     const x=selectedGift, t=x.sample;
     app.innerHTML=`
       <header class="detailhead">${button('back','Back','back')}${logo}
         <button class="circle" data-home="favorite" aria-label="Save ${titleOf(x)}" aria-pressed="${favorites.has(x.key)}">${icon('heart')}</button></header>
-      <section class="detail tokenDetail" style="--tint:${tint(x)}">
-        <div class="tokenScene">${art(x)}</div>
+      <section class="detail tokenDetail" style="${tint(x)}">
+        <div class="tokenScene giftPrint" data-pattern="${x.key}">${art(x)}</div>
         <h1 tabindex="-1">${titleOf(x)}</h1>
         <dl>${['Model','Backdrop','Symbol'].map(k=>`<div><dt>${k}</dt><dd>${esc(t[k.toLowerCase()])}</dd></div>`).join('')}</dl>
         <a class="deskAction" data-tg href="${tokenUrl(x)}" target="_blank" rel="noopener noreferrer">Open in Telegram</a>
         <button class="deskLink" data-home="collection">View ${esc(x.title)} collection</button>
       </section>`;
+    watchArt();
     app.querySelector('h1').focus({preventScroll:true});
   }
   // iOS overlays the keyboard on the layout viewport. Keep the active field above it.
   function fitField(){
     const view=window.visualViewport;
-    const inset=view && document.activeElement?.matches('.deskAsk input,.homeSearch input')
+    const inset=view && document.activeElement?.matches('.deskAsk input')
       ? Math.max(0,innerHeight-view.height-view.offsetTop):0;
     document.body.classList.toggle('editingField',inset>90);
     if(inset>90)document.body.style.setProperty('--keyboard',inset+'px');
@@ -84,6 +164,7 @@ function createSections(){
   app.addEventListener('focusout',()=>requestAnimationFrame(fitField));
   function route(id,item){
     cancelHold();
+    patterns?.disconnect();
     document.body.classList.remove('editingField');
     selectedGift=feed.get(location.hash.match(/^#\/gift\/([a-z0-9]+-\d+)$/)?.[1]);
     const tab=selectedGift?'gift':item?'':tabs.includes(id)?id:(!id?'home':'');
@@ -115,22 +196,25 @@ function createSections(){
     return `<header class="sectionHead">${logo}</header><h1 class="pageName">${title}</h1>`;
   }
   function home(){
-    app.innerHTML=`<header class="homeHead">
-      <label class="homeOrder">${icon('order',22)}<select aria-label="Sort collectibles">${orders.map((v,i)=>`<option value="${i}" ${i===order?'selected':''}>${v}</option>`).join('')}</select></label>
-      ${logo}
-      <button data-home="saved" aria-pressed="${onlySaved}" aria-label="Saved collectibles">${icon('heart',21)}</button>
-    </header>
+    app.innerHTML=`<header class="homeHead">${logo}</header>
+    <div class="inventoryTools">
+      <div class="homeSearch">${icon('search',19)}
+        <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search collectibles" aria-label="Search collectibles by name, number, or trait">
+        <label class="homeOrder" data-sorted="${order!==0}">${icon('order',19)}
+          <select aria-label="Sort collectibles">${orders.map((v,i)=>`<option value="${i}" ${i===order?'selected':''}>${v}</option>`).join('')}</select>
+        </label>
+      </div>
+      <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
+      <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
+    </div>
     <div class="homeHint" role="status"></div>
     <section class="homeGrid" aria-label="Collectibles"></section>
-    ${credits()}
-    <div class="searchShelf"><div class="homeSearch">${icon('search',20)}<input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search" aria-label="Search collectibles by name, number, or trait">
-      <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
-    </div></div>`;
+    ${credits()}`;
     const field=app.querySelector('.homeSearch input');
     field.value=homeSearch;
     field.oninput=()=>{homeSearch=field.value;drawHome();scrollTo(0,0)};
     field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
-    app.querySelector('select').onchange=e=>{order=Number(e.target.value);drawHome();scrollTo(0,0)};
+    app.querySelector('select').onchange=e=>{order=Number(e.target.value);e.target.parentElement.dataset.sorted=order!==0;drawHome();scrollTo(0,0)};
     drawHome();
   }
   function results(q){
@@ -140,33 +224,52 @@ function createSections(){
     const q=clean(homeSearch);
     const serial=homeSearch.trim().match(/^#([0-9]+)$/)?.[1];
     const rows=results(q).filter(x=>(!serial || String(x.sample.serial)===serial) && (!onlySaved || favorites.has(x.key)));
-    if(order===0)rows.sort((a,b)=>Number(favorites.has(b.key))-Number(favorites.has(a.key))||
-      Number(saved.has(b.slug))-Number(saved.has(a.slug))||
-      (orderMap.get(a.key)??999)-(orderMap.get(b.key)??999));
+    if(order===0){
+      rows.sort((a,b)=>Number(favorites.has(b.key))-Number(favorites.has(a.key))||
+        Number(saved.has(b.slug))-Number(saved.has(a.slug))||
+        (orderMap.get(a.key)??999)-(orderMap.get(b.key)??999));
+      // Spread different serials of a collection through the default feed only.
+      if(!q && !onlySaved){
+        const recent=[];
+        for(let i=0;i<rows.length;i++){
+          let j=i;
+          while(j<rows.length && recent.includes(rows[j].slug))j++;
+          if(j===rows.length)break;
+          if(j!==i)rows.splice(i,0,rows.splice(j,1)[0]);
+          recent.push(rows[i].slug);
+          if(recent.length===10)recent.shift();
+        }
+      }
+    }
     if(order===1)rows.sort((a,b)=>a.sample.serial-b.sample.serial);
     if(order===2)rows.sort((a,b)=>b.sample.serial-a.sample.serial);
     if(order===3)rows.sort((a,b)=>a.title.localeCompare(b.title,'en'));
-    app.querySelector('.homeHint').textContent=q||onlySaved||order?
-      rows.length+(onlySaved?' saved':'')+' collectible'+(rows.length===1?'':'s')+(order?' · '+orders[order]:''):'Touch and hold a collectible to save it';
+    const info=app.querySelector('.homeHint');
+    info.textContent=q||onlySaved||order?
+      rows.length+(onlySaved?' saved':'')+' collectible'+(rows.length===1?'':'s')+(order?' · '+orders[order]:''):'';
+    patterns?.disconnect();
     app.querySelector('.homeGrid').innerHTML=rows.map(x=>
-      `<button class="homeTile" data-open="${x.key}" style="--tint:${tint(x)}" aria-label="${titleOf(x)}, ${esc(x.sample.model)}${favorites.has(x.key)?', saved':''}">
-      <strong>${esc(x.title)}</strong><small>#${x.sample.serial}</small>
-      ${art(x)}${favorites.has(x.key)?icon('heart',16):''}</button>`
-    ).join('') || `<div class="homeEmpty"><h2>${q?'No matches':'No saved collectibles'}</h2><p>${q?'Try a different gift, number or trait.':'Hold a collectible to save it here.'}</p><button class="deskAction" data-home="all">Show all collectibles</button></div>`;
+      `<div class="editionEntry">
+        <button class="homeTile" data-open="${x.key}" aria-label="${titleOf(x)}, ${esc(x.sample.model)}">
+          <span class="giftPrint" data-pattern="${x.key}" style="${tint(x)}">${art(x)}</span>
+          <strong>${esc(x.title)}</strong><small>#${x.sample.serial}</small>
+        </button>
+        <button class="saveEdition" data-save="${x.key}" aria-pressed="${favorites.has(x.key)}" aria-label="Save ${titleOf(x)}">${icon('heart',18)}</button>
+      </div>`
+    ).join('') || `<div class="homeEmpty"><h2>${q?'No matches':'No saved collectibles'}</h2><p>${q?'Try a different gift, number or trait.':'Tap a heart to save a collectible.'}</p><button class="deskAction" data-home="all">Show all collectibles</button></div>`;
+    watchArt();
   }
   function cancelHold(){clearTimeout(hold?.timer);hold=null}
   let suppressed;
   function toggleSaved(tile){
     const id=tile.dataset.open;
     favorite(id);
-    drawHome();
-    const hint=app.querySelector('.homeHint');
-    const original=hint.textContent;
-    hint.textContent=favorites.has(id)?'Saved to Profile':'Removed from saved collectibles';
-    const message=hint.textContent;
-    setTimeout(()=>{if(hint.textContent===message)hint.textContent=original},1650);
-    const updated=app.querySelector(`[data-open="${id}"]`);
-    if(!reducedMotion.matches)updated?.animate([{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'none'}],230);
+    if(onlySaved)drawHome();
+    else {
+      const heart=tile.nextElementSibling;
+      heart.setAttribute('aria-pressed',favorites.has(id));
+      if(!reducedMotion.matches)heart.animate([{transform:'scale(.83)'},{transform:'scale(1.14)'},{transform:'none'}],230);
+    }
   }
   app.addEventListener('pointerdown',e=>{
     suppressed=null;
@@ -264,7 +367,9 @@ function createSections(){
   app.addEventListener('click',e=>{
     if(!active)return;
     const b=e.target.closest('button');
-    if(!b || b===suppressed)return;
+    if(!b)return;
+    if(b===suppressed){suppressed=null;return}
+    if(b.dataset.save){toggleSaved(b.previousElementSibling);return}
     if(b.dataset.open){go('#/gift/'+b.dataset.open);return}
     if(b.dataset.ask){answer=b.dataset.ask;concierge();return}
     if(b.dataset.card!==undefined && !drawn){
