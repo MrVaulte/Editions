@@ -4,8 +4,9 @@ function createSections(){
   const nav=document.querySelector('#sections');
   const names=['Home','Concierge','Poker','Profile'];
   const paths={
-    home:'<path d="M3 11.1c0-1.6.27-2.32 1.53-3.32l5.2-4.1c1.69-1.32 2.85-1.32 4.54 0l5.2 4.1c1.26 1 1.53 1.72 1.53 3.32v6.12C21 20 20 21 17.25 21H6.75C4 21 3 20 3 17.22Z"/><path class="cut" d="M9.5 17.1h5"/>',
-    concierge:'<path d="M21.5 11.65c0 5.26-4.11 9.05-9.52 9.05a11.2 11.2 0 0 1-4.19-.82l-4.3 1.27a.55.55 0 0 1-.7-.7l1.18-4a9.1 9.1 0 0 1-1.47-4.8c0-5.06 4.24-9.1 9.48-9.1 5.29 0 9.52 4.04 9.52 9.1Z"/><path class="cut star" d="M12 6.1c.92 3.84 1.7 4.62 5.5 5.55-3.8.93-4.58 1.69-5.5 5.55-.92-3.86-1.7-4.62-5.5-5.55 3.8-.93 4.58-1.71 5.5-5.55Z"/>',
+    home:'<path d="M3 11.1c0-1.6.27-2.32 1.53-3.32l5.2-4.1c1.69-1.32 2.85-1.32 4.54 0l5.2 4.1c1.26 1 1.53 1.72 1.53 3.32V18c0 2.2-.8 3-3 3h-3.2v-3.55a2.8 2.8 0 0 0-5.6 0V21H6c-2.2 0-3-.8-3-3Z"/>',
+    mic:'<rect x="8.1" y="2" width="7.8" height="13" rx="3.9"/><path d="M4.6 11a7.4 7.4 0 0 0 14.8 0M12 18.4V22"/>',
+    concierge:icons.spark,
     poker:'<path d="M11.24 2.94a1.14 1.14 0 0 1 1.52 0l6.03 5.28c5.85 5.15.6 12.35-5.34 8.19.2 1.73.84 3.29 1.97 4.74H8.58c1.13-1.45 1.77-3.01 1.97-4.74-5.94 4.16-11.19-3.04-5.34-8.19Z"/>',
     profile:'<circle cx="12" cy="7.05" r="4.25"/><path d="M5.12 21c-1.38 0-2.02-.87-1.62-2.18.92-3.02 4.06-4.79 8.5-4.79s7.58 1.77 8.5 4.79c.4 1.31-.24 2.18-1.62 2.18Z"/>',
     order:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
@@ -14,7 +15,7 @@ function createSections(){
   };
   Object.assign(icons,paths);
   const tabs=names.map(n=>n.toLowerCase());
-  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],25)}</button>`).join('');
+  nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],tabs[i]==='concierge'?25:23)}</button>`).join('');
   let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
@@ -163,7 +164,7 @@ function createSections(){
   // iOS overlays the keyboard on the layout viewport. Keep the active field above it.
   function fitField(){
     const view=window.visualViewport;
-    const inset=view && document.activeElement?.matches('.deskAsk input')
+    const inset=view && document.activeElement?.matches('.deskAsk input,.homeSearch input')
       ? Math.max(0,innerHeight-view.height-view.offsetTop):0;
     document.body.classList.toggle('editingField',inset>90);
     if(inset>90)document.body.style.setProperty('--keyboard',inset+'px');
@@ -173,6 +174,7 @@ function createSections(){
   app.addEventListener('focusin',fitField);
   app.addEventListener('focusout',()=>requestAnimationFrame(fitField));
   function route(id,item){
+    cancelVoice();
     market.close();
     cancelHold();
     patterns?.disconnect();
@@ -207,23 +209,74 @@ function createSections(){
   function top(title){
     return `<header class="sectionHead">${logo}</header><h1 class="pageName">${title}</h1>`;
   }
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let voice=null;
+  function cancelVoice(){
+    if(!voice)return;
+    const {rec,btn,field}=voice;
+    voice=null;
+    btn.removeAttribute('data-listening');
+    btn.setAttribute('aria-label','Voice search');
+    field.placeholder='Search';
+    rec.onend=rec.onerror=rec.onresult=null;
+    rec.abort();
+  }
+  window.addEventListener('pagehide',cancelVoice);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelVoice()});
+  function listen(btn,field){
+    if(voice){cancelVoice();return}
+    const unavailable=()=>{
+      cancelVoice();
+      if(!field.isConnected)return;
+      field.focus({preventScroll:true});
+      field.placeholder='Type to search';
+      field.closest('.homeSearch').querySelector('[role=status]').textContent='Voice unavailable. Type to search.';
+    };
+    try{
+      const rec=new Speech();
+      voice={rec,btn,field};
+      rec.lang=document.documentElement.lang;
+      rec.onresult=e=>{
+        const text=e.results[0][0].transcript.trim();
+        cancelVoice();
+        if(text && field.isConnected){field.value=text;field.oninput()}
+      };
+      rec.onerror=unavailable;
+      rec.onend=cancelVoice;
+      btn.dataset.listening='true';
+      btn.setAttribute('aria-label','Stop listening');
+      field.placeholder='Listening…';
+      rec.start();
+    }catch{unavailable()}
+  }
   function home(){
+    cancelVoice();
+    const filterButton=`<button class="homeOrder" data-market="filters" data-sorted="${!!market.filterLabel()}" aria-label="Market filters">${icon('order',21)}</button>`;
     app.innerHTML=`<header class="homeHead">${logo}</header>
     ${market.wallet()}
     <div class="inventoryTools">
-      <div class="homeSearch">${icon('search',19)}
-        <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search collectibles" aria-label="Search collectibles by name, number, or trait">
-        <button class="homeOrder" data-market="filters" data-sorted="${!!market.filterLabel()}" aria-label="Market filters">${icon('order',19)}</button>
-      </div>
+      <h1>${onlySaved?'Saved':'Collectibles'}</h1>
+      ${Speech?filterButton:''}
       <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
       <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
+    </div>
+    <div class="homeSearch" role="search">
+      <button class="findGift" aria-label="Focus search">${icon('search',22)}</button>
+      <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search" aria-label="Search collectibles by name, number, or trait">
+      ${Speech?`<button class="voiceSearch" aria-label="Voice search">${icon('mic',22)}</button>`:filterButton}
+      <span role="status"></span>
     </div>
     <div class="homeHint" role="status"></div>
     <section class="homeGrid" aria-label="Collectibles"></section>
     ${credits()}`;
     const field=app.querySelector('.homeSearch input');
+    app.querySelector('.findGift').onclick=()=>field.focus({preventScroll:true});
+    const mic=app.querySelector('.voiceSearch');
+    if(mic)mic.onclick=()=>listen(mic,field);
+    field.onfocus=()=>{cancelVoice();field.placeholder='Search'};
+    field.onblur=()=>{field.placeholder='Search'};
     field.value=homeSearch;
-    field.oninput=()=>{homeSearch=field.value;drawHome();scrollTo(0,0)};
+    field.oninput=()=>{cancelVoice();homeSearch=field.value;drawHome();scrollTo(0,0)};
     field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
     drawHome();
   }
