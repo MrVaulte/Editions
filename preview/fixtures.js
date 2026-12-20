@@ -11,7 +11,7 @@ const designs = [
 const listings = designs.flatMap(([model,collection,art,backdrop,symbol,colors,serials,prices],index) =>
   serials.map((serial,n) => ({
     model, collection, art, backdrop, symbol, colors, serial,
-    seller: [null,'demo.aurora','demo.luna','demo.nova'][(index+n)%4],
+    seller: [null,'Aurora','Luna','Nova'][(index+n)%4],
     price: prices[n], available: true, order: n*designs.length+index
   }))
 ).sort((a,b)=>a.order-b.order);

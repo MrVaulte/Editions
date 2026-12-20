@@ -357,9 +357,9 @@ function createGuide(){
         <svg class="giftArrow" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
       </a>`;
     }
-    body.innerHTML=`<section class="wolfChat" aria-label="Concierge demo">
+    body.innerHTML=`<section class="wolfChat" aria-label="Concierge">
       <div class="chatHead">
-        <h1 id="tourTitle" tabindex="-1"><span class="meetLead" aria-hidden="true">Meet the</span><button class="replayChat" aria-label="Concierge · Replay demo">Concierge</button></h1>
+        <h1 id="tourTitle" tabindex="-1"><span class="meetLead" aria-hidden="true">Meet the</span><button class="replayChat" aria-label="Concierge · Replay conversation">Concierge</button></h1>
       </div>
       <div class="chatThread">
         <div class="exchange">
@@ -376,7 +376,7 @@ function createGuide(){
             <div class="thinking" aria-label="Concierge is typing"><i></i><i></i><i></i></div>
             <div class="found">
               <p class="conciergeReply">Great pick. These two complete your set.</p>
-              <div class="setQuote" role="group" aria-label="Demo estimate for the two additional wolves">
+              <div class="setQuote" role="group" aria-label="Estimate for the two additional wolves">
                 <span>Total</span><strong>${ton(estimate)}</strong>
               </div>
             </div>
@@ -396,7 +396,7 @@ function createGuide(){
           <span class="attachment"><span class="giftFace"></span><img src="highlights/heartlocket.png" alt=""></span>
           <span class="draft"></span>
         </div>
-        <button class="sendDemo" aria-label="Send demo message" disabled>
+        <button class="sendDemo" aria-label="Send message" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18.8 2.45 3.14 8.67C1.37 9.38 1.45 11 3.28 11.57L10 13.7l2.26 6.84c.59 1.79 2.24 1.83 2.9.06l6.03-15.81c.69-1.82-.58-3.06-2.39-2.34Z"/>
             <path d="m10 13.7 6.5-6.53"/>

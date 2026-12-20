@@ -44,7 +44,8 @@ function createSections(){
   const poster=x=>x.slug==='heartlocket' && x.sample.model==='White Wolf'?'highlights/heartlocket.png':
     local.has(x.slug)?'collage/'+x.slug+'.png':modelArt(x,x.sample.model,256);
   const art=x=>`<img class="miniArt" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(poster(x))}" data-art="${x.key}" draggable="false" alt="">`;
-  app.addEventListener('error',e=>{
+  // Basket and delivery artwork lives outside #app. Give it the same fallback.
+  document.addEventListener('error',e=>{
     const img=e.target,x=feed.get(img.dataset?.art);
     if(!x)return;
     if(!img.dataset.retry){img.dataset.retry='1';img.src=tokenArt(x)}
@@ -411,7 +412,7 @@ function createSections(){
     const thread=app.querySelector('.conversation');
     if(!answer){
       thread.innerHTML=`<div class="askIntro">${icon('spark',35)}<h2>What are you looking for?</h2>
-      <p>Search ${feed.size} collectibles by name, model, backdrop or symbol. Prices are simulated.</p></div>
+      <p>Search ${feed.size} collectibles by name, model, backdrop or symbol.</p></div>
       <div class="prompts">${['Find White Wolf','Gifts under 15 GRAM','Show me silver gifts'].map(v=>`<button data-ask="${v}">${v}</button>`).join('')}</div>`;
       return;
     }
@@ -421,17 +422,17 @@ function createSections(){
     else matches.sort((a,b)=>Number(clean(b.title)===q)-Number(clean(a.title)===q));
     thread.innerHTML=`<div class="question">${esc(answer)}</div>
       <p>${matches.length?'I found '+matches.length+' matching collectible'+(matches.length===1?'':'s')+'.':'I couldn’t find that in the catalog. Try a gift or model name.'}</p>
-      ${matches.length?'<small class="simLabel">Demo prices in GRAM</small>':''}
+      ${matches.length?'<small class="simLabel">Prices in GRAM</small>':''}
       <div class="deskRows">${matches.map(row).join('')}</div><button class="deskLink" data-home="clear">New search</button>`;
   }
   function profile(){
     const user=telegram?.initDataUnsafe?.user;
     const name=[user?.first_name,user?.last_name].filter(Boolean).join(' ')||'Guest';
-    const portfolio=[...market.owned.keys()].reverse().map(key=>feed.get(key));
+    const portfolio=market.portfolioKeys().map(key=>feed.get(key));
     const items=[...favorites].map(id=>feed.get(id));
     app.innerHTML=top('Profile')+market.wallet()+`<section class="person"><span>${esc([...name][0].toUpperCase())}</span>
-      <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):market.shared?'Shared demo · this browser':'Saved on this device'}</small></div></section>
-      <div class="profileHead"><h2>Demo portfolio</h2><span>${portfolio.length}</span></div>
+      <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):market.shared?'This browser':'Saved on this device'}</small></div></section>
+      <div class="profileHead"><h2>Portfolio</h2><span>${portfolio.length}</span></div>
       <div class="deskRows portfolioList">${portfolio.map(row).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
       <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>
       <div class="deskRows">${items.map(row).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>

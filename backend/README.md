@@ -7,8 +7,8 @@ The production entry point is `preview/_worker.js` in Cloudflare Pages advanced 
 1. The production binding `DB` in the root `wrangler.toml` points to the existing `editions-demo` D1 database. Preview deployments have no production binding. To use a different dedicated database, change the name and ID under `env.production.d1_databases`.
 2. Deploy the main branch with Deploy Editions in GitHub Actions. A change to the configuration file alone needs a manual workflow run.
 3. Reopen the app so the beta login starts a shared session.
-4. Open the beta in two independent browser profiles. Enter the beta code and open Activity by tapping the balance. Check for “Shared demo”. On first use the Worker creates the tables and seeds 128 unique demo gifts.
-5. In one profile, buy a gift and relist it from Profile → Demo portfolio → List for sale. In the other profile, look for it at the top of Home, review the tester listing and confirm. Check the seller’s Activity and the buyer’s portfolio.
+4. Open the beta in two independent browser profiles. Enter the beta code and open Activity by tapping the balance. Check for the browser account notice. On first use the Worker creates the tables and seeds 128 unique demo gifts.
+5. In one profile, buy a gift and relist it from Profile → Portfolio → select the gift → List for sale. In the other profile, look for it at the top of Home, review the listing and tap Purchase. Check the seller’s Activity and the buyer’s portfolio.
 
 Without a DB binding the existing device-only demo stays available. A bound database that fails initialization returns an error. Local activity stays separate and cannot grant ownership in the shared market. New shared accounts receive 12'500 demo GRAM. The demo top-up button creates simulated funds.
 

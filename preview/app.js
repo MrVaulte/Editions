@@ -16,7 +16,6 @@ const icons = {
 const icon = (name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const button = (action,label,symbol,cls='circle',attr='')=>
   `<button class="${cls}" data-act="${action}" aria-label="${label}" ${attr}>${icon(symbol)}</button>`;
-const badge = '<span class="badge">Demo</span>';
 const money = p=>Number.isInteger(p) ? (p/100).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')+' TON' : 'Unknown';
 const price = x=>`<span class="price">${x.available ? icon('ton',16)+money(x.price) : 'Unavailable'}</span>`;
 const giftById = id=>listings.find(x=>x.serial===Number(id));
@@ -63,17 +62,17 @@ function gallery(){
     <header>${logo}<div class="tools">${button('search',searching?'Close search':'Search gifts',searching?'close':'search')}
     ${button('saved','Saved gifts','heart','circle', 'aria-pressed="'+viewSaved+'"')}</div></header>
     ${searching?`<input id="search" type="search" aria-label="Search catalog" placeholder="${demo?'Search by model, number or trait':'Search collections, models or traits'}">`:''}
-    <div class="heading"><h1>${viewSaved?'Saved':demo?'Gift gallery':'Collections'}</h1>${demo?badge:'<span class="badge" id="collectionCount"></span>'}
+    <div class="heading"><h1>${viewSaved?'Saved':demo?'Gift gallery':'Collections'}</h1>${demo?'':'<span class="badge" id="collectionCount"></span>'}
       <label class="sorting" data-sort="${sort}">${icon('sort',16)}<span>${options[sort]}</span>
         <select aria-label="Sort gifts">${options.map((name,i)=>`<option value="${i}" ${i===sort?'selected':''}>${name}</option>`).join('')}</select>
       </label>
     </div>
     <nav class="tabs" aria-label="Gift catalog">
       <button data-act="catalog" aria-pressed="${!demo}">Telegram gifts</button>
-      <button data-act="demo" aria-pressed="${demo}">Demo</button>
+      <button data-act="demo" aria-pressed="${demo}">Originals</button>
     </nav>
     <div id="grid"></div>
-    ${demo?'<footer>Demo collection · Original artwork · Sample prices</footer>':credits()}`;
+    ${demo?'<footer>Original artwork · Sample prices</footer>':credits()}`;
   if(searching) {
     const field = document.querySelector('#search');
     field.value=query;
@@ -86,13 +85,13 @@ function gallery(){
 }
 function detail(x){
   app.innerHTML=`
-    <header class="detailhead">${button('back','Back to gallery','back')}${logo}${badge}</header>
+    <header class="detailhead">${button('back','Back to gallery','back')}${logo}<span></span></header>
     <section class="detail">
       <div class="art">${artwork(x)}${heart(x)}</div>
       <div class="name"><h1 tabindex="-1">${x.model}</h1><span>#${x.serial}</span></div>
       <div class="listing">${price(x)}<span>${x.available?'For sale':'Unavailable'}</span></div>
       <dl>${['Collection','Model','Backdrop','Symbol'].map(k=>`<div><dt>${k}</dt><dd>${k==='Backdrop'?'<i style="background:#'+x.colors[0]+'"></i>':''}${x[k.toLowerCase()]}</dd></div>`).join('')}</dl>
-      <p class="note">Demo listing · Sample price</p>
+      <p class="note">Sample price</p>
     </section>
     <button class="bubble" data-act="open" aria-label="Open Concierge">${icon('spark',28)}</button>`;
 }
@@ -182,18 +181,18 @@ const primary = (action,text)=>`<button class="primary" data-act="${action}">${t
 function ask(){
   return `${context(current)}
     <h2>What can I find for you?</h2>
-    <p>Build a matching set around this gift using demo listings.</p>
+    <p>Build a matching set around this gift.</p>
     <button class="example" data-act="example">${example}</button>
     <form><input id="prompt" aria-label="Ask Concierge" placeholder="Ask Concierge…" autocomplete="off" maxlength="240" required>
     <button class="send" aria-label="Submit request">${icon('send')}</button></form>
-    <p class="note" role="status">${feedback||'Local demo · No live offers'}</p>`;
+    <p class="note" role="status">${feedback||'No live offers'}</p>`;
 }
 function clarify(){
   return `${context(current)}<h2>What makes a full house?</h2>
     <p>Choose one rule for your five gifts.</p>
     ${Object.entries(rules).map(([k,r])=>`<button class="option" data-act="choose" data-value="${k}">${r}</button>`).join('')}`;
 }
-const floorText='<p class="note">Floor is the lowest available demo price for each model. Only listings at that price qualify.</p>';
+const floorText='<p class="note">Floor is the lowest available price for each model. Only listings at that price qualify.</p>';
 function rows(review){
   return proposal.items.map(x=>`<div class="piece">
     <div class="thumb">${artwork(x)}</div>
@@ -215,7 +214,7 @@ function results(){
     ${rows(false)}<div class="total">5 gifts <strong>${money(total)}</strong></div>
     ${floorText}
     ${primary('review','Review proposal')}
-    <details><summary>Test demo changes</summary><p>Change the first listing for this session, then review again.</p>
+    <details><summary>Adjust sample listings</summary><p>Change the first listing for this session, then review again.</p>
       <button class="option" data-act="raise">Raise price by 1 TON</button>
       <button class="option" data-act="remove">Mark unavailable</button>
       <button class="option" data-act="restore">Reset sample listings</button></details>`;
@@ -224,7 +223,7 @@ function changes(){
   for(const x of proposal.items){
     const live=snapshot.find(y=>y.serial===x.serial);
     const name=x.model+' #'+x.serial;
-    if(!live?.available) return [name+' is unavailable','This listing was removed from the demo catalog.'];
+    if(!live?.available) return [name+' is unavailable','This listing was removed from the catalog.'];
     if(live.price!==x.price) return ['Price changed',name+' changed from '+money(x.price)+' to '+money(live.price)+'.'];
   }
 }
@@ -232,7 +231,7 @@ function review(){
   const changed=changes();
   if(changed) return `<h2>${changed[0]}</h2><p>${changed[1]} The previous total is out of date. No offer was sent.</p>
     ${primary('refresh','Find a new match')}<button class="option" data-act="restore">Reset sample listings</button>`;
-  return `<h2>Review proposal</h2><p>Demo only. No offer will be sent.</p>
+  return `<h2>Review proposal</h2><p>No offer will be sent.</p>
     ${rows(true)}
     <dl class="fees">
       <div><dt>5 gifts</dt><dd>${money(proposal.total)}</dd></div>
@@ -240,16 +239,16 @@ function review(){
       <div><dt>Network fee</dt><dd>0 TON</dd></div>
       <div><dt>Telegram fee</dt><dd>0 TON</dd></div>
       <div><dt>Export fee</dt><dd>0 TON</dd></div>
-    </dl><div class="total">Demo total <strong>${money(proposal.total)}</strong></div>
-    <p class="note">No transfers or exports occur in this demo. Live fees are unknown.</p>
+    </dl><div class="total">Total <strong>${money(proposal.total)}</strong></div>
+    <p class="note">No transfers or exports. Live fees are unknown.</p>
     <button class="primary" data-act="close">Close preview</button>`;
 }
 function show(next){
   step=next;
-  const content={catalogConcierge,ask,clarify,results,review,loading:()=>'<p role="status">Checking local demo listings…</p>'};
+  const content={catalogConcierge,ask,clarify,results,review,loading:()=>'<p role="status">Checking listings…</p>'};
   sheet.innerHTML=`<div class="grip"></div><header>
     ${step==='ask'||current.slug ? icon('spark',23) : button('prev','Previous step','back')}
-    <h2 id="sheetTitle" tabindex="-1">Concierge</h2>${current.slug?'':badge}
+    <h2 id="sheetTitle" tabindex="-1">Concierge</h2>
     ${button('close','Close Concierge','close')}</header>
     <div class="body">${content[next]()}</div>`;
   if(step==='ask'){
@@ -297,7 +296,7 @@ sheet.onsubmit=e=>{
   if(!draft.trim())return;
   const request=draft.toLowerCase();
   if(!/full[ -]?house|matching|set\b|five|5|набор|фул[л]?[ -]?хаус|комплект/.test(request)){
-    feedback='This demo supports matching sets at floor. Try the example above.';
+    feedback='Try a matching set at floor using the example above.';
     show('ask');return;
   }
   feedback='';

@@ -223,7 +223,7 @@ async function marketAPI(request,db){
   if(!request.headers.has('Content-Length')||Number(request.headers.get('Content-Length'))>24576)
     return problem('Invalid order size.',413);
   const order=await request.json().catch(()=>null);
-  if(!validOrder(order))return problem('Invalid demo order.',400);
+  if(!validOrder(order))return problem('Invalid order.',400);
   const success=await settle(db,actor,order);
   const snapshot=await state(db,actor);
   if(!snapshot)return problem('Session expired. Reopen Editions.',401);
