@@ -174,15 +174,32 @@ body.editingField #app.compactDock .homeDock { transform:none }
 .prompts { display:flex; flex-wrap:wrap; gap:8px; justify-content:center }
 .prompts button { border-radius:26px; padding:11px 15px; font-size:14px; background:#1b1c20 }
 .question { width:fit-content; max-width:88%; padding:12px 17px; margin:0 0 24px auto; border-radius:23px; background:#292a2e }
-.deskRows,.person { background:#17181c; border-radius:23px; overflow:hidden }
-.deskRow,.person,.profileHead { display:flex; align-items:center; gap:14px; text-align:left; width:100%; padding:13px 16px }
+.deskRows { background:#17181c; border-radius:23px; overflow:hidden }
+.deskRow,.profileHead { display:flex; align-items:center; gap:14px; text-align:left; width:100%; padding:13px 16px }
 .deskRow + .deskRow { border-top:1px solid #ffffff0e }
 .deskRow .miniArt { width:44px; height:44px }
 .deskRow > span:not(.miniArt) { flex:1; font-weight:550; letter-spacing:-.025em }
 .deskRow svg { transform:rotate(180deg); color:#aaa }
 .deskRow small,.person small { display:block; font-size:14px; margin-top:2px; color:#aaaab1; font-weight:400 }
-.person { padding:22px; overflow-wrap:anywhere }
-.person > span { display:grid; place-items:center; height:54px; width:54px; flex:none; background:#343539; border-radius:100%; font:bold 24px var(--mono) }
+.person { text-align:center; overflow-wrap:anywhere; padding:clamp(10px,2.4dvh,26px) 0 19px }
+.profileAvatar {
+  position:relative; isolation:isolate; display:grid; place-items:center; margin:0 auto 13px;
+  width:clamp(78px,12dvh,104px); aspect-ratio:1; border-radius:50%;
+  font:bold clamp(29px,4.7dvh,40px)/1 var(--mono); letter-spacing:-.05em;
+  background:radial-gradient(ellipse at 32% 5%,#505157,#222327 58%,#131416);
+  box-shadow:0 6px 26px #0007,0 0 38px #ffffff0f;
+}
+.profileAvatar::before {
+  content:""; position:absolute; inset:-3px; z-index:-1; border-radius:inherit; border:1px solid #ffffff38;
+  box-shadow:inset 0 1px 0 #ffffff66,inset 0 -1px 0 #ffffff24;
+}
+.profileAvatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit }
+.person h2 { font:bold clamp(20px,5.6vw,24px)/1.16 var(--mono); letter-spacing:-.055em }
+.person small { font-size:14px; color:var(--quiet); margin-top:3px }
+@media(max-height:650px) {
+  .person { padding:8px 0 14px }
+  .profileAvatar { width:72px; margin-bottom:10px }
+}
 .profileHead { padding:26px 4px 12px; justify-content:space-between; color:var(--quiet) }
 .profileHead h2 { font-size:17px; color:white }
 .practice { text-align:center; padding:0 2px }

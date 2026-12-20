@@ -16,7 +16,37 @@ body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:c
 }
 .vaultTotal { height:44px; min-width:108px; justify-content:center; padding:0 15px; font-size:17px; letter-spacing:-.035em; font-variant-numeric:tabular-nums; gap:7px; white-space:nowrap }
 .vaultTotal b { font-weight:600 }
-#app[data-section=profile] .vaultTotal { margin:6px auto 0 }
+.profileFunds {
+  width:100%; border-radius:28px; overflow:hidden;
+  background:linear-gradient(155deg,#ffffff1e,transparent 42%,#ffffff06),linear-gradient(110deg,#1d1e22,#121316);
+  box-shadow:var(--rim),inset 0 1px 0 #ffffff29,0 7px 22px #0002;
+}
+.profileFunds .vaultTotal {
+  position:relative; width:100%; height:82px; padding:20px 16px 0; gap:9px; background:none;
+  box-shadow:none; border-radius:26px; font-size:clamp(26px,7vw,32px); letter-spacing:-.045em;
+}
+.profileFunds .vaultTotal::before {
+  content:"Balance"; position:absolute; top:12px; color:#bcbec5; font-size:13px; letter-spacing:0;
+}
+.profileFunds .vaultTotal svg { width:.95em; height:.95em }
+.profileFunds .vaultTotal:focus-visible { outline-offset:-4px }
+.profileVolume,.profileVolume strong { display:flex; align-items:center }
+.profileStats {
+  margin:0 clamp(14px,4.6vw,22px); border-top:1px solid #ffffff1a; justify-content:space-between;
+  display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center;
+  min-height:57px; gap:10px; padding:12px 0;
+}
+.profileLevel { font:bold 17px/1.1 var(--mono); letter-spacing:-.05em }
+.profileVolume { gap:8px; color:#bcbec5; font-size:13px; margin-left:auto; flex-wrap:wrap; justify-content:flex-end }
+.profileVolume strong { gap:4px; font-weight:600; color:var(--ink); font-size:16px; letter-spacing:-.035em; font-variant-numeric:tabular-nums }
+@media(max-width:365px) {
+  .profileLevel,.profileVolume strong { font-size:14px }
+  .profileVolume { gap:5px }
+}
+@media(max-height:650px) {
+  .profileFunds .vaultTotal { height:73px }
+  .profileStats { min-height:49px; padding-block:10px }
+}
 .homeOrder[data-sorted=true] { color:var(--jade) }
 .homeGrid { row-gap:20px }
 .homeTile .giftPrint { aspect-ratio:1.04; border-radius:22px }
@@ -98,7 +128,7 @@ body:has(#marketSheet[open]) { overflow:hidden }
 .filterActions button:first-child { min-height:49px; flex:1 }
 .filterActions .actionSolid { margin-top:0; flex:2 }
 #app[data-section=profile] .pageName { display:none }
-#app[data-section=profile] .person { margin-top:15px; padding:15px }
+
 .deskRow > span.gramUnit,.deskRow > span.ownedText { flex:none; width:auto; font-size:13px; max-width:33%; text-align:right }
 .deskRow .gramUnit svg { transform:none }
 .deskRow { gap:11px; padding:13px }

@@ -20,6 +20,10 @@ The API requires the session and a custom request header. Writes also require sa
 
 The browser polls for changes every eight seconds while active. Updates wait while a trade sheet is open so a changed price requires another review. The activity panel shows up to 100 recent events. The server keeps demo records in D1, including records from expired sessions. Retire the demo data according to your intended retention period.
 
+## Profile
+
+Turnover totals completed purchases and sales for the current market account over its entire history. Credits and listing changes do not count. The profile starts at Collector, reaches Curator at 1,000 GRAM and Patron at 10,000 GRAM. The Telegram photo is display-only and falls back to initials when unavailable.
+
 ## Local verification
 
 From the repository root, use a fresh, disposable local D1 directory. Stay in local mode. The tests create accounts and trades.

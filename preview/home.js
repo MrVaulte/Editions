@@ -425,18 +425,38 @@ function createSections(){
       ${matches.length?'<small class="simLabel">Prices in GRAM</small>':''}
       <div class="deskRows">${matches.map(row).join('')}</div><button class="deskLink" data-home="clear">New search</button>`;
   }
+  function showAvatar(src){
+    if(!src)return;
+    let url;
+    try{url=new URL(src)}catch{return}
+    // Telegram launch data is for display only. Keep the initials on missing or private photos.
+    if(url.protocol!=='https:' || !/(^|\.)(t\.me|telegram\.org|telegram-cdn\.org|telesco\.pe)$/.test(url.hostname))return;
+    const frame=app.querySelector('.profileAvatar');
+    const photo=new Image();
+    photo.alt='';
+    photo.referrerPolicy='no-referrer';
+    photo.onload=()=>frame.replaceChildren(photo);
+    photo.src=url.href;
+  }
   function profile(){
     const user=telegram?.initDataUnsafe?.user;
-    const name=[user?.first_name,user?.last_name].filter(Boolean).join(' ')||'Guest';
+    const names=[user?.first_name,user?.last_name].filter(Boolean);
+    const name=names.join(' ')||user?.username||'Guest';
+    const initials=(names.length?names:[name]).map(part=>[...part][0]).join('').toUpperCase();
     const portfolio=market.portfolioKeys().map(key=>feed.get(key));
     const items=[...favorites].map(id=>feed.get(id));
-    app.innerHTML=top('Profile')+market.wallet()+`<section class="person"><span>${esc([...name][0].toUpperCase())}</span>
-      <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):market.shared?'This browser':'Saved on this device'}</small></div></section>
+    app.innerHTML=top('Profile')+`<section class="person">
+      <div class="profileAvatar" aria-hidden="true">${esc(initials)}</div>
+      <h2 dir="auto">${esc(name)}</h2>
+      ${user?.username && names.length?'<small>@'+esc(user.username)+'</small>':''}
+    </section>
+      ${market.profileFunds()}
       <div class="profileHead"><h2>Portfolio</h2><span>${portfolio.length}</span></div>
       <div class="deskRows portfolioList">${portfolio.map(row).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
       <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>
       <div class="deskRows">${items.map(row).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>
       <button class="deskAction" data-act="tour">Replay guide</button>`;
+    showAvatar(user?.photo_url);
   }
   // Five-card draw practice. A single exchange, no chips or balances.
   function deal(){

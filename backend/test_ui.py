@@ -20,7 +20,7 @@ with sync_playwright() as p:
    return r.abort()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=65',wait_until='load')
+  t.goto(base+'?v=66',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.locator('button[type=submit]').click()
   t.evaluate('finishIntro()')
@@ -52,9 +52,18 @@ with sync_playwright() as p:
  a=create()
  key=a.locator('.basketToggle').first.get_attribute('data-key')
  def price(k):return '.tilePrice[data-key="'+k+'"]'
+ paid=a.locator(price(key)+' .gramUnit').inner_text()
  a.locator(price(key)).click()
  press(a,'confirm')
  delivered(a,[key])
+ assert a.locator('.profileVolume strong').inner_text()==paid
+ assert a.locator('.profileAvatar').inner_text()=='G'
+ a.locator('.vaultTotal').click()
+ press(a,'privacy')
+ assert a.locator('.profileVolume strong').inner_text()=='••••••'
+ press(a,'privacy')
+ press(a,'close')
+ assert a.locator('.profileVolume strong').inner_text()==paid
  check_home(a,[key])
  a.locator('#sections [data-section=profile]').click()
  amt=balance(a)
@@ -81,6 +90,8 @@ with sync_playwright() as p:
  delivered(second,[key])
  assert balance(second)=="12'376.55"
  assert second.locator('.portfolioList .ownedText').is_visible()
+ assert second.locator('.profileVolume strong').inner_text()=='123.45'
+ assert second.locator('.profileLevel').inner_text().strip()=='Collector'
  signal(a)
  a.wait_for_function("v=>document.querySelector('.vaultTotal b').textContent!==v",arg=amt)
  assert not a.locator('.portfolioList [data-open="'+key+'"]').count()

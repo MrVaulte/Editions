@@ -53,7 +53,9 @@ assert send(api,headers=a,json=order('credit',cost=1.5)).status_code==400
 assert send(api,headers=a,json=order('credit',cost=0)).status_code==400
 print('PASS auth, same-origin and integer validation')
 k,l,m,n=[g['key'] for g in snapshot(a)['gifts'] if not g['secondary'] and g['price']<10000][:4]
+assert snapshot(a)['turnover']==0
 request=buy(a,k,l)
+initial=sum(g['cost'] for g in request['items'])
 assert submit(a,request)==submit(a,request)==200
 assert submit(a,dict(request,kind='credit',cost=1))==409
 assert len(snapshot(a)['events'])==2
@@ -69,6 +71,7 @@ assert submit(a,sell(a,l,100))==200
 assert submit(a,sell(a,l,0))==200
 assert not item(b,l)['price']
 print('PASS replay, ownership, self-purchase, stale basket rollback, unlisting')
+assert snapshot(a)['turnover']==initial and snapshot(b)['turnover']==0
 before=snapshot(a)['balance']
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     results=list(pool.map(submit,[b,c],[buy(b,k),buy(c,k)]))
@@ -87,3 +90,10 @@ assert submit(loser,buy(loser,k,l))==200
 assert snapshot(winner)['balance']==1250000-5555+300 and snapshot(a)['balance']==before+5555+600
 assert snapshot(loser)['balance']==1250000-900
 print('PASS insufficient funds rollback and multi-seller settlement')
+
+assert snapshot(a)['turnover']==initial+5555+600
+assert snapshot(winner)['turnover']==5555+300
+assert snapshot(loser)['turnover']==900
+assert submit(loser,order('credit',cost=100))==200
+assert snapshot(loser)['turnover']==900
+print('PASS turnover counts purchases and sales exactly once, excludes credits and listings')

@@ -21,7 +21,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   // Stable sample prices, never used for valuation or real orders.
   const asks=new Map([...feed.keys()].map((key,i)=>[key,samples[key]??(425+((i*97+53)%389)*25)]));
   const price=x=>asks.get(x.key);
-  let entries=[],balance=start,owned=new Map(),storageOK=true,privateView=false;
+  let entries=[],balance=start,turnover=0,owned=new Map(),storageOK=true,privateView=false;
   const formatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
   const amount=n=>formatter.format(n/100).replaceAll(',',"'");
   const gram=n=>amount(n)+' GRAM';
@@ -34,7 +34,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   function applySnapshot(data){
     cursor=data.cursor;
-    balance=data.balance;entries=data.events;owned=new Map();
+    balance=data.balance;turnover=data.turnover;entries=data.events;owned=new Map();
     versions.clear();asks.clear();resale.clear();
     for(const g of data.gifts){
       if(!feed.has(g.key))continue;
@@ -117,6 +117,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     }else if(kind==='list' && holding && cost && holding.listing!==cost)holding.listing=cost;
     else if(kind==='remove' && holding?.listing && !cost)holding.listing=0;
     else return false;
+    if(kind==='buy')turnover+=cost;
     entries.push(e);
     return true;
   }
@@ -125,10 +126,10 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     try{
       const data=JSON.parse(localStorage.getItem(storeKey)||'[]');
       if(!Array.isArray(data))throw Error();
-      const old=[entries,owned,balance];
-      entries=[];owned=new Map();balance=start;
+      const old=[entries,owned,balance,turnover];
+      entries=[];owned=new Map();balance=start;turnover=0;
       if(!data.every(e=>e && record(e))){
-        [entries,owned,balance]=old;
+        [entries,owned,balance,turnover]=old;
         throw Error();
       }
     }catch{storageOK=false}
@@ -177,6 +178,18 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   function wallet(includeNotice=true){
     return `<button class="vaultPill vaultTotal" data-market="activity" aria-label="Balance ${cash()}. View activity">${diamond(21)}<b>${privateView?'••••••':amount(balance)}</b></button>
       ${storageOK||!includeNotice?'':'<p class="localNotice">Activity lasts only for this session.</p>'}`;
+  }
+  function profileFunds(){
+    // Turnover uses the same integer hundredths as balance.
+    const level=turnover>=1000000?'Patron':turnover>=100000?'Curator':'Collector';
+    const value=privateView?'••••••':amount(turnover);
+    return `<section class="profileFunds" aria-label="Account">
+      ${wallet()}
+      <div class="profileStats">
+        <div class="profileLevel" aria-label="Level ${level}">${level}</div>
+        <div class="profileVolume"><span>Turnover</span><strong aria-label="${value} GRAM">${diamond(16)}${value}</strong></div>
+      </div>
+    </section>`;
   }
   function quote(x,inPortfolio=false){
     const item=owned.get(x.key);
@@ -480,7 +493,9 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       case 'privacy':
         privateView=!privateView;
         try{localStorage.setItem(storeKey+'.hide',privateView?'1':'0')}catch{}
-        app.querySelector('.vaultTotal').outerHTML=wallet(false);
+        const funds=app.querySelector('.profileFunds');
+        if(funds)funds.outerHTML=profileFunds();
+        else app.querySelector('.vaultTotal').outerHTML=wallet(false);
         activity();
         sheet.querySelector('[data-market=privacy]').focus({preventScroll:true});
         break;
@@ -537,7 +552,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const btn=e.target.closest('[data-market]');
     if(btn)dispatch(btn);
   });
-  return {wallet,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
+  return {wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
     fitsBudget(x,max){return !owned.has(x.key)&&price(x)>0&&price(x)<=max},
     get sort(){return prefs.sort},
     reset(){prefs={sort:0,cap:null,affordable:false}},

@@ -103,7 +103,9 @@ async function setup(db){
 }
 async function state(db,actor){
   const [wallet,items,events]=await db.batch([
-    db.prepare('SELECT balance,(SELECT IFNULL(max(seq),0) FROM ed_event) AS cursor FROM ed_wallet WHERE id=? AND expires>?').bind(actor,now()),
+    db.prepare(`SELECT balance,(SELECT IFNULL(max(seq),0) FROM ed_event) AS cursor,
+      (SELECT COALESCE(SUM(cost),0) FROM ed_event WHERE actor=ed_wallet.id AND kind IN ('buy','sell')) AS turnover
+      FROM ed_wallet WHERE id=? AND expires>?`).bind(actor,now()),
     db.prepare(`SELECT id AS key,price,rev,owner IS NOT NULL AS secondary,
       owner IS ?1 AS mine,CASE WHEN owner=?1 THEN paid ELSE 0 END AS paid
       FROM ed_gift ORDER BY acquired,id`).bind(actor),
