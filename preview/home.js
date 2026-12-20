@@ -261,15 +261,19 @@ function createSections(){
       </div>
       ${market.wallet()}
     </div>
-    <div class="homeSearch" role="search">
-      <button class="findGift" aria-label="Focus search">${icon('search',22)}</button>
-      <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search" aria-label="Search collectibles by name, number, or trait">
-      ${Speech?`<button class="voiceSearch" aria-label="Voice search">${icon('mic',22)}</button>`:'<span class="searchSpacer" aria-hidden="true"></span>'}
-      <span role="status"></span>
+    <div class="homeDock">
+      <div class="homeSearch" role="search">
+        <button class="findGift" aria-label="Focus search">${icon('search',22)}</button>
+        <input type="search" enterkeyhint="search" autocomplete="off" placeholder="Search" aria-label="Search collectibles by name, number, or trait">
+        ${Speech?`<button class="voiceSearch" aria-label="Voice search">${icon('mic',22)}</button>`:'<span class="searchSpacer" aria-hidden="true"></span>'}
+        <span role="status"></span>
+      </div>
+      <button class="basketTotal" data-market="basket" aria-live="polite" disabled></button>
     </div>
     <div class="homeHint" role="status"></div>
     <section class="homeGrid" aria-label="${onlySaved?'Saved collectibles':'Collectibles'}"></section>
     ${credits()}`;
+    market.syncBasket();
     const field=app.querySelector('.homeSearch input');
     app.querySelector('.findGift').onclick=()=>field.focus({preventScroll:true});
     const mic=app.querySelector('.voiceSearch');
@@ -318,9 +322,10 @@ function createSections(){
       `<div class="editionEntry">
         <button class="homeTile" data-open="${x.key}" aria-label="${titleOf(x)}, ${esc(x.sample.model)}">
           <span class="giftPrint" data-pattern="${x.key}" style="${tint(x)}">${art(x)}<small>#${x.sample.serial}</small></span>
-          <strong>${esc(x.title)}</strong>${market.quote(x)}
+          <strong>${esc(x.title)}</strong>
         </button>
         <button class="saveEdition" data-save="${x.key}" aria-pressed="${favorites.has(x.key)}" aria-label="Save ${titleOf(x)}">${icon('heart',18)}</button>
+        ${market.controls(x)}
       </div>`
     ).join('') || `<div class="homeEmpty"><h2>${q||filters?'No matches':'No saved collectibles'}</h2><p>${q||filters?'Try another gift or change your filters.':'Tap a heart to save a collectible.'}</p><button class="deskAction" data-home="all">Show all collectibles</button></div>`;
     watchArt();

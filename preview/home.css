@@ -52,9 +52,13 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
 .inventoryTools [aria-pressed=true] svg { fill:#fff; stroke:#fff }
 .homeOrder { position:relative }
 .homeOrder[data-sorted=true]::after { content:""; position:absolute; right:calc(50% - 16px); top:7px; background:currentColor; width:5px; height:5px; border-radius:50% }
-.homeSearch,.deskAsk {
+.homeDock,.deskAsk {
   z-index:7; position:fixed; left:max(var(--left),var(--pad)); right:max(var(--right),var(--pad)); margin:0 auto;
   max-width:calc(520px - var(--pad)*2); bottom:calc(var(--barH) + 4px);
+}
+.homeDock { display:flex; align-items:center }
+.homeSearch { position:relative; flex:1; min-width:0 }
+.homeSearch,.deskAsk {
   display:flex; align-items:center; gap:2px; padding:0; border:0; border-radius:32px; height:46px;
   background:linear-gradient(165deg,#262627,#1d1d1e 58%,#242425); color:#f9f9fb;
   box-shadow:var(--rim),0 6px 22px #0006; transition:box-shadow .24s;

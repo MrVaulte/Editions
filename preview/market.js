@@ -56,10 +56,24 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   load();
   try{privateView=localStorage.getItem(storeKey+'.hide')==='1'}catch{}
+  const basketKey=storeKey+'.basket';
+  const basket=new Set();
+  function loadBasket(){
+    try{
+      const data=JSON.parse(localStorage.getItem(basketKey)||'[]');
+      basket.clear();
+      if(Array.isArray(data))for(const id of data)if(feed.has(id)&&!owned.has(id))basket.add(id);
+    }catch{}
+  }
+  loadBasket();
   window.addEventListener('storage',e=>{
-    if(e.key===storeKey||e.key===null){load();refresh()}
+    if(e.key===storeKey||e.key===null){load();loadBasket();refresh()}
+    else if(e.key===basketKey){loadBasket();syncBasket()}
+    else return;
+    if(sheet.open && current==='basket')reviewBasket();
   });
   const symbols={
+    basket:'<path d="M7 9 10.2 3.5M17 9l-3.2-5.5M3 9h18a1 1 0 0 1 .96 1.3l-2.22 8a3.1 3.1 0 0 1-3 2.2H7.26a3.1 3.1 0 0 1-3-2.2l-2.22-8A1 1 0 0 1 3 9ZM9.4 13l.5 3.5m4.7-3.5-.5 3.5"/>',
     add:'<path d="M5 12h14M12 5v14"/>',
     eye:'<path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     hide:'<path d="M3 3l18 18M9 5.5Q16 3 22 12l-3 3.8M6 7Q3 10 2 12q5.5 9 14 6M10 10a3 3 0 0 0 4 4"/>'
@@ -74,6 +88,39 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     if(!item)return unit(price(x));
     if(inPortfolio)return `<span class="ownedText"><small>${item.listing?'Listed':'Paid'}</small>${gram(item.listing||item.paid)}</span>`;
     return item.listing?`<span class="ownedText">Listed · ${gram(item.listing)}</span>`:'<span class="ownedText">In portfolio</span>';
+  }
+  function controls(x){
+    const id=x.key, name=titleOf(x), item=owned.get(id);
+    if(item)return `<div class="tileActions"><button class="tilePrice portfolioPrice" data-market="list" data-key="${id}" aria-label="Manage ${name}">${item.listing?'Listed '+unit(item.listing):'In portfolio'}</button></div>`;
+    return `<div class="tileActions">
+      <button class="tilePrice" data-market="buy" data-key="${id}" aria-label="Review ${name} for ${gram(price(x))}">${unit(price(x))}</button>
+      <button class="basketToggle" data-market="toggle" data-key="${id}" aria-label="Add ${name} to basket" aria-pressed="${basket.has(id)}">${icon('basket',21)}${icon('check',20)}</button>
+    </div>`;
+  }
+  const total=()=>[...basket].reduce((sum,id)=>sum+asks.get(id),0);
+  function syncBasket(){
+    const btn=app.querySelector('.basketTotal');
+    if(!btn)return;
+    const count=basket.size;
+    btn.disabled=!count;
+    if(count){
+      btn.setAttribute('aria-label',`View basket, ${count} ${count===1?'collectible':'collectibles'}, ${gram(total())}`);
+      btn.innerHTML=`<span class="basketMark">${icon('basket',22)}<b>${count}</b></span>${unit(total())}`;
+    }
+    for(const toggle of app.querySelectorAll('.basketToggle')){
+      const pressed=basket.has(toggle.dataset.key);
+      if(pressed!==(toggle.getAttribute('aria-pressed')==='true'))toggle.setAttribute('aria-pressed',String(pressed));
+    }
+  }
+  function saveBasket(){
+    try{localStorage.setItem(basketKey,JSON.stringify([...basket]))}catch{}
+    syncBasket();
+  }
+  function changeBasket(id,remove){
+    if(remove||owned.has(id))basket.delete(id);
+    else if(feed.has(id))basket.add(id);
+    saveBasket();
+    telegram?.HapticFeedback?.selectionChanged?.();
   }
   function trade(x){
     const item=owned.get(x.key);
@@ -126,10 +173,48 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <p class="tradeNote">Demo only. No real GRAM or Telegram gift will change hands.</p>
       ${diff<0?action('credit','Add demo GRAM'):action('confirm','Confirm · '+gram(cost))}`);
   }
+  function reviewBasket(){
+    if(!basket.size){sheet.close();app.querySelector('.findGift')?.focus({preventScroll:true});return}
+    const cost=total(), count=basket.size;
+    const rows=[...basket].map(id=>{
+      const x=feed.get(id);
+      return `<div class="basketRow"><span class="dealArt" style="${tint(x)}">${art(x)}</span>
+        <div><b>${titleOf(x)}</b>${unit(price(x))}</div>
+        <button data-market="drop" data-key="${id}" aria-label="Remove ${titleOf(x)} from basket">${icon('close',17)}</button></div>`;
+    }).join('');
+    panel('basket','Basket',`<div class="basketRows">${rows}</div>
+      <div class="receipt">${line('Available',cash())}${line('Total · '+count+(count===1?' collectible':' collectibles'),gram(cost))}</div>
+      <p class="tradeNote">Demo only. No real GRAM or gifts will change hands.</p>
+      ${cost>balance?action('credit','Add demo GRAM'):action('checkout','Confirm · '+gram(cost))}`);
+  }
+  function checkout(){
+    if(busy||current!=='basket'||!basket.size)return;
+    load();
+    const cost=total(), ids=[...basket];
+    if(ids.some(id=>owned.has(id))||cost>balance){
+      for(const id of owned.keys())basket.delete(id);
+      saveBasket();refresh();reviewBasket();return;
+    }
+    // Validate the full order before appending purchases to the existing journal.
+    const time=Date.now();
+    for(const key of ids)record({kind:'buy',key,cost:asks.get(key),time});
+    basket.clear();
+    persist();
+    panel('done','Added to portfolio',`<div class="successIcon">${icon('check',28)}</div>
+      <div class="receipt">${line(ids.length===1?'1 collectible':ids.length+' collectibles',gram(cost))}${line('Demo balance',cash())}</div>
+      ${storageOK?'':'<p class="tradeNote">Changes last for this session only.</p>'}
+      ${action('portfolio','View portfolio')}`);
+  }
+  function previousPanel(){
+    if(prior==='basket')reviewBasket();
+    else if(prior==='buy')review(target);
+    else activity();
+  }
   function amountPanel(kind,previous){
     const item=owned.get(target?.key),listing=kind==='list';
     if(listing&&!item)return;
-    const gap=previous==='buy'?Math.max(0,price(target)-balance):0;
+    const due=previous==='basket'?total():previous==='buy'?price(target):0;
+    const gap=Math.max(0,due-balance);
     const startValue=listing?((item.listing||item.paid)/100).toString():gap?(gap/100).toString():'';
     panel(kind,listing?(item.listing?'Edit listing':'List for sale'):'Add demo GRAM',`
       ${listing?summary(target):line('Available',cash())}
@@ -141,6 +226,13 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       </form>${listing&&item.listing?'<button class="withdrawListing" data-market="remove">Remove listing</button>':''}`,previous);
   }
   const fail=text=>{sheet.querySelector('.tradeError').textContent=text};
+  function persist(){
+    busy=true;
+    try{localStorage.setItem(storeKey,JSON.stringify(entries))}catch{storageOK=false}
+    saveBasket();
+    refresh();
+    busy=false;
+  }
   function commit(kind,cost){
     if(busy)return;
     const key=kind==='credit'?null:target?.key;
@@ -151,17 +243,15 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       fail('This action is unavailable. Check your balance or change the amount.');
       return;
     }
-    busy=true;
-    try{localStorage.setItem(storeKey,JSON.stringify(entries))}catch{storageOK=false}
-    refresh();
-    busy=false;
+    if(kind==='buy')basket.delete(key);
+    persist();
     const label={buy:'Added to portfolio',credit:'Demo funds added',list:'Demo listing saved',remove:'Listing removed'}[kind];
     const message={buy:'Your demo purchase is saved in Profile.',credit:'Added '+gram(cost)+' to your demo wallet.',list:'Your demo asking price is '+gram(cost)+'.',remove:'This collectible stays in your demo portfolio.'}[kind];
     panel('done',label,`<div class="successIcon">${icon('check',28)}</div>
       ${key?summary(target):''}
       <p class="tradeNote">${message}${storageOK?'':' Changes last for this session only.'}</p>
       ${kind==='buy'||kind==='credit'?line('Demo balance',cash()):''}
-      ${kind==='credit'&&origin==='buy'?action('buy','Return to purchase'):kind==='buy'?action('portfolio','View portfolio'):action('close','Done')}`);
+      ${kind==='credit'&&origin==='basket'?action('basket','Return to basket'):kind==='credit'&&origin==='buy'?action('buy','Return to purchase'):kind==='buy'?action('portfolio','View portfolio'):action('close','Done')}`);
   }
   let prefs={sort:0,cap:null,affordable:false};
   const sorts=['Featured','Lowest price','Highest price','Lowest number','Highest number','A – Z'];
@@ -204,13 +294,27 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       case 'activity':activity();break;
       case 'filters':filters();break;
       case 'reset':apply({sort:0,cap:null,affordable:false});break;
+      case 'toggle':changeBasket(target.key,basket.has(target.key));break;
+      case 'basket':reviewBasket();break;
+      case 'drop':{
+        const list=sheet.querySelector('.basketRows');
+        const offset=list.scrollTop, index=[...list.querySelectorAll('button')].indexOf(btn);
+        changeBasket(target.key,true);reviewBasket();
+        if(sheet.open){
+          const rows=sheet.querySelector('.basketRows');
+          rows.scrollTop=offset;
+          rows.querySelectorAll('button')[Math.min(index,basket.size-1)].focus({preventScroll:true});
+        }
+        break;
+      }
+      case 'checkout':checkout();break;
       case 'buy':review(target);break;
       case 'list':amountPanel('list','');break;
       case 'credit':amountPanel('credit',sheet.open?current:'');break;
       case 'remove':if(current==='list')commit('remove',0);break;
       case 'confirm':if(current==='buy')commit('buy',price(target));break;
       case 'portfolio':sheet.close();go('#/profile');break;
-      case 'prev':if(prior==='buy')review(target);else activity();break;
+      case 'prev':previousPanel();break;
       case 'close':sheet.close();break;
     }
   }
@@ -233,13 +337,13 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     else if(current==='list'||current==='credit')commit(current,cost);
   });
   sheet.addEventListener('cancel',e=>{
-    if(prior){e.preventDefault();if(prior==='buy')review(target);else activity()}
+    if(prior){e.preventDefault();previousPanel()}
   });
   app.addEventListener('click',e=>{
     const btn=e.target.closest('[data-market]');
     if(btn)dispatch(btn);
   });
-  return {wallet,quote,trade,get owned(){return owned},visible,sortedCost,filterLabel,
+  return {wallet,quote,trade,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
     fitsBudget(x,max){return !owned.has(x.key)&&price(x)<=max},
     get sort(){return prefs.sort},
     reset(){prefs={sort:0,cap:null,affordable:false}},

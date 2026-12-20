@@ -22,7 +22,6 @@ body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:c
 .saveEdition[aria-pressed=true] svg { background:#f5faf9; fill:#191b20; stroke:#191b20; animation:popCheck .3s ease-out }
 .gramUnit { gap:4px; font-size:15px; font-weight:600; color:var(--ink); letter-spacing:-.02em; line-height:1.35; font-variant-numeric:tabular-nums; white-space:nowrap }
 .gramUnit svg { width:1.04em; height:1.04em }
-.homeTile .gramUnit,.homeTile .ownedText { margin-left:3px }
 .ownedText { font-size:13px; font-weight:550; letter-spacing:-.02em; color:var(--jade); line-height:20px }
 .tradeBar { display:flex; align-items:center; justify-content:space-between; gap:9px; margin-top:22px; padding:12px 12px 12px 17px;
   text-align:left; background:linear-gradient(118deg,#22272b,#171c20); box-shadow:var(--softEdge); border-radius:24px }
@@ -110,4 +109,53 @@ body:has(#marketSheet[open]) { overflow:hidden }
   .deskRow .miniArt { width:35px; height:35px }
   .deskRow { font-size:14px; gap:8px }
   .deskRow small { font-size:12px }
+}
+
+/* Pair the two actions under each collectible, even when a title wraps. */
+.editionEntry { align-self:stretch; display:flex; flex-direction:column }
+.homeTile strong { margin:10px 3px 8px; padding:0 }
+.tileActions { display:flex; align-items:center; gap:7px; margin-top:auto }
+.tileActions button,.basketTotal {
+  display:flex; align-items:center; justify-content:center; border-radius:99px; height:42px;
+  background:linear-gradient(158deg,#2c2d31,#1b1c20 62%,#242529); box-shadow:var(--rim);
+}
+.tilePrice { flex:1; min-width:0 }
+.tilePrice .gramUnit { font-size:clamp(14px,9cqw,16px); gap:5px }
+.basketToggle { flex:0 0 42px; color:#f8f8fb; position:relative }
+.basketToggle svg { position:absolute; transition:transform .28s cubic-bezier(.18,.84,.22,1),opacity .18s }
+.basketToggle svg:last-child,.basketToggle[aria-pressed=true] svg:first-child { transform:scale(.45) rotate(-18deg); opacity:0 }
+.basketToggle[aria-pressed=true] { background:#f6faf9; color:#141519 }
+.basketToggle[aria-pressed=true] svg:last-child { transform:none; opacity:1; stroke:currentColor; fill:none; stroke-width:2.6 }
+.portfolioPrice { color:var(--jade); font-size:13px; font-weight:550; gap:6px }
+.portfolioPrice .gramUnit { font-size:13px }
+@container (max-width:155px) {
+  .portfolioPrice { flex-direction:column; gap:0; font-size:12px }
+}
+.basketTotal {
+  flex:none; height:46px; gap:14px; width:min(46%,164px); margin-left:9px; overflow:hidden;
+  color:#fff; background:linear-gradient(155deg,#414247f5,#25262aee 62%,#333438f7);
+  box-shadow:var(--rim),0 6px 22px #0006;
+  transition:width .34s cubic-bezier(.18,.8,.26,1),margin-left .32s,opacity .2s,transform .2s,visibility .22s;
+}
+.basketTotal:disabled { width:0; margin-left:0; opacity:0; pointer-events:none; visibility:hidden }
+.basketTotal .gramUnit { font-size:16px; animation:totalIn .24s ease-out }
+.basketMark { display:flex; position:relative; flex:none }
+.basketMark b {
+  position:absolute; right:-8px; top:-5px; min-width:16px; padding:0 4px; background:white; color:#15161a;
+  border-radius:20px; box-shadow:0 0 0 1.5px #313236; font:700 10px/16px -apple-system,BlinkMacSystemFont,Arial,sans-serif;
+}
+@keyframes totalIn { from { opacity:.3; transform:translateY(4px) } }
+.basketRows { max-height:40vh; max-height:40dvh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; margin-bottom:9px }
+.basketRow { display:flex; align-items:center; gap:12px; padding:11px 0 }
+.basketRow + .basketRow { border-top:1px solid #ffffff12 }
+.basketRow .dealArt { width:54px; height:54px }
+.basketRow b { font:700 15px/1.2 var(--mono); letter-spacing:-.05em }
+.basketRow .gramUnit { margin-top:3px; color:#dddfe3; font-size:14px }
+.basketRow button { flex:none; display:grid; place-items:center; height:42px; width:42px; margin-left:auto; border-radius:50% }
+.basketRow button svg { width:30px; height:30px; padding:6px; border-radius:50%; background:#fff1 }
+@media(max-width:365px) {
+  .basketTotal { gap:11px }
+  .basketTotal .gramUnit { font-size:14px; gap:3px }
+  .homeDock:has(.basketTotal:enabled) .homeSearch :is(button,.searchSpacer) { width:37px }
+  .homeDock:has(.basketTotal:enabled) input::placeholder { font-size:15px }
 }
