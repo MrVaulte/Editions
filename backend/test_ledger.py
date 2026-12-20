@@ -42,6 +42,11 @@ def sell(h,key,cost):
 a,b,c=tester(),tester(),tester()
 cursor=str(snapshot(a)['cursor'])
 assert send(api,headers={**a,'X-Editions-Cursor':cursor}).status_code==204
+# A new UTC month must refresh the breakdown even without a new trade.
+rolled=send(api,headers={**a,'X-Editions-Cursor':cursor,'X-Editions-Month':'0'})
+assert rolled.ok and rolled.json()['previousTurnover']==0
+month=str(rolled.json()['month'])
+assert send(api,headers={**a,'X-Editions-Cursor':cursor,'X-Editions-Month':month}).status_code==204
 reopen=send(base+'/',headers={'Cookie':a['Cookie']},data={'code':os.environ['DEMO_CODE']})
 assert reopen.headers['Set-Cookie'].split(';')[0]==a['Cookie']
 assert send(base+'/',data={'code':'0000'}).status_code==403
@@ -97,3 +102,7 @@ assert snapshot(loser)['turnover']==900
 assert submit(loser,order('credit',cost=100))==200
 assert snapshot(loser)['turnover']==900
 print('PASS turnover counts purchases and sales exactly once, excludes credits and listings')
+
+assert snapshot(loser)['largestTrade']==600 and snapshot(loser)['previousTurnover']==0
+assert snapshot(winner)['largestTrade']==5555
+print('PASS previous month and largest individual trade')

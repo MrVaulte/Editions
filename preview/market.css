@@ -187,3 +187,42 @@ body:has(#marketSheet[open]) { overflow:hidden }
   color:#141619; background:#fff; font-size:12px; font-weight:700; box-shadow:0 2px 6px #0005;
 }
 .dealArt .fallbackLetter { width:100%; height:100%; color:#fff; font-size:23px }
+
+/* Compact profile details */
+#marketSheet:is([data-mode=volume],[data-mode=level]) {
+  width:min(390px,calc(100% - 24px)); bottom:max(12px,calc(var(--bottom) + 8px));
+  border-radius:30px; padding:0 var(--side) 19px;
+  max-height:calc(var(--vh,100dvh) - var(--top) - var(--bottom) - 24px);
+  background:linear-gradient(150deg,#303136fa,#16171bf7 62%,#1b1c20fa);
+  box-shadow:var(--rim),inset 0 1px #ffffff38,0 12px 50px #0009;
+  animation:showStats .32s cubic-bezier(.16,.84,.29,1);
+}
+#marketSheet:is([data-mode=volume],[data-mode=level]) .panelHead { padding:15px 0 }
+#marketSheet:is([data-mode=volume],[data-mode=level]) .panelHead h2 { font-size:21px }
+@keyframes showStats { from { opacity:0; transform:translateY(18px) scale(.96) } }
+.volumeHero { text-align:center; padding:3px 0 20px; font-size:32px; font-weight:600 }
+.volumeHero .gramUnit { justify-content:center; font-size:clamp(28px,8.7vw,36px); gap:9px; line-height:1.15; letter-spacing:-.05em }
+.volumeHero small,.monthLine small { display:block; margin-top:5px; font-size:13px; font-weight:400; color:#babac2 }
+.monthLine,.tierNames,.tierCaption,.levelFeature,.levelFeature > span:first-child { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.monthLine { padding:13px 16px; border-radius:20px; background:#ffffff0b; box-shadow:var(--softEdge); font-weight:550; letter-spacing:-.02em; font-size:15px }
+.monthLine .gramUnit { font-size:17px }
+.monthLine small { margin-top:1px }
+.statNote { margin:15px auto 0; color:#bdbdc6; text-align:center; font-size:13px; line-height:1.45; text-wrap:pretty }
+.tierNames { font:bold 17px/1.2 var(--mono); letter-spacing:-.055em }
+.tierNames span { color:#bdbdc6 }
+.tierTrack { height:6px; border-radius:8px; margin:13px 0 10px; background:#ffffff24; box-shadow:inset 0 1px 2px #0003 }
+.tierTrack span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#aaaeb8,#fff); box-shadow:0 0 10px #ffffff42; transform-origin:left; animation:growTier .68s cubic-bezier(.23,.8,.25,1) both }
+@keyframes growTier { from { transform:scaleX(0) } }
+.tierCaption { margin-top:9px; font-size:13px; color:#c1c2ca; letter-spacing:-.015em }
+.tierCaption .gramUnit { font-size:13px; color:inherit }
+.featuresTitle { font:700 16px/1.15 var(--mono); margin:22px 0 4px; letter-spacing:-.045em }
+.levelFeature { min-height:40px; font-size:14px; letter-spacing:-.02em; padding:8px 0 }
+.levelFeature + .levelFeature { border-top:1px solid #ffffff12 }
+.levelFeature > span:first-child { justify-content:flex-start }
+.levelFeature > span:first-child svg { flex:none; color:var(--jade); stroke-width:2.4 }
+.levelFeature .gramUnit { font-size:14px }
+.levelFeature.locked,.levelFeature.locked > span:first-child svg { color:#b1b2bb }
+.levelFeature small { white-space:nowrap; font-size:12px }
+@media(prefers-reduced-motion:reduce) {
+  #marketSheet:is([data-mode=volume],[data-mode=level]),.tierTrack span { animation:none }
+}

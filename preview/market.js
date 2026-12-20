@@ -22,6 +22,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   const asks=new Map([...feed.keys()].map((key,i)=>[key,samples[key]??(425+((i*97+53)%389)*25)]));
   const price=x=>asks.get(x.key);
   let entries=[],balance=start,turnover=0,owned=new Map(),storageOK=true,privateView=false;
+  let stats;
   const formatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
   const amount=n=>formatter.format(n/100).replaceAll(',',"'");
   // Profile drops fractional GRAM. Show small positive amounts distinctly from zero.
@@ -36,6 +37,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   function applySnapshot(data){
     cursor=data.cursor;
+    stats={month:data.month,previousTurnover:data.previousTurnover,largestTrade:data.largestTrade};
     balance=data.balance;turnover=data.turnover;entries=data.events;owned=new Map();
     versions.clear();asks.clear();resale.clear();
     for(const g of data.gifts){
@@ -60,10 +62,10 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const seq=generation;
     syncing=true;
     try{
-      const response=await send({headers:{...headers,'X-Editions-Cursor':String(cursor)}});
+      const response=await send({headers:{...headers,'X-Editions-Cursor':String(cursor),'X-Editions-Month':String(stats.month)}});
       if(!response.ok||response.status===204)return;
       const data=await response.json();
-      if(seq!==generation||skipSync()||data.cursor===cursor)return;
+      if(seq!==generation||skipSync()||(data.cursor===cursor && data.month===stats.month))return;
       applySnapshot(data);saveBasket();refresh();
     }catch{/* Retry on resume or next poll. Writes always validate the displayed quote. */}
     finally{syncing=false}
@@ -171,6 +173,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     if(sheet.open && current==='basket')reviewBasket();
   });
   const symbols={
+    lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     basket:'<path d="M7 9 10.2 3.5M17 9l-3.2-5.5M3 9h18a1 1 0 0 1 .96 1.3l-2.22 8a3.1 3.1 0 0 1-3 2.2H7.26a3.1 3.1 0 0 1-3-2.2l-2.22-8A1 1 0 0 1 3 9ZM9.4 13l.5 3.5m4.7-3.5-.5 3.5"/>',
     add:'<path d="M5 12h14M12 5v14"/>',
     eye:'<path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
@@ -181,15 +184,34 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     return `<button class="vaultPill vaultTotal" data-market="activity" aria-label="Balance ${cash()}. View activity">${diamond(21)}<b>${privateView?'••••••':format(balance)}</b></button>
       ${storageOK||!includeNotice?'':'<p class="localNotice">Activity lasts only for this session.</p>'}`;
   }
+  // Thresholds use the same integer hundredths as trades.
+  const tiers=[
+    {name:'Collector',start:0,feature:'Gifts owned'},
+    {name:'Curator',start:100000,feature:'Cost of gifts owned'},
+    {name:'Patron',start:1000000,feature:'Total asking price'},
+    {name:'Legend',start:10000000,feature:'Largest single trade'}
+  ];
+  const rank=()=>tiers.reduce((current,t,i)=>turnover>=t.start?i:current,0);
+  function tradeStats(){
+    if(shared)return stats;
+    const date=new Date(),y=date.getUTCFullYear(),m=date.getUTCMonth();
+    const month=Date.UTC(y,m,1),previous=Date.UTC(y,m-1,1);
+    let previousTurnover=0,largestTrade=0;
+    for(const e of entries){
+      if(e.kind!=='buy' && e.kind!=='sell')continue;
+      if(e.time>=previous && e.time<month)previousTurnover+=e.cost;
+      largestTrade=Math.max(largestTrade,e.cost);
+    }
+    return {month,previousTurnover,largestTrade};
+  }
   function profileFunds(){
-    // Turnover uses the same integer hundredths as balance.
-    const level=turnover>=1000000?'Patron':turnover>=100000?'Curator':'Collector';
+    const level=tiers[rank()].name;
     const value=privateView?'••••••':profileAmount(turnover);
     return `<section class="profileFunds" aria-label="Account">
       ${wallet(true,profileAmount)}
       <div class="profileStats">
-        <div class="profileLevel" aria-label="Level ${level}">${level}</div>
-        <div class="profileVolume"><strong aria-label="Turnover ${privateView?value:amount(turnover)} GRAM">${diamond(16)}${value}</strong></div>
+        <button class="profileLevel" data-market="level" aria-haspopup="dialog" aria-label="Level ${level}">${level}</button>
+        <button class="profileVolume" data-market="volume" aria-haspopup="dialog" aria-label="Turnover ${privateView?'hidden':gram(turnover)}"><strong>${diamond(16)}${value}</strong></button>
       </div>
     </section>`;
   }
@@ -246,6 +268,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></div></div>`;
   }
   function panel(mode,title,html,backTo=''){
+    sheet.dataset.mode=mode;
     current=mode; prior=backTo;
     sheet.innerHTML=`<div class="panelHead">${backTo?`<button data-market="prev" aria-label="Previous">${icon('back')}</button>`:'<span></span>'}
       <h2 id="marketHeading" tabindex="-1">${title}</h2><button data-market="close" aria-label="Close">${icon('close',18)}</button></div>
@@ -263,6 +286,43 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   window.visualViewport?.addEventListener('resize',fit);
   window.visualViewport?.addEventListener('scroll',fit);
+  function detailAmount(n){
+    return privateView?'<span class="masked">••••••</span>':unit(n,profileAmount);
+  }
+  function turnoverPanel(){
+    const {month,previousTurnover}=tradeStats();
+    const label=new Date(month-1).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+    panel('volume','Turnover',`
+      <div class="volumeHero">${detailAmount(turnover)}<small>All time · GRAM</small></div>
+      <div class="monthLine"><div>Last month<small>${label} · UTC</small></div>${detailAmount(previousTurnover)}</div>
+      <p class="statNote">Turnover adds up your completed purchases and sales. Top-ups and listings don’t count.</p>`);
+  }
+  function levelPanel(){
+    const index=rank(),tier=tiers[index],next=tiers[index+1];
+    const fraction=next?(turnover-tier.start)/(next.start-tier.start):1;
+    const percent=next?Math.floor(fraction*10000)/100:100;
+    const holdings=[...owned.values()];
+    const metrics=[owned.size,
+      holdings.reduce((sum,g)=>sum+g.paid,0),
+      holdings.reduce((sum,g)=>sum+g.listing,0),
+      tradeStats().largestTrade];
+    const features=tiers.slice(0,index+2).map((t,i)=>{
+      const locked=i>index;
+      return `<div class="levelFeature${locked?' locked':''}">
+        <span>${locked?icon('lock',15):icon('check',15)}${t.feature}</span>
+        ${locked?`<small>At ${t.name}</small>`:i===0?`<b>${metrics[i]}</b>`:detailAmount(metrics[i])}
+      </div>`;
+    }).join('');
+    const caption=privateView?'Turnover is hidden':next?
+      `${amount(Math.ceil((next.start-turnover)/100)*100)} GRAM to ${next.name}`:'Highest level reached';
+    panel('level','Level',`
+      <div class="tierNames"><b>${tier.name}</b><span>${next?.name||'Max'}</span></div>
+      ${privateView?'':`<div class="tierTrack" role="progressbar" aria-label="Level progress" aria-valuenow="${percent}" aria-valuetext="${caption}">
+        <span style="width:${percent}%"></span></div>`}
+      <div class="tierCaption"><span>${caption}</span>${next&&!privateView?detailAmount(next.start):''}</div>
+      <h3 class="featuresTitle">Features</h3>${features}
+      <p class="statNote">Your level is based on all-time turnover.</p>`);
+  }
   function activity(){
     const transactions=entries.slice().reverse().map(e=>{
       const x=feed.get(e.key);
@@ -505,6 +565,8 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
         activity();
         sheet.querySelector('[data-market=privacy]').focus({preventScroll:true});
         break;
+      case 'level':levelPanel();break;
+      case 'volume':turnoverPanel();break;
       case 'activity':activity();break;
       case 'filters':filters();break;
       case 'reset':apply({sort:0,cap:null,affordable:false});break;
@@ -533,7 +595,11 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   sheet.addEventListener('click',e=>{
     if(busy)return;
-    if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top){sheet.close();return}
+    if(e.target===sheet){
+      const r=sheet.getBoundingClientRect();
+      if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)sheet.close();
+      return;
+    }
     const btn=e.target.closest('button');
     if(btn?.dataset.amount){
       sheet.querySelector('[name=amount]').value=btn.dataset.amount;

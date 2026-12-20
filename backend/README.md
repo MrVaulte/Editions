@@ -22,7 +22,7 @@ The browser polls for changes every eight seconds while active. Updates wait whi
 
 ## Profile
 
-Turnover totals completed purchases and sales for the current market account over its entire history. Credits and listing changes do not count. The profile starts at Collector, reaches Curator at 1,000 GRAM and Patron at 10,000 GRAM. The Telegram photo is display-only and falls back to initials when unavailable.
+Turnover totals completed purchases and sales for the current market account over its entire history. Credits and listing changes do not count. The profile starts at Collector, reaches Curator at 1,000 GRAM and Patron at 10,000 GRAM. Legend starts at 100,000 GRAM. Each level adds an insight in the level panel, starting with the number of gifts held, then their combined purchase cost, total asking price of active listings, and the largest completed single-gift trade. Last month covers the previous calendar month in UTC. The Telegram photo is display-only and falls back to initials when unavailable.
 
 ## Local verification
 

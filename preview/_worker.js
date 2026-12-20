@@ -101,18 +101,27 @@ async function setup(db){
   }
   await initialized;
 }
+function monthStart(date=new Date(),offset=0){
+  return Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+offset,1);
+}
 async function state(db,actor){
+  const date=new Date(), month=monthStart(date);
   const [wallet,items,events]=await db.batch([
     db.prepare(`SELECT balance,(SELECT IFNULL(max(seq),0) FROM ed_event) AS cursor,
-      (SELECT COALESCE(SUM(cost),0) FROM ed_event WHERE actor=ed_wallet.id AND kind IN ('buy','sell')) AS turnover
-      FROM ed_wallet WHERE id=? AND expires>?`).bind(actor,now()),
+      totals.turnover,totals.previousTurnover,totals.largestTrade
+      FROM ed_wallet CROSS JOIN (
+        SELECT COALESCE(SUM(cost),0) AS turnover,
+          COALESCE(SUM(CASE WHEN time>=? AND time<? THEN cost ELSE 0 END),0) AS previousTurnover,
+          COALESCE(MAX(cost),0) AS largestTrade
+        FROM ed_event WHERE actor=? AND kind IN ('buy','sell')
+      ) totals WHERE id=? AND expires>?`).bind(monthStart(date,-1),month,actor,actor,now()),
     db.prepare(`SELECT id AS key,price,rev,owner IS NOT NULL AS secondary,
       owner IS ?1 AS mine,CASE WHEN owner=?1 THEN paid ELSE 0 END AS paid
       FROM ed_gift ORDER BY acquired,id`).bind(actor),
     db.prepare('SELECT kind,gift AS key,cost,time FROM ed_event WHERE actor=? ORDER BY seq DESC LIMIT 100').bind(actor)
   ]);
   if(!wallet.results.length)return null;
-  return {...wallet.results[0],gifts:items.results,events:events.results.reverse()};
+  return {...wallet.results[0],month,gifts:items.results,events:events.results.reverse()};
 }
 async function enterMarket(request,db){
   await setup(db);
@@ -210,7 +219,8 @@ async function marketAPI(request,db){
   if(request.method==='GET'){
     // A normal poll reads only the account and the newest event.
     const cursor=request.headers.get('X-Editions-Cursor');
-    if(cursor){
+    const month=request.headers.get('X-Editions-Month');
+    if(cursor && (!month || month===String(monthStart()))){
       const row=await db.prepare(`SELECT (SELECT IFNULL(max(seq),0) FROM ed_event) AS cursor
         FROM ed_wallet WHERE id=? AND expires>?`).bind(actor,now()).first();
       if(!row)return problem('Session expired. Reopen Editions.',401);

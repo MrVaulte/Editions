@@ -20,7 +20,7 @@ with sync_playwright() as p:
    return r.abort()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=69',wait_until='load')
+  t.goto(base+'?v=70',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.locator('button[type=submit]').click()
   t.evaluate('finishIntro()')
@@ -43,7 +43,7 @@ with sync_playwright() as p:
    assert len({tiles.nth(i).bounding_box()['y'] for i in range(3)})==1
   assert t.locator('.profileAvatar').bounding_box()['width']>190
   assert 'Turnover' not in t.locator('.profileVolume').inner_text()
-  assert t.locator('.profileVolume strong').get_attribute('aria-label').startswith('Turnover ')
+  assert t.locator('.profileVolume').get_attribute('aria-label').startswith('Turnover ')
   for selector in ['.vaultTotal','.profileLevel','.profileVolume']:
    assert t.locator(selector).bounding_box()['height']==search_height
   assert t.locator('.profileLevel').bounding_box()['y']==t.locator('.profileVolume').bounding_box()['y']
@@ -72,9 +72,28 @@ with sync_playwright() as p:
  delivered(a,[key])
  assert a.locator('.profileVolume strong').inner_text()==paid.split('.')[0]
  assert a.locator('.profileAvatar').inner_text()=='G'
+ a.locator('.profileLevel').click()
+ assert 'Collector' in a.locator('.tierNames').inner_text()
+ assert 'Curator' in a.locator('.tierNames').inner_text()
+ assert float(a.locator('.tierTrack').get_attribute('aria-valuenow'))>0
+ assert a.locator('.levelFeature.locked').count()==1
+ press(a,'close')
+ a.locator('.profileVolume').click()
+ assert a.locator('.volumeHero .gramUnit').inner_text()==paid.split('.')[0]
+ assert a.locator('.monthLine .gramUnit').inner_text()=='0'
+ a.keyboard.press('Escape')
+ a.wait_for_selector('#marketSheet',state='hidden')
  a.locator('.vaultTotal').click()
  press(a,'privacy')
  assert a.locator('.profileVolume strong').inner_text()=='••••••'
+ press(a,'close')
+ a.locator('.profileVolume').click()
+ assert a.locator('#marketSheet .masked').count()==2
+ press(a,'close')
+ a.locator('.profileLevel').click()
+ assert not a.locator('#marketSheet .tierTrack').count()
+ press(a,'close')
+ a.locator('.vaultTotal').click()
  press(a,'privacy')
  press(a,'close')
  assert a.locator('.profileVolume strong').inner_text()==paid.split('.')[0]
