@@ -26,11 +26,13 @@ Turnover totals completed purchases and sales for the current market account ove
 
 ## Multiplayer poker
 
-The Poker tab offers three public tables and private tables with a random eight-character code. The host deals once two to four people are seated. Tap the cards to hold, then draw once. At 45 seconds a player who has not submitted a draw keeps their original cards. The highest hand wins, ties share the win, and a rematch begins once everyone is ready. If only one player remains during a hand it ends without scoring. Solo practice stays available.
+Public tables use stakes of 1, 5 and 10 simulated GRAM. The host of a private table picks one of those stakes and pays 10 simulated GRAM once to create an eight-character invite code. Joining a table is free. Solo practice stays free. GRAM has no cash value and no real payments, blockchain transfers or prizes are involved.
 
-The Pages Worker identifies seats with the existing browser cookie, independently of Telegram profile fields. One active seat is allowed per browser account. Cards are shuffled on the server with Web Crypto. Only seated players receive their own cards, then participants see all remaining hands at showdown. D1 stores a versioned snapshot in ed_poker. Concurrent actions use conditional writes and stale hand IDs are rejected. Only wins at the current table are counted. There are no wagers or writes to market balances, gifts or turnover.
+Tables seat two to six people. Each player confirms the stake each hand. Any change in seats resets confirmations. The last confirmation debits all seats and starts a 45-second draw. Players tap cards to hold, then draw once. At six seats they must hold at least two cards so a single deck always suffices. At timeout the original cards stand for players who did not draw. A hand in progress cannot be abandoned by leaving the tab.
 
-The lobby polls every 5.5 seconds and an open table every 1.8 seconds while visible. Returning to Poker with the same browser session restores an active seat. A seat expires 90 seconds after its last server heartbeat, which updates about every 25 seconds while active. Empty rooms close on leave. Expired rooms are removed on later joins.
+At showdown the best hand wins the pot less 5% commission. Winners split ties, with any remaining hundredths awarded in seating order. Fees, stakes and net payouts appear in Activity and do not count as gift turnover. The browser shows actual participant hands only at showdown. The Worker shuffles using Web Crypto and scores hands, with D1 storing a versioned snapshot in ed_poker. Charges for table creation use a unique receipt. Posting all stakes or paying the winners requires swapping the matching revision in a D1 transaction. The wallet limit reserves room for an active pot. No timed-out pot depends on a specific browser remaining open. The next poker request, market sync or login resolves due hands.
+
+Seats use the browser session. The lobby polls every 5.5 seconds and an open table every 1.8 seconds while visible. A seat expires 90 seconds after its last server heartbeat, which updates about every 25 seconds while active. Returning to Poker with the same browser session restores an active seat. Empty rooms close on leave. Expired rooms are removed on later joins.
 
 ## Local verification
 

@@ -125,6 +125,7 @@ async function state(db,actor){
 }
 async function enterMarket(request,db){
   await setup(db);
+  await settlePendingPoker(db);
   let token=tokenOf(request), actor=token && await actorFor(token);
   const expires=now()+lifetime;
   const existing=actor && await db.prepare('UPDATE ed_wallet SET expires=? WHERE id=? AND expires>? RETURNING id')
@@ -217,7 +218,7 @@ async function marketAPI(request,db){
   if(!token)return problem('Reopen Editions to sign in.',401);
   const actor=await actorFor(token);
   if(request.method==='GET'){
-    // A normal poll reads only the account and the newest event.
+    await settlePendingPoker(db);
     const cursor=request.headers.get('X-Editions-Cursor');
     const month=request.headers.get('X-Editions-Month');
     if(cursor && (!month || month===String(monthStart()))){
@@ -247,6 +248,9 @@ async function marketAPI(request,db){
 const publicTables=['emerald','garnet','amethyst'];
 const inviteChars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const seatLife=90;
+const stakes=[100,500,1000]; // simulated GRAM in hundredths
+const commission=5;
+const tableFee=1000; // 10 GRAM in hundredths, charged once per private table
 const handNames=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
 function pokerRank(cards){
   const count=Array(13).fill(0);
@@ -289,16 +293,73 @@ function finishDraw(t,time){
     p.done=true;
   });
   t.phase='result';t.deadline=0;t.deck=[];
+  if(t.pot){
+    const winners=t.players.filter(p=>p.winner);
+    const net=t.pot-t.cut;
+    winners.forEach((p,i)=>{p.payout=Math.floor(net/winners.length)+(i<net%winners.length?1:0)});
+  }
 }
 function pokerView(t,actor,time){
   const reveal=t.phase==='result' && t.players.find(p=>p.actor===actor)?.cards.length;
-  return {code:t.code,phase:t.phase,round:t.round,hand:t.hand,deadline:t.deadline,time,
+  return {code:t.code,stake:t.stake,commission,pot:t.pot||0,cut:t.cut||0,phase:t.phase,round:t.round,hand:t.hand,deadline:t.deadline,time,
     players:t.players.map(p=>({
-      seat:p.seat,mine:p.actor===actor,done:p.done,wins:p.wins,winner:p.winner,ready:!!p.ready,
+      seat:p.seat,payout:p.payout||0,mine:p.actor===actor,done:p.done,wins:p.wins,winner:p.winner,ready:!!p.ready,
       ...(p.cards.length && (reveal || p.actor===actor)?{cards:p.cards,rank:pokerRank(p.cards).name}:{})
     }))};
 }
 let pokerSetup;
+async function pokerStorage(db){
+  pokerSetup??=db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS ed_poker(code TEXT PRIMARY KEY, rev TEXT NOT NULL, data TEXT NOT NULL, expires INTEGER NOT NULL) STRICT'),
+    db.prepare('CREATE INDEX IF NOT EXISTS ed_poker_expiry ON ed_poker(expires)'),
+    db.prepare("CREATE INDEX IF NOT EXISTS ed_poker_deadline ON ed_poker(json_extract(data,'$.deadline'))"),
+    // Keep room for the largest possible win while the pot is in play.
+    db.prepare(`CREATE TRIGGER IF NOT EXISTS ed_poker_headroom BEFORE UPDATE OF balance ON ed_wallet
+      WHEN NEW.balance>99993999 AND NEW.balance>OLD.balance AND EXISTS(
+        SELECT 1 FROM ed_poker r, json_each(r.data,'$.players') p
+        WHERE json_extract(r.data,'$.phase')='draw' AND p.value->>'actor'=NEW.id
+          AND NEW.balance+json_extract(r.data,'$.pot')>99999999)
+      BEGIN SELECT RAISE(ABORT,'constraint: leave room for poker pot'); END`)
+  ]).then(()=>true).catch(err=>{pokerSetup=null;throw err});
+  await pokerSetup;
+}
+// The revision guard and all money movements share a single D1 transaction.
+// Only the transaction that swaps the revision may post the ante or payouts.
+async function commitHand(db,t,previous,opening){
+  const sql=(q,...args)=>db.prepare(q).bind(...args);
+  const rev=crypto.randomUUID(), time=now();
+  const valid='EXISTS(SELECT 1 FROM ed_poker WHERE code=? AND rev=?)';
+  const eligible=opening?` AND (SELECT COUNT(*) FROM ed_wallet WHERE id IN
+    (SELECT value->>'actor' FROM json_each(?, '$.players')) AND expires>? AND balance>=? AND balance-?+?<=?)=?`:'';
+  const data=JSON.stringify(t);
+  const args=opening?[data,time,t.stake,t.stake,t.pot,maxMoney,t.players.length]:[];
+  const batch=[sql(`UPDATE ed_poker SET rev=?,data=?,expires=? WHERE code=? AND rev=?${eligible}`,
+    rev,data,time+seatLife,t.code,previous,...args)];
+  for(const p of t.players){
+    const amount=opening?t.stake:p.payout;
+    if(!amount)continue;
+    batch.push(sql('UPDATE ed_wallet SET balance=balance+? WHERE id=? AND '+valid,
+      opening?-amount:amount,p.actor,t.code,rev),
+      sql('INSERT INTO ed_event(actor,kind,cost,time) SELECT ?,?,?,? WHERE '+valid,
+        p.actor,opening?'ante':'payout',amount,Date.now(),t.code,rev));
+  }
+  const [change]=await db.batch(batch);
+  return !!change.meta.changes;
+}
+async function resolveDue(db){
+  const time=now();
+  const due=await db.prepare("SELECT rev,data FROM ed_poker WHERE json_extract(data,'$.deadline') BETWEEN 1 AND ?").bind(time).all();
+  for(const row of due.results){
+    const t=JSON.parse(row.data);
+    finishDraw(t,time);
+    if(t.phase==='result')await commitHand(db,t,row.rev,false);
+  }
+}
+async function settlePendingPoker(db){
+  // A poker outage should not block login or the unrelated marketplace.
+  try{await pokerStorage(db);await resolveDue(db)}
+  catch{console.error('Poker settlement will retry on next sync')}
+}
 async function pokerAPI(request,db){
   if(!db)return problem('Tables need a shared session.',503);
   if(request.method!=='POST'||request.headers.get('Origin')!==new URL(request.url).origin||
@@ -313,16 +374,15 @@ async function pokerAPI(request,db){
   const sql=(s,...args)=>db.prepare(s).bind(...args);
   if(!await sql('SELECT 1 FROM ed_wallet WHERE id=? AND expires>?',actor,now()).first())
     return problem('Reopen Editions to sign in.',401);
-  pokerSetup??=db.batch([
-    db.prepare('CREATE TABLE IF NOT EXISTS ed_poker(code TEXT PRIMARY KEY, rev TEXT NOT NULL, data TEXT NOT NULL, expires INTEGER NOT NULL) STRICT'),
-    db.prepare('CREATE INDEX IF NOT EXISTS ed_poker_expiry ON ed_poker(expires)')
-  ]).then(()=>true).catch(err=>{pokerSetup=null;throw err});
-  await pokerSetup;
+  await pokerStorage(db);
+  await resolveDue(db);
   const creating=q.action==='create',joining=creating||q.action==='join';
+  if(creating && (!stakes.includes(q.stake) || q.fee!==tableFee || typeof q.nonce!=='string' || !/^[a-f0-9]{32}$/.test(q.nonce)))
+    return problem('Reopen Poker to confirm the 10 GRAM fee.',400);
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>inviteChars[n%32]).join(''):q.code;
   const isPublic=publicTables.includes(code);
   if(q.action!=='sync' && !isPublic && !(typeof code==='string' && /^[A-HJ-NP-Z2-9]{8}$/.test(code)))return problem('Enter an 8-character table code.',400);
-  if(joining)await sql('DELETE FROM ed_poker WHERE expires<=?',now()).run();
+  if(joining)await sql("DELETE FROM ed_poker WHERE expires<=? AND json_extract(data,'$.phase')!='draw'",now()).run();
   for(let retry=0;retry<5;retry++){
     const time=now();
     // Recover a seat on refresh. One browser account can occupy only one table.
@@ -335,46 +395,81 @@ async function pokerAPI(request,db){
       return response({tables:publicTables.map(id=>{
         const t=rooms.find(t=>t.code===id);
         const count=t?.players.filter(p=>p.seen>time-seatLife).length||0;
-        return {code:id,count,playing:count>1 && t.phase==='draw' && t.deadline>time};
+        return {code:id,count,stake:stakes[publicTables.indexOf(id)],playing:count>1 && t.phase==='draw' && t.deadline>time};
       })});
+    }
+    if(creating && mine){
+      const receipt=await sql('SELECT fingerprint FROM ed_request WHERE actor=? AND nonce=?',actor,q.nonce).first();
+      if(receipt?.fingerprint==='table:'+mine.code)
+        return response({table:pokerView(JSON.parse(mine.data),actor,time),snapshot:await state(db,actor)});
     }
     if(mine && q.action!=='sync' && code!==mine.code)return problem('Leave your current table first.',409);
     const row=mine || await sql('SELECT data,rev FROM ed_poker WHERE code=? AND expires>?',code,time).first();
     if(!row && !creating && !isPublic)return problem('Table not found or expired.',404);
     if(creating && row)return problem('Create another table.',409);
     const t=row?JSON.parse(row.data):{code,players:[],phase:'waiting',round:0,hand:'',deadline:0,deck:[]};
-    t.players=t.players.filter(p=>p.seen>time-seatLife);
-    finishDraw(t,time);
+    // Drop old free-play ready flags on upgrade. An existing free hand stays free.
+    if(!t.stake && row)for(const p of t.players)p.ready=false;
+    t.stake??=isPublic?stakes[publicTables.indexOf(code)]:(creating?q.stake:stakes[0]);
+    if(t.phase==='draw' && t.deadline<=time){await resolveDue(db);continue}
+    const before=t.players.length;
+    if(t.phase!=='draw'){
+      t.players=t.players.filter(p=>p.seen>time-seatLife);
+      finishDraw(t,time);
+    }
+    const resetReady=()=>{t.hand=crypto.randomUUID();for(const p of t.players)p.ready=false};
+    if(before!==t.players.length)resetReady();
     let me=t.players.find(p=>p.actor===actor);
     if(!me){
       if(!joining)continue;
       if(t.phase==='draw')return problem('Hand in progress. Try again shortly.',409);
-      if(t.players.length>=4)return problem('This table is full.',409);
-      const seat=[0,1,2,3].find(i=>!t.players.some(p=>p.seat===i));
+      if(t.players.length>=6)return problem('This table is full.',409);
+      const seat=[0,1,2,3,4,5].find(i=>!t.players.some(p=>p.seat===i));
       me={actor,seat,seen:time,wins:0,done:false,winner:false,cards:[]};
-      t.players.push(me);
+      t.players.push(me);resetReady();
     }
     if(time-me.seen>=25 || q.action!=='sync')me.seen=time;
     if(q.action==='leave'){
-      t.players=t.players.filter(p=>p!==me);
+      if(t.phase==='draw')return problem('Your hand finishes automatically at zero.',409);
+      t.players=t.players.filter(p=>p!==me);resetReady();
       finishDraw(t,time);
     }else if(q.action==='deal'){
       if(t.players.length<2||t.phase==='draw'||q.hand!==t.hand)
         return problem('Wait for at least two players.',409);
-      if(t.phase==='result')me.ready=true;
-      else if(me!==t.players[0])return problem('Only the host can deal.',409);
+      if(q.stake!==t.stake || q.commission!==commission || typeof q.ready!=='boolean')
+        return problem('Review the stake and commission.',409);
+      if(q.ready){
+        const wallet=await sql('SELECT balance FROM ed_wallet WHERE id=?',actor).first();
+        if(wallet.balance<t.stake)return problem('Insufficient GRAM for this hand.',409);
+        if(wallet.balance-t.stake+t.players.length*t.stake>maxMoney)return problem('Leave room in your balance for a win.',409);
+      }
+      me.ready=q.ready;
     }else if(q.action==='draw'){
       if(t.phase!=='draw'||me.done||q.hand!==t.hand)return problem('This draw has closed.',409);
       if(!Number.isInteger(q.hold)||q.hold<0||q.hold>31)return problem('Invalid selection.',400);
+      if(t.players.length===6 && q.hold.toString(2).split('1').length<3)return problem('Hold at least two cards.',400);
       me.cards=me.cards.map((c,i)=>(q.hold&(1<<i))?c:t.deck.pop());
       me.done=true;
       finishDraw(t,time);
+      if(t.phase==='result'){
+        if(!await commitHand(db,t,row.rev,false))continue;
+        return response({table:pokerView(t,actor,time),snapshot:await state(db,actor)});
+      }
     }
-    const rematch=t.phase==='result' && t.players.length>=2 && t.players.every(p=>p.ready);
-    if(rematch || (q.action==='deal' && t.phase==='waiting')){
+    if(q.action==='deal' && t.players.every(p=>p.ready)){
+      t.pot=t.players.length*t.stake;
+      t.cut=Math.floor(t.pot*commission/100);
       t.phase='draw';t.round++;t.hand=crypto.randomUUID();t.deadline=time+45;
       t.deck=shuffledDeck();
-      for(const p of t.players){p.cards=t.deck.splice(0,5);p.winner=false;p.done=false;p.ready=false}
+      for(const p of t.players){
+        p.cards=t.deck.splice(0,5);p.winner=false;p.done=false;p.ready=false;p.payout=0;p.seen=time;
+      }
+      if(!await commitHand(db,t,row.rev,true)){
+        const current=await sql('SELECT rev FROM ed_poker WHERE code=?',t.code).first();
+        if(current?.rev!==row.rev)continue;
+        return problem('A player needs to check their balance. No stakes were taken.',409);
+      }
+      return response({table:pokerView(t,actor,time),snapshot:await state(db,actor)});
     }
     const data=JSON.stringify(t);
     if(data!==row?.data){
@@ -383,6 +478,29 @@ async function pokerAPI(request,db){
       const free=`NOT EXISTS (SELECT 1 FROM ed_poker AS r,json_each(r.data,'$.players') AS p
         WHERE r.expires>? AND p.value->>'actor'=? AND p.value->>'seen'>?)`;
       const args=[time,actor,time-seatLife];
+      if(creating){
+        // A seat conflict, insufficient funds or a replay rolls back the entire batch.
+        try{
+          await db.batch([
+            sql(`INSERT INTO ed_request(actor,nonce,fingerprint,valid)
+              VALUES (?,?,?,EXISTS(SELECT 1 FROM ed_wallet WHERE id=? AND expires>? AND balance>=?) AND ${free})`,
+              actor,q.nonce,'table:'+code,actor,time,tableFee,...args),
+            sql('INSERT INTO ed_poker(code,rev,data,expires) VALUES (?,?,?,?)',code,rev,data,expires),
+            sql('UPDATE ed_wallet SET balance=balance-? WHERE id=?',tableFee,actor),
+            sql("INSERT INTO ed_event(actor,kind,cost,time) VALUES (?,'table',?,?)",actor,tableFee,Date.now())
+          ]);
+        }catch(error){
+          if(!/constraint/i.test(error.message))throw error;
+          const snapshot=await state(db,actor);
+          if(!snapshot)return problem('Reopen Editions to sign in.',401);
+          const receipt=await sql('SELECT fingerprint FROM ed_request WHERE actor=? AND nonce=?',actor,q.nonce).first();
+          if(receipt && retry===0)continue;
+          const message=receipt?'This request has already been processed.':
+            snapshot.balance<tableFee?'You need 10 GRAM to create a table.':'Table unavailable. Try again.';
+          return response({error:message,snapshot},409);
+        }
+        return response({table:pokerView(t,actor,time),snapshot:await state(db,actor)});
+      }
       let write;
       if(!row)write=sql(`INSERT OR IGNORE INTO ed_poker(code,rev,data,expires) SELECT ?,?,?,? WHERE ${free}`,code,rev,data,expires,...args);
       else if(!t.players.length)write=sql('DELETE FROM ed_poker WHERE code=? AND rev=?',t.code,row.rev);
@@ -390,7 +508,10 @@ async function pokerAPI(request,db){
         data,rev,expires,t.code,row.rev,...(mine?[]:args));
       if(!(await write.run()).meta.changes)continue;
     }
-    return response(q.action==='leave'?{left:true}:{table:pokerView(t,actor,time)});
+    if(q.action==='leave')return response({left:true});
+    const result={table:pokerView(t,actor,time)};
+    if(q.action==='sync' && q.version!==t.hand+t.phase)result.snapshot=await state(db,actor);
+    return response(result);
   }
   return problem('Table changed. Try again.',409);
 }

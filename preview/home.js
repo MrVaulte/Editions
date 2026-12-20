@@ -18,7 +18,6 @@ function createSections(){
   nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],tabs[i]==='concierge'?20:23)}</button>`).join('');
   let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
-  const pokerTables=createPoker(practice);
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
   const local=new Set('nekohelmet electricskull lovepotion plushpepe durovscap jellybunny preciouspeach tophat lootbag swisswatch starnotepad tamagadget signetring santahat'.split(' '));
   const locket=collectionBySlug.get('heartlocket');
@@ -147,6 +146,7 @@ function createSections(){
     },
     applyFilters(){home();scrollTo(0,0)}
   });
+  const pokerTables=createPoker(practice,market);
   function gift(){
     const x=selectedGift, t=x.sample;
     app.innerHTML=`

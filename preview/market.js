@@ -323,12 +323,32 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <h3 class="featuresTitle">Features</h3>${features}
       <p class="statNote">Your level is based on all-time turnover.</p>`);
   }
+  function reviewTable(fee,confirm){
+    if(!shared){panel('table','Private table','<p class="tradeNote">Reopen Editions to connect to multiplayer.</p>');return}
+    const left=balance-fee;
+    panel('table','Private table',`<div class="receipt">
+      ${line('Creation fee',gram(fee))}${line('Available',cash())}
+      ${line(left>=0?'Balance after creation':'Additional funds needed',privateView?'••••••':gram(Math.abs(left)))}</div>
+      <fieldset class="pkStakes"><legend>Stake per player · GRAM</legend>
+        ${[1,5,10].map(v=>`<label><input type="radio" name="stake" value="${v*100}" ${v===1?'checked':''}><span>${v}</span></label>`).join('')}
+      </fieldset>
+      <p class="tradeNote">The host pays once to create the table. Everyone confirms the stake each hand. A 5% commission comes out of the pot. Simulated GRAM only.</p>
+      ${left<0?action('credit','Add GRAM'):action('createTable','Create for '+gram(fee))}`);
+    const create=sheet.querySelector('[data-market=createTable]');
+    if(create)create.onclick=()=>{create.disabled=true;const stake=Number(sheet.querySelector('[name=stake]:checked').value);sheet.close();confirm(stake)};
+  }
+  function tableSnapshot(data){
+    if(data.cursor<cursor)return;
+    generation++;
+    applySnapshot(data);saveBasket();refresh();
+  }
   function activity(){
     const transactions=entries.slice().reverse().map(e=>{
       const x=feed.get(e.key);
-      const note=({credit:'Added GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
+      const note=({ante:'Poker stake',payout:'Poker payout',table:'Private poker table',credit:'Added GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
       const when=new Date(e.time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-      return `<div class="eventRow">${e.kind==='credit'?icon('add',22):art(x)}<div><b>${e.kind==='credit'?note:titleOf(x)}</b><small>${e.kind==='credit'?'':note+' · '}${when}</small></div><strong>${e.kind==='buy'?'−':['sell','credit'].includes(e.kind)?'+':''}${e.cost?gram(e.cost):''}</strong></div>`;
+      const symbol=['table','ante','payout'].includes(e.kind)?icon('poker',22):e.kind==='credit'?icon('add',22):art(x);
+      return `<div class="eventRow">${symbol}<div><b>${x?titleOf(x):note}</b><small>${x?note+' · ':''}${when}</small></div><strong>${['buy','table','ante'].includes(e.kind)?'−':['sell','credit','payout'].includes(e.kind)?'+':''}${e.cost?gram(e.cost):''}</strong></div>`;
     }).join('');
     panel('activity','Activity',`<div class="receipt">${line(`<button class="privacyToggle" data-market="privacy" aria-label="${privateView?'Show':'Hide'} balance">Balance ${icon(privateView?'hide':'eye',16)}</button>`,cash())}${line('In portfolio',owned.size)}</div>
       <div class="journal">${transactions}<div class="eventRow">${diamond(22)}<div><b>Opening balance</b></div><strong>+${gram(start)}</strong></div></div>
@@ -561,7 +581,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
         try{localStorage.setItem(storeKey+'.hide',privateView?'1':'0')}catch{}
         const funds=app.querySelector('.profileFunds');
         if(funds)funds.outerHTML=profileFunds();
-        else app.querySelector('.vaultTotal').outerHTML=wallet(false);
+        else if(app.querySelector('.vaultTotal'))app.querySelector('.vaultTotal').outerHTML=wallet(false);
         activity();
         sheet.querySelector('[data-market=privacy]').focus({preventScroll:true});
         break;
@@ -624,7 +644,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const btn=e.target.closest('[data-market]');
     if(btn)dispatch(btn);
   });
-  return {wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
+  return {reviewTable,tableSnapshot,wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
     fitsBudget(x,max){return !owned.has(x.key)&&price(x)>0&&price(x)<=max},
     get sort(){return prefs.sort},
     reset(){prefs={sort:0,cap:null,affordable:false}},

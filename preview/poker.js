@@ -1,7 +1,9 @@
 'use strict';
-function createPoker(solo){
+function createPoker(solo,market){
+  const fee=1000;
   const tables={emerald:'Emerald',garnet:'Garnet',amethyst:'Amethyst'};
-  const suits=['Spade','Heart','Diamond','Club'];
+  const suits=['Spade','Heart','Diamond','Club','Star','Moon'];
+  const num=n=>String(n/100);
   const glyphs='♠♥♦♣';
   const face=n=>'23456789TJQKA'[n%13].replace('T','10');
   let root,timer,ticker,sequence=0,table=null,last='',hold=0,hand='',busy=false,deadline=0;
@@ -41,8 +43,9 @@ function createPoker(solo){
     const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),10000);
     try{
       const res=await fetch('/api/poker',{method:'POST',headers:{'X-Editions':'poker-v1','Content-Type':'application/json'},
-        body:JSON.stringify({action,...params}),cache:'no-store',signal:ctrl.signal});
+        body:JSON.stringify({action,version:table?table.hand+table.phase:'',...params}),cache:'no-store',signal:ctrl.signal});
       const data=await res.json();
+      if(data.snapshot)market.tableSnapshot(data.snapshot);
       if(seq!==sequence||!root)return;
       if(!res.ok){
         note(data.error||'Try again.');
@@ -71,27 +74,28 @@ function createPoker(solo){
   const button=(act,text,cls='pkGlass',extra='')=>`<button type="button" class="${cls}" data-pk="${act}" ${extra}>${text}</button>`;
   function lobby(list){
     const rows=list?.map(t=>{
-      const state=t.playing?'In play':t.count===4?'Full':t.count?'Join':'Sit down';
-      return `<button type="button" class="pkRow" data-pk="join" data-room="${t.code}" ${t.playing||t.count===4?'disabled':''}>
-        <span class="pkMini" aria-hidden="true">♠</span><span class="pkRoomName">${tables[t.code]}<small>${t.count} / 4 seated</small></span>
-        <span class="pkStatus">${state}${t.playing||t.count===4?'':icon('arrow',16)}</span></button>`;
+      const state=t.playing?'In play':t.count===6?'Full':t.count?'Join':'Sit down';
+      return `<button type="button" class="pkRow" data-pk="join" data-room="${t.code}" ${t.playing||t.count===6?'disabled':''}>
+        <span class="pkMini" aria-hidden="true">♠</span><span class="pkRoomName">${tables[t.code]}<small>${t.count} / 6 · ${num(t.stake)} GRAM</small></span>
+        <span class="pkStatus">${state}${t.playing||t.count===6?'':icon('arrow',16)}</span></button>`;
     }).join('');
     return `<div class="pkHero">
       <div class="pkFan" aria-hidden="true">${['10','J','Q','K','A'].map((v,i)=>`<i style="--i:${i-2}">${v}<span>♠</span></i>`).join('')}</div>
-      <h1>Poker</h1><p>Five-card draw</p><small>2–4 players · No stakes</small></div>
+      <h1>Poker</h1><p>Five-card draw</p><small>2–6 players · 5% fee</small></div>
       <div class="pkHeading"><h2>Public tables</h2>${button('solo','Solo practice','pkSolo')}</div>
       <div class="pkRooms">${rows||'<div class="pkLoading">Finding tables…</div>'}</div>
       <div class="pkHeading"><h2>Private table</h2></div>
-      <div class="pkPair">${button('create','Create table','pkPrimary')}${button('code','Join by code')}</div>
+      <div class="pkPair">${button('create','Create · '+fee/100+' GRAM','pkPrimary')}${button('code','Join by code')}</div>
       <form class="pkJoin" hidden>
         <input name="code" placeholder="Table code" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" minlength="8" required>
         <button class="pkPrimary">Join</button>${button('cancel',icon('close',18),'pkCancel','aria-label="Cancel"')}
-      </form>`;
+      </form><p class="pkFoot">Simulated GRAM · No cash value</p>`;
   }
   function seat(p,pos,phase){
     if(!p)return `<span class="pkSeat pos${pos} pkEmpty" aria-label="Open seat">+</span>`;
-    return `<div class="pkSeat pos${pos} ${p.mine?'mySeat':''}">
-      <div class="pkCoin suit${p.seat}">${glyphs[p.seat]}${p.done&&phase==='draw'?icon('check',16):''}</div>
+    const checked=phase==='draw'?p.done:p.ready;
+    return `<div class="pkSeat pos${pos} ${p.mine?'mySeat':''} ${checked?'isReady':''}">
+      <div class="pkCoin suit${p.seat}">${['♠','♥','♦','♣','★','☾'][p.seat]}${checked?icon('check',16):''}</div>
       <div class="pkTag">${p.mine?'You':suits[p.seat]} · ${p.wins}</div></div>`;
   }
   function card(n,i,locked){
@@ -99,42 +103,51 @@ function createPoker(solo){
     return button('hold',`<span class="playingCard ${[1,2].includes(suit)?'redSuit':''}"><b>${face(n)}</b><span>${glyphs[suit]}</span></span><small></small>`,
       '',`data-index="${i}" style="--i:${i}" aria-label="${face(n)} of ${suits[suit]}s" aria-pressed="${!locked&&!!(hold&(1<<i))}" ${locked?'disabled':''}`);
   }
-  function drawLabel(){
-    const count=[1,2,4,8,16].filter(bit=>!(hold&bit)).length;
+  function drawCount(){return [1,2,4,8,16].filter(bit=>!(hold&bit)).length}
+  function drawLabel(six){
+    const count=drawCount();
+    if(six && count>3)return 'Hold at least two';
     return count?'Draw '+count:'Keep all five';
   }
   function game(t){
-    const host=t.players[0].mine,me=t.players.find(p=>p.mine);
+    const me=t.players.find(p=>p.mine),n=t.players.length;
     const others=t.players.filter(p=>!p.mine);
-    const drawing=t.phase==='draw',done=t.phase==='result',privateRoom=!tables[t.code];
-    const canDraw=drawing&&!me.done,full=t.players.length>=2;
+    const drawing=t.phase==='draw',done=t.phase==='result'&&!!me.cards,privateRoom=!tables[t.code];
+    const canDraw=drawing&&!me.done,six=n===6;
     const winners=t.players.filter(p=>p.winner);
     const outcome=winners.length>1?'Split win':!winners.length?'Hand over':winners[0].mine?'You win':suits[winners[0].seat]+' wins';
-    const title=drawing?(me.done?'Draw locked':'Your draw'):done?(me.cards?outcome:'Next hand'):full?'Ready to play':'Waiting for players';
-    const sub=drawing?`${t.players.filter(p=>p.done).length} / ${t.players.length} ready · <b class="pkClock"></b>`:
-      done?(me.cards?winners[0]?.rank||'Showdown':'Waiting for players'):`${t.players.length} / 4 seated`;
-    const result=done&&me.cards?`<div class="pkResults">${t.players.filter(p=>p.cards).sort((a,b)=>Number(b.winner)-Number(a.winner)).map(p=>`
-      <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}<small>${p.rank}</small></div>
+    const title=drawing?(me.done?'Draw locked':'Your draw'):done?outcome:n>=2?'Ready to play':'Waiting for players';
+    const pot=drawing||done?t.pot:t.stake*n;
+    const cut=drawing||done?t.cut:pot*t.commission/100;
+    const sub=drawing?`${t.players.filter(p=>p.done).length} / ${n} drawn · <b class="pkClock"></b>`:
+      done?winners[0]?.rank||'Showdown':`${n} / 6 seated`;
+    const result=done?`<div class="pkResults">${t.players.filter(p=>p.cards).sort((a,b)=>Number(b.winner)-Number(a.winner)).map(p=>`
+      <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}${p.winner?' +'+num(p.payout):''}<small>${p.rank}</small></div>
       <div class="pkFive">${p.cards.map(c=>`<b>${face(c)}<i class="suit${Math.floor(c/13)}">${glyphs[Math.floor(c/13)]}</i></b>`).join('')}</div></div>`).join('')}</div>`:'';
-    const hint=done? t.players.filter(p=>p.ready).length+' / '+t.players.length+' ready for the next hand':!full?(privateRoom?'Share the code above with friends.':'A second player can join from Public tables.'):
-      host?'You’re the host. Deal when everyone is here.':'Waiting for '+suits[t.players[0].seat]+' to deal.';
-    return `<div class="pkGame" data-phase="${t.phase}" data-room="${t.code}">
-      <div class="pkHeading"><h1>${tables[t.code]||'Private table'}</h1>${button('leave','Leave','pkLeave')}</div>
-      <div class="pkMeta">${privateRoom?button('copy',t.code+' '+icon('copy',15),'pkCopy'):'Five-card draw'}<span>${t.round?'Hand '+t.round:'No stakes'}</span></div>
+    const hint=n<2?(privateRoom?'Tap the code to share it with friends.':'Waiting for another player to join.'):
+      t.players.filter(p=>p.ready).length+' / '+n+' ready · All players must confirm';
+    const blocks=six && drawCount()>3;
+    return `<div class="pkGame" data-phase="${done?'result':drawing?'draw':'waiting'}" data-room="${t.code}">
+      <div class="pkHeading"><h1>${tables[t.code]||'Private table'}</h1>${drawing?`<span class="pkRound">Hand ${t.round}</span>`:button('leave','Leave','pkLeave')}</div>
+      <div class="pkMeta">${privateRoom?button('copy',t.code+' '+icon('copy',15),'pkCopy'):'Five-card draw'}<span>${num(t.stake)} GRAM · ${t.commission}% fee</span></div>
       <div class="pkArena"><div class="pkFelt"></div>
-        ${seat(others[0],1,t.phase)}${seat(others[1],2,t.phase)}${seat(others[2],3,t.phase)}${seat(me,0,t.phase)}
-        <div class="pkCenter"><strong>${title}</strong><span>${sub}</span></div>
+        ${[1,2,3,4,5].map((pos,i)=>seat(others[i],pos,t.phase)).join('')}${seat(me,0,t.phase)}
+        <div class="pkCenter">
+          ${n>1?`<div class="pkPot"><i aria-hidden="true"></i>Pot ${num(pot)}</div>`:''}
+          <strong>${title}</strong><span>${sub}</span></div>
       </div>
       ${drawing?`<div class="cards pkCards">${me.cards.map((n,i)=>card(n,i,!canDraw)).join('')}</div>
         <div class="pkHand">${me.rank}</div>
         <p class="pkHint">${canDraw?'Tap cards to hold. At zero, you keep all five.':'Waiting for the other players.'}</p>
-        ${button('draw',canDraw?drawLabel():'Draw locked','pkPrimary',canDraw?'':'disabled')}`:
-        `${result}<p class="pkHint">${hint}</p>
-        ${done?button('deal',me.ready?'Waiting for players':'Ready for next hand','pkPrimary',me.ready?'disabled':''):
-          host?button('deal','Deal cards','pkPrimary',full?'':'disabled'):''}`}
-      <p class="pkFoot">Scores show wins · Disconnected seats expire</p>
+        ${button('draw',canDraw?drawLabel(six):'Draw locked','pkPrimary',canDraw&&!blocks?'':'disabled')}`:
+        `${result}
+        ${n>1?`<div class="pkMoney"><span>Pot<b>${num(pot)}</b></span><span>Commission<b>${num(cut)}</b></span><span>Payout<b>${num(pot-cut)}</b></span></div>`:''}
+        <p class="pkHint">${hint}</p>
+        ${button('deal',me.ready?'Cancel ready':(done?'Play again':'Play')+' · '+num(t.stake)+' GRAM',me.ready?'pkGlass':'pkPrimary',n>=2?'':'disabled')}`}
+      <p class="pkFoot">Simulated GRAM · No cash value</p>
     </div>`;
   }
+
   function render(data){
     const t=data.table;
     if(t)deadline=Date.now()+(t.deadline-t.time)*1000;
@@ -158,6 +171,13 @@ function createPoker(solo){
     const b=e.target.closest('[data-pk]');
     if(!b||busy)return;
     const action=b.dataset.pk;
+    if(action==='create'){
+      market.reviewTable(fee,stake=>{
+        const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+        request('create',{fee,nonce,stake});
+      });
+      return;
+    }
     if(action==='solo'){stop();solo();return}
     if(action==='code'||action==='cancel'){
       joinOpen=action==='code';
@@ -171,16 +191,19 @@ function createPoker(solo){
     if(action==='hold'){
       hold^=1<<Number(b.dataset.index);
       b.setAttribute('aria-pressed',String(!!(hold&(1<<Number(b.dataset.index)))));
-      root.querySelector('[data-pk="draw"]').textContent=drawLabel();return;
+      const draw=root.querySelector('[data-pk="draw"]'),six=table.players.length===6;
+      draw.textContent=drawLabel(six);
+      draw.disabled=six&&drawCount()>3;
+      return;
     }
     if(action==='copy'){
       try{await navigator.clipboard.writeText(table.code);note('Table code copied.')}
       catch{note('Table code · '+table.code)}
       return;
     }
-    if(action==='leave' && table.phase==='draw' && !b.dataset.confirm){
-      b.dataset.confirm='yes';b.textContent='Leave hand?';
-      setTimeout(()=>{b.textContent='Leave';delete b.dataset.confirm},3000);return;
+    if(action==='deal'){
+      request(action,{code:table.code,hand:table.hand,ready:!table.players.find(p=>p.mine).ready,
+        stake:table.stake,commission:table.commission});return;
     }
     request(action,{code:b.dataset.room||table?.code,hand:table?.hand,hold});
   }
