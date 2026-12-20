@@ -319,11 +319,12 @@ function createSections(){
     const order=market.sort;
     const rows=results(q).filter(x=>market.visible(x) && (!serial || String(x.sample.serial)===serial) && (!onlySaved || favorites.has(x.key)));
     if(order===0){
-      rows.sort((a,b)=>Number(favorites.has(b.key))-Number(favorites.has(a.key))||
+      rows.sort((a,b)=>Number(market.listed(b))-Number(market.listed(a))||
+        Number(favorites.has(b.key))-Number(favorites.has(a.key))||
         Number(saved.has(b.slug))-Number(saved.has(a.slug))||
         (orderMap.get(a.key)??999)-(orderMap.get(b.key)??999));
       // Spread different serials of a collection through the default feed only.
-      if(!q && !onlySaved){
+      if(!q && !onlySaved && !rows.some(market.listed)){
         const recent=[];
         for(let i=0;i<rows.length;i++){
           let j=i;
@@ -429,7 +430,7 @@ function createSections(){
     const portfolio=[...market.owned.keys()].reverse().map(key=>feed.get(key));
     const items=[...favorites].map(id=>feed.get(id));
     app.innerHTML=top('Profile')+market.wallet()+`<section class="person"><span>${esc([...name][0].toUpperCase())}</span>
-      <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):'Saved on this device'}</small></div></section>
+      <div><h2>${esc(name)}</h2><small>${user?.username?'@'+esc(user.username):market.shared?'Shared demo · this browser':'Saved on this device'}</small></div></section>
       <div class="profileHead"><h2>Demo portfolio</h2><span>${portfolio.length}</span></div>
       <div class="deskRows portfolioList">${portfolio.map(row).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
       <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>

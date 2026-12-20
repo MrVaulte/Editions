@@ -40,18 +40,18 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
   --headPad:calc(var(--top) + 6px);
   margin-top:calc(0px - var(--headPad)); padding-top:var(--headPad);
 }
-/* Keep the tools floating over the artwork. Soften only the wordmark area. */
+/* Keep the tools floating over the artwork. Fade the blur out just below the controls. */
 .homeTop { pointer-events:none }
 .homeTop :is(button,.inventoryTools) { pointer-events:auto }
 .tg-fullscreen #app[data-section=home]::before { content:none }
 .homeTop::before {
   content:""; position:absolute; top:0; left:calc(0px - max(var(--pad),var(--left)));
-  right:calc(0px - max(var(--pad),var(--right))); height:calc(var(--headPad) + 56px); z-index:-1;
+  right:calc(0px - max(var(--pad),var(--right))); bottom:-9px; z-index:-1;
   -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
-  -webkit-mask-image:linear-gradient(to bottom,#000 38%,transparent);
-  mask-image:linear-gradient(to bottom,#000 38%,transparent);
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 44px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 44px),transparent);
 }
-.tg-fullscreen .homeTop::before { height:calc(var(--headPad) + 8px) }
+.android .homeTop::before { backdrop-filter:blur(10px) }
 .homeHead .logo { text-shadow:0 1px 5px #0009 }
 .homeGrid button { scroll-margin-block:calc(var(--top) + 120px) calc(var(--barH) + 60px) }
 .homeHead,.sectionHead { justify-content:center; height:48px; position:relative }

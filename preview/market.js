@@ -1,11 +1,16 @@
 'use strict';
 
-// Local simulation. One journal drives cash, purchases and active asking prices.
+// D1 supplies the shared demo. Isolated previews without a binding use a separate local journal.
 // All amounts are integer hundredths of demo GRAM. No wallet or signing calls.
 function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   const sheet=document.getElementById('marketSheet');
   const start=1250000, limit=99999999;
   const storeKey='editions.market.demo.v1';
+  const initial=document.querySelector('#demoState');
+  const shared=Boolean(initial);
+  const versions=new Map(),resale=new Set();
+  let cursor=0,syncing=false,generation=0,pending=null;
+  const listed=x=>resale.has(x.key);
   const samples={
     'heartlocket-1284':999900,'heartlocket-263':890000,'heartlocket-820':1090000,
     'durovscap-2766':68550,'astralshard-7':124000,'plushpepe-751':425000,
@@ -27,6 +32,77 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     if(!/^(?:\d{1,6}|\d{1,3}['’]\d{3})(?:[.,]\d{1,2})?$/.test(input))return NaN;
     return Math.round(Number(input.replace(/['’]/g,'').replace(',','.'))*100);
   }
+  function applySnapshot(data){
+    cursor=data.cursor;
+    balance=data.balance;entries=data.events;owned=new Map();
+    versions.clear();asks.clear();resale.clear();
+    for(const g of data.gifts){
+      if(!feed.has(g.key))continue;
+      versions.set(g.key,g.rev);asks.set(g.key,g.price);
+      if(g.mine)owned.set(g.key,{paid:g.paid,listing:g.price});
+      else if(g.secondary&&g.price)resale.add(g.key);
+    }
+    for(const key of basket)if(!asks.get(key)||owned.has(key))basket.delete(key);
+  }
+  const headers={'X-Editions':'demo-v1','Content-Type':'application/json'};
+  const api='/api/market';
+  async function send(options){
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),15000);
+    try{return await fetch(api,{...options,signal:controller.signal,cache:'no-store'})}
+    finally{clearTimeout(timer)}
+  }
+  const skipSync=()=>busy||sheet.open||document.hidden||document.activeElement?.matches('input,textarea');
+  async function sync(){
+    if(!shared||syncing||skipSync())return;
+    const seq=generation;
+    syncing=true;
+    try{
+      const response=await send({headers:{...headers,'X-Editions-Cursor':String(cursor)}});
+      if(!response.ok||response.status===204)return;
+      const data=await response.json();
+      if(seq!==generation||skipSync()||data.cursor===cursor)return;
+      applySnapshot(data);saveBasket();refresh();
+    }catch{/* Retry on resume or next poll. Writes always validate the displayed quote. */}
+    finally{syncing=false}
+  }
+  async function submitTrade(order){
+    const command=JSON.stringify(order);
+    if(!pending||pending.command!==command){
+      const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+      pending={command,body:JSON.stringify({...order,nonce})};
+    }
+    generation++;
+    busy=true;
+    const controls=sheet.querySelectorAll('button,input');
+    for(const c of controls)c.disabled=true;
+    fail('');
+    const content=sheet.querySelector('.panelBody');
+    const active=()=>sheet.open && content.isConnected;
+    try{
+      const r=await send({method:'POST',headers,body:pending.body});
+      const data=await r.json();
+      if(r.ok||r.status===409){
+        pending=null;
+        applySnapshot(r.ok?data:data.snapshot);
+        saveBasket();refresh();
+        if(!active())return false;
+        if(!r.ok){
+          panel('conflict','Market updated','<p class="tradeNote">The listing or balance changed. Check the latest price before confirming again.</p>'+action('close','Back to market'));
+          return false;
+        }
+        return true;
+      }
+      if(active())fail(data.error||'Unable to trade. Please try again.');
+    }catch{
+      if(active())fail('Could not confirm the result. Retry this order or check Activity.');
+    }finally{
+      busy=false;
+      for(const c of controls)c.disabled=false;
+    }
+    return false;
+  }
+  const purchase=ids=>({kind:'buy',items:ids.map(key=>({key,rev:versions.get(key),cost:asks.get(key)}))});
   function record(e){
     const {kind,key,cost,time}=e;
     if(!Number.isSafeInteger(time)||time<=0||time>8640000000000000||!Number.isSafeInteger(cost)||cost<0||cost>limit)return false;
@@ -54,9 +130,9 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       }
     }catch{storageOK=false}
   }
-  load();
+  if(!shared)load();
   try{privateView=localStorage.getItem(storeKey+'.hide')==='1'}catch{}
-  const basketKey=storeKey+'.basket';
+  const basketKey=storeKey+(shared?'.sharedBasket':'.basket');
   const basket=new Set();
   function loadBasket(){
     try{
@@ -66,7 +142,23 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     }catch{}
   }
   loadBasket();
+  if(shared){
+    applySnapshot(JSON.parse(initial.textContent));
+    initial.remove();
+    setInterval(sync,8000);
+    document.addEventListener('visibilitychange',sync);
+    window.addEventListener('focus',sync);
+    sheet.addEventListener('close',sync);
+  }
   window.addEventListener('storage',e=>{
+    if(shared){
+      if(!busy && !sheet.open && (e.key===basketKey||e.key===null)){
+        loadBasket();
+        for(const key of basket)if(!asks.get(key))basket.delete(key);
+        syncBasket();
+      }
+      return;
+    }
     if(e.key===storeKey||e.key===null){load();loadBasket();refresh()}
     else if(e.key===basketKey){loadBasket();syncBasket()}
     else return;
@@ -85,13 +177,14 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   function quote(x,inPortfolio=false){
     const item=owned.get(x.key);
-    if(!item)return unit(price(x));
+    if(!item)return price(x)?unit(price(x)):'<span class="ownedText">Not listed</span>';
     if(inPortfolio)return `<span class="ownedText"><small>${item.listing?'Listed':'Paid'}</small>${gram(item.listing||item.paid)}</span>`;
     return item.listing?`<span class="ownedText">Listed · ${gram(item.listing)}</span>`:'<span class="ownedText">In portfolio</span>';
   }
   function controls(x){
     const id=x.key, name=titleOf(x), item=owned.get(id);
     if(item)return `<div class="tileActions"><button class="tilePrice portfolioPrice" data-market="list" data-key="${id}" aria-label="Manage ${name}">${item.listing?'Listed '+unit(item.listing):'In portfolio'}</button></div>`;
+    if(!price(x))return '';
     return `<div class="tileActions">
       <button class="tilePrice" data-market="buy" data-key="${id}" aria-label="Review ${name} for ${gram(price(x))}">${unit(price(x))}</button>
       <button class="basketToggle" data-market="toggle" data-key="${id}" aria-label="Add ${name} to basket" aria-pressed="${basket.has(id)}">${icon('basket',21)}${icon('check',20)}</button>
@@ -124,7 +217,8 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   function trade(x){
     const item=owned.get(x.key);
-    const label=item?(item.listing?'Demo listing':'Demo purchase'):'Demo price';
+    if(!item&&!price(x))return '<div class="tradeBar">Not listed for sale</div>';
+    const label=item?(item.listing?'Demo listing':'Demo purchase'):listed(x)?'Tester listing':'Demo price';
     return `<div class="tradeBar"><div><small>${label}</small>${unit(item?.listing||item?.paid||price(x))}</div>
       <button class="actionSolid" data-market="${item?'list':'buy'}" data-key="${x.key}">${item?(item.listing?'Edit listing':'List for sale'):'Buy now'}</button></div>`;
   }
@@ -156,19 +250,20 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   function activity(){
     const transactions=entries.slice().reverse().map(e=>{
       const x=feed.get(e.key);
-      const note=({credit:'Added demo GRAM',buy:'Purchased',list:'Listed',remove:'Unlisted'})[e.kind];
+      const note=({credit:'Added demo GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
       const when=new Date(e.time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-      return `<div class="eventRow">${e.kind==='credit'?icon('add',22):art(x)}<div><b>${e.kind==='credit'?note:titleOf(x)}</b><small>${e.kind==='credit'?'':note+' · '}${when}</small></div><strong>${e.kind==='buy'?'−':e.kind==='credit'?'+':''}${e.cost?gram(e.cost):''}</strong></div>`;
+      return `<div class="eventRow">${e.kind==='credit'?icon('add',22):art(x)}<div><b>${e.kind==='credit'?note:titleOf(x)}</b><small>${e.kind==='credit'?'':note+' · '}${when}</small></div><strong>${e.kind==='buy'?'−':['sell','credit'].includes(e.kind)?'+':''}${e.cost?gram(e.cost):''}</strong></div>`;
     }).join('');
     panel('activity','Activity',`<div class="receipt">${line(`<button class="privacyToggle" data-market="privacy" aria-label="${privateView?'Show':'Hide'} demo balance">Demo balance ${icon(privateView?'hide':'eye',16)}</button>`,cash())}${line('In portfolio',owned.size)}</div>
       <div class="journal">${transactions}<div class="eventRow">${diamond(22)}<div><b>Opening balance</b><small>Demo wallet</small></div><strong>+${gram(start)}</strong></div></div>
-      <p class="tradeNote">This wallet uses simulated GRAM. Activity stays on this device.</p>${action('credit','Add demo GRAM')}`);
+      <p class="tradeNote">${shared?'Shared demo · simulated GRAM. This account is tied to this browser. Clearing cookies loses access.':'Local demo · purchases and listings stay on this device.'}</p>${action('credit','Add demo GRAM')}`);
   }
   function review(x){
     if(owned.has(x.key)){panel('owned','Already in portfolio',summary(x)+action('close','Done'));return}
+    if(!price(x)){panel('unavailable','Not listed',summary(x)+action('close','Done'));return}
     const cost=price(x),diff=balance-cost;
     panel('buy','Review purchase',`${summary(x)}<div class="receipt">
-      ${line('Demo price',gram(cost))}${line('Available',cash())}
+      ${line(listed(x)?'Tester listing':'Demo price',gram(cost))}${line('Available',cash())}
       ${line(diff>=0?'Balance after purchase':'Additional funds needed',privateView?'••••••':gram(Math.abs(diff)))}</div>
       <p class="tradeNote">Demo only. No real GRAM or Telegram gift will change hands.</p>
       ${diff<0?action('credit','Add demo GRAM'):action('confirm','Confirm · '+gram(cost))}`);
@@ -187,19 +282,22 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <p class="tradeNote">Demo only. No real GRAM or gifts will change hands.</p>
       ${cost>balance?action('credit','Add demo GRAM'):action('checkout','Confirm · '+gram(cost))}`);
   }
-  function checkout(){
+  async function checkout(){
     if(busy||current!=='basket'||!basket.size)return;
-    load();
     const cost=total(), ids=[...basket];
-    if(ids.some(id=>owned.has(id))||cost>balance){
-      for(const id of owned.keys())basket.delete(id);
-      saveBasket();refresh();reviewBasket();return;
+    if(shared){
+      if(!await submitTrade(purchase(ids)))return;
+    }else{
+      load();
+      if(ids.some(id=>owned.has(id))||cost>balance){
+        for(const id of owned.keys())basket.delete(id);
+        saveBasket();refresh();reviewBasket();return;
+      }
+      const time=Date.now();
+      for(const key of ids)record({kind:'buy',key,cost:asks.get(key),time});
+      basket.clear();
+      persist();
     }
-    // Validate the full order before appending purchases to the existing journal.
-    const time=Date.now();
-    for(const key of ids)record({kind:'buy',key,cost:asks.get(key),time});
-    basket.clear();
-    persist();
     panel('done','Added to portfolio',`<div class="successIcon">${icon('check',28)}</div>
       <div class="receipt">${line(ids.length===1?'1 collectible':ids.length+' collectibles',gram(cost))}${line('Demo balance',cash())}</div>
       ${storageOK?'':'<p class="tradeNote">Changes last for this session only.</p>'}
@@ -221,7 +319,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <form class="valueForm">
         <label>${listing?'Asking price':'Amount'}<span><input name="amount" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0.00" value="${startValue}"><b>GRAM</b></span></label>
         ${listing?'':`<div class="quickAmounts">${[100,500,1000,5000].map(n=>`<button type="button" data-amount="${n}">${amount(n*100)}</button>`).join('')}</div>`}
-        <p class="tradeNote">${listing?'Only you can see this demo listing. No gift will be transferred.':'Simulated funds only. No payment or wallet connection is required.'}</p>
+        <p class="tradeNote">${listing?(shared?'Other testers can buy this demo gift at your asking price. You receive the full amount in demo GRAM.':'Local demo. Only you can see this listing.'):'Simulated funds only. No payment or wallet connection is required.'}</p>
         <button class="actionSolid" type="submit">${listing?(item.listing?'Update listing':'Create demo listing'):'Add to demo balance'}</button>
       </form>${listing&&item.listing?'<button class="withdrawListing" data-market="remove">Remove listing</button>':''}`,previous);
   }
@@ -233,20 +331,25 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     refresh();
     busy=false;
   }
-  function commit(kind,cost){
+  async function commit(kind,cost){
     if(busy)return;
     const key=kind==='credit'?null:target?.key;
     const origin=prior;
-    load();
+    if(!shared)load();
     if(kind==='credit'&&balance+cost>limit){fail(`The demo balance limit is ${gram(limit)}.`);return}
-    if(!record({kind,cost,key,time:Date.now()})){
-      fail('This action is unavailable. Check your balance or change the amount.');
-      return;
+    if(shared){
+      const order=kind==='buy'?purchase([key]):kind==='credit'?{kind,cost}:{kind,key,cost,rev:versions.get(key)};
+      if(!await submitTrade(order))return;
+    }else{
+      if(!record({kind,cost,key,time:Date.now()})){
+        fail('This action is unavailable. Check your balance or change the amount.');
+        return;
+      }
+      if(kind==='buy')basket.delete(key);
+      persist();
     }
-    if(kind==='buy')basket.delete(key);
-    persist();
     const label={buy:'Added to portfolio',credit:'Demo funds added',list:'Demo listing saved',remove:'Listing removed'}[kind];
-    const message={buy:'Your demo purchase is saved in Profile.',credit:'Added '+gram(cost)+' to your demo wallet.',list:'Your demo asking price is '+gram(cost)+'.',remove:'This collectible stays in your demo portfolio.'}[kind];
+    const message={buy:'Your demo purchase is saved in Profile.',credit:'Added '+gram(cost)+' to your demo wallet.',list:(shared?'Listed for other testers at ':'Your demo asking price is ')+gram(cost)+'.',remove:'This collectible stays in your demo portfolio.'}[kind];
     panel('done',label,`<div class="successIcon">${icon('check',28)}</div>
       ${key?summary(target):''}
       <p class="tradeNote">${message}${storageOK?'':' Changes last for this session only.'}</p>
@@ -268,6 +371,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     prefs=next;sheet.close();applyFilters();
   }
   function visible(x){
+    if(!owned.has(x.key)&&!price(x))return false;
     const limit=prefs.affordable?Math.min(balance,prefs.cap??Infinity):prefs.cap;
     if(limit===null)return true;
     return !owned.has(x.key)&&price(x)<=limit;
@@ -280,6 +384,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     return [prefs.sort?sorts[prefs.sort]:'',prefs.cap!==null?'≤ '+gram(prefs.cap):'',prefs.affordable?'Within balance':''].filter(Boolean).join(' · ');
   }
   function dispatch(btn){
+    if(busy)return;
     const mode=btn.dataset.market;
     if(!mode)return;
     if(btn.dataset.key)target=feed.get(btn.dataset.key);
@@ -337,14 +442,15 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     else if(current==='list'||current==='credit')commit(current,cost);
   });
   sheet.addEventListener('cancel',e=>{
+    if(busy){e.preventDefault();return}
     if(prior){e.preventDefault();previousPanel()}
   });
   app.addEventListener('click',e=>{
     const btn=e.target.closest('[data-market]');
     if(btn)dispatch(btn);
   });
-  return {wallet,quote,trade,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
-    fitsBudget(x,max){return !owned.has(x.key)&&price(x)<=max},
+  return {wallet,quote,trade,shared,listed,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
+    fitsBudget(x,max){return !owned.has(x.key)&&price(x)>0&&price(x)<=max},
     get sort(){return prefs.sort},
     reset(){prefs={sort:0,cap:null,affordable:false}},
     close(){if(sheet.open)sheet.close()}
