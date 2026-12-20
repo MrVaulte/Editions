@@ -20,7 +20,7 @@ with sync_playwright() as p:
    return r.abort()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=66',wait_until='load')
+  t.goto(base+'?v=67',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.locator('button[type=submit]').click()
   t.evaluate('finishIntro()')
@@ -33,10 +33,15 @@ with sync_playwright() as p:
   t.wait_for_selector('.successIcon')
   press(t,'close')
  def delivered(t,keys):
-  t.wait_for_selector('.portfolioList .deskRow')
+  t.wait_for_selector('.portfolioList .profileTile')
   assert t.url.endswith('#/profile')
-  assert t.locator('.portfolioList .deskRow').evaluate_all("rows=>rows.map(r=>r.dataset.open)")[:len(keys)]==keys
+  assert t.locator('.portfolioList .profileTile').evaluate_all("rows=>rows.map(r=>r.dataset.open)")[:len(keys)]==keys
   t.wait_for_selector('.purchaseFlight',state='detached')
+  tiles=t.locator('.portfolioList .profileTile')
+  assert tiles.evaluate_all('cards=>cards.every(c=>Math.abs(c.offsetWidth-c.offsetHeight)<=1)')
+  if len(keys)>1:
+   assert tiles.nth(0).bounding_box()['y']==tiles.nth(1).bounding_box()['y']
+  assert t.locator('.profileLevel').bounding_box()['y']==t.locator('.profileVolume').bounding_box()['y']
   assert 'demo' not in t.locator('#app').inner_text().lower()
  def check_home(t,keys):
   t.locator('#sections [data-section=home]').click()

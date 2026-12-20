@@ -390,7 +390,7 @@ function createSections(){
     }
   });
   function row(x){
-    return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${market.quote(x,active==='profile'&&market.owned.has(x.key))}</button>`;
+    return `<button class="deskRow" data-open="${x.key}">${art(x)}<span>${titleOf(x)}<small>${esc(x.sample.model)} · ${esc(x.sample.backdrop)}</small></span>${market.quote(x)}</button>`;
   }
   function searchTerm(){
     const budget=answer.match(/\b(under|below|up to)\s+(\d{1,3}(?:[,'’]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:ton|grams?)?\b/i);
@@ -438,7 +438,15 @@ function createSections(){
     photo.onload=()=>frame.replaceChildren(photo);
     photo.src=url.href;
   }
+  function profileTile(x){
+    return `<button class="giftPrint profileTile" data-open="${x.key}" data-pattern="${x.key}" style="${tint(x)}"
+      aria-label="${titleOf(x)}, ${esc(x.sample.model)}, ${esc(x.sample.backdrop)}">
+      ${art(x)}<span class="tileSerial">#${x.sample.serial}</span>
+      <span class="tileQuote">${market.quote(x,true)}</span>
+    </button>`;
+  }
   function profile(){
+    patterns?.disconnect();
     const user=telegram?.initDataUnsafe?.user;
     const names=[user?.first_name,user?.last_name].filter(Boolean);
     const name=names.join(' ')||user?.username||'Guest';
@@ -452,11 +460,12 @@ function createSections(){
     </section>
       ${market.profileFunds()}
       <div class="profileHead"><h2>Portfolio</h2><span>${portfolio.length}</span></div>
-      <div class="deskRows portfolioList">${portfolio.map(row).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
+      <div class="profileGrid portfolioList">${portfolio.map(profileTile).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
       <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>
-      <div class="deskRows">${items.map(row).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>
+      <div class="profileGrid savedGrid">${items.map(profileTile).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>
       <button class="deskAction" data-act="tour">Replay guide</button>`;
     showAvatar(user?.photo_url);
+    watchArt();
   }
   // Five-card draw practice. A single exchange, no chips or balances.
   function deal(){

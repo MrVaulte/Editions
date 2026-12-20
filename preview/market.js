@@ -194,7 +194,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   function quote(x,inPortfolio=false){
     const item=owned.get(x.key);
     if(!item)return price(x)?unit(price(x)):'<span class="ownedText">Not listed</span>';
-    if(inPortfolio)return `<span class="ownedText"><small>${item.listing?'Listed':'Paid'}</small>${gram(item.listing||item.paid)}</span>`;
+    if(inPortfolio)return `<span class="ownedText"><small>${item.listing?'Listed':'Paid'}</small>${unit(item.listing||item.paid)}</span>`;
     return item.listing?`<span class="ownedText">Listed · ${gram(item.listing)}</span>`:'<span class="ownedText">In portfolio</span>';
   }
   function controls(x){
@@ -333,15 +333,19 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     heading.setAttribute('aria-label',`Portfolio, ${ids.length} ${ids.length===1?'gift':'gifts'} added`);
     heading.focus({preventScroll:true});
     try{telegram?.HapticFeedback?.notificationOccurred?.('success')}catch{}
+    const rows=app.querySelectorAll('.portfolioList .profileTile');
+    // Keep the first purchased square above the tab bar on short screens.
+    const bottom=document.querySelector('#sections').getBoundingClientRect().top;
+    const overflow=rows[0]?.getBoundingClientRect().bottom+12-bottom;
+    if(overflow>0)scrollBy(0,overflow);
     if(!animate)return;
 
-    // Limit composited layers on small phones. Additional gifts arrive with the list.
-    const rows=[...app.querySelectorAll('.portfolioList .deskRow')];
+    // Limit composited layers on small phones. Additional gifts arrive with the grid.
     const tiles=[];
     for(let i=0;i<ids.length && tiles.length<6;i++){
       const row=rows[i],from=starts[i];
       if(!from || row?.dataset.open!==ids[i])continue;
-      const to=row.querySelector('.miniArt').getBoundingClientRect();
+      const to=row.getBoundingClientRect();
       tiles.push({row,from,to,node:sources[i].cloneNode(true)});
     }
     if(!tiles.length)return;
@@ -379,7 +383,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
           extra.textContent='+'+(ids.length-tiles.length);
           node.append(extra);
         }
-        const delay=i*65,scale=to.width/(from.width-12);
+        const delay=i*65,scale=to.width/from.width;
         node.style.width=node.style.height=from.width+'px';
         const img=node.querySelector('img');
         if(img)img.loading='eager';
@@ -395,10 +399,10 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
           {transform:pose(dx,dy,scale)}
         ],{duration:980,delay,fill:'both'}));
         animations.push(row.animate([
-          {opacity:0,transform:'translateY(10px)'},
-          {opacity:1,transform:'none',backgroundColor:'#ffffff18',offset:.65},
-          {opacity:1,backgroundColor:'transparent'}
-        ],{duration:500,delay:delay+630,fill:'backwards'}));
+          {opacity:0,transform:'scale(.89)'},
+          {opacity:1,transform:'scale(1.015)',offset:.74},
+          {opacity:1,transform:'none'}
+        ],{duration:310,delay:delay+765,fill:'backwards',easing:'ease-out'}));
         animations.push(node.animate([{opacity:1},{opacity:0}],{delay:delay+858,duration:125,fill:'forwards'}));
       });
       Promise.all(animations.map(a=>a.finished)).then(finish,finish);
