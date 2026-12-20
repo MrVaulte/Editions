@@ -131,11 +131,6 @@ body:has(#marketSheet[open]) { overflow:hidden }
 .basketToggle svg:last-child,.basketToggle[aria-pressed=true] svg:first-child { transform:scale(.45) rotate(-18deg); opacity:0 }
 .basketToggle[aria-pressed=true] { color:#fff }
 .basketToggle[aria-pressed=true] svg:last-child { transform:none; opacity:1; stroke:currentColor; fill:none; stroke-width:2.6 }
-.portfolioPrice { color:var(--jade); font-size:13px; font-weight:550; gap:6px }
-.portfolioPrice .gramUnit { font-size:13px }
-@container (max-width:155px) {
-  .portfolioPrice { flex-direction:column; gap:0; font-size:12px }
-}
 .basketTotal {
   flex:none; height:46px; width:min(38%,128px); margin-left:9px; overflow:hidden;
   color:#fff; background:linear-gradient(155deg,#414247f5,#25262aee 62%,#333438f7);

@@ -20,7 +20,7 @@ with sync_playwright() as p:
    return r.abort()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=64',wait_until='load')
+  t.goto(base+'?v=65',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.locator('button[type=submit]').click()
   t.evaluate('finishIntro()')
@@ -38,6 +38,15 @@ with sync_playwright() as p:
   assert t.locator('.portfolioList .deskRow').evaluate_all("rows=>rows.map(r=>r.dataset.open)")[:len(keys)]==keys
   t.wait_for_selector('.purchaseFlight',state='detached')
   assert 'demo' not in t.locator('#app').inner_text().lower()
+ def check_home(t,keys):
+  t.locator('#sections [data-section=home]').click()
+  t.wait_for_selector('.homeGrid .homeTile')
+  assert not set(keys).intersection(t.locator('.homeTile').evaluate_all("tiles=>tiles.map(t=>t.dataset.open)"))
+  search=t.locator('.homeSearch input')
+  search.fill('#'+keys[0].split('-')[-1])
+  assert not t.locator('.homeTile[data-open="'+keys[0]+'"]').count()
+  search.fill('')
+  search.blur()
  def balance(t):return t.locator('.vaultTotal b').inner_text()
  def signal(t):t.evaluate('window.dispatchEvent(new Event("focus"))')
  a=create()
@@ -46,6 +55,8 @@ with sync_playwright() as p:
  a.locator(price(key)).click()
  press(a,'confirm')
  delivered(a,[key])
+ check_home(a,[key])
+ a.locator('#sections [data-section=profile]').click()
  amt=balance(a)
  print('primary purchase',key,amt)
  second=create()
@@ -57,6 +68,9 @@ with sync_playwright() as p:
  a.locator('#marketSheet [type=submit]').click()
  done(a)
  a.evaluate("go('#/profile')")
+ check_home(a,[key])
+ a.locator('#sections [data-section=profile]').click()
+ assert 'Listed' in a.locator('.portfolioList .ownedText').inner_text()
  signal(second)
  second.wait_for_selector(price(key))
  assert '123.45' in second.locator(price(key)).inner_text()
@@ -74,7 +88,7 @@ with sync_playwright() as p:
  assert 'Sold' in a.locator('.journal').inner_text()
  print('seller received',balance(a),'buyer owns',key)
  press(a,'close')
- second.evaluate("go('#/home')")
+ check_home(second,[key])
  keys=second.locator('.basketToggle').evaluate_all("""buttons=>buttons.filter(b=>
   parseFloat(b.previousElementSibling.innerText.replaceAll("'",''))<300).slice(0,3).map(b=>b.dataset.key)""")
  assert len(keys)==3
@@ -87,6 +101,7 @@ with sync_playwright() as p:
  second.wait_for_selector('.purchaseFlight .dealArt')
  assert second.locator('.purchaseFlight .dealArt').count()==3
  delivered(second,keys)
+ check_home(second,[key,*keys])
  print('3 gifts delivered in basket order')
  assert not errors
  print('PASS two isolated browsers')

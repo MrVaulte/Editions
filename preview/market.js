@@ -185,9 +185,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     return item.listing?`<span class="ownedText">Listed · ${gram(item.listing)}</span>`:'<span class="ownedText">In portfolio</span>';
   }
   function controls(x){
-    const id=x.key, name=titleOf(x), item=owned.get(id);
-    if(item)return `<div class="tileActions"><button class="tilePrice portfolioPrice" data-market="list" data-key="${id}" aria-label="Manage ${name}">${item.listing?'Listed '+unit(item.listing):'In portfolio'}</button></div>`;
-    if(!price(x))return '';
+    const id=x.key, name=titleOf(x);
     return `<div class="tileActions">
       <button class="tilePrice" data-market="buy" data-key="${id}" aria-label="Review ${name} for ${gram(price(x))}">${unit(price(x))}</button>
       <button class="basketToggle" data-market="toggle" data-key="${id}" aria-label="Add ${name} to basket" aria-pressed="${basket.has(id)}">${icon('basket',21)}${icon('check',20)}</button>
@@ -462,10 +460,9 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     prefs=next;sheet.close();applyFilters();
   }
   function visible(x){
-    if(!owned.has(x.key)&&!price(x))return false;
+    if(owned.has(x.key)||!price(x))return false;
     const limit=prefs.affordable?Math.min(balance,prefs.cap??Infinity):prefs.cap;
-    if(limit===null)return true;
-    return !owned.has(x.key)&&price(x)<=limit;
+    return limit===null||price(x)<=limit;
   }
   function sortedCost(x){
     const item=owned.get(x.key);
