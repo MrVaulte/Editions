@@ -3,99 +3,132 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-  <meta name="theme-color" content="#090a0d">
-  <title>εditions · Gift gallery</title>
+  <meta name="theme-color" content="#030408">
+  <meta name="robots" content="noindex,nofollow">
+  <title>εditions · Restricted beta</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css?v=31">
-  <link rel="stylesheet" href="guide.css?v=47">
-  <link rel="stylesheet" href="home.css?v=56">
-  <link rel="stylesheet" href="market.css?v=56">
   <style>
-    /* Use SVG units for WebKit and retire the pen mask once the stroke finishes. */
-    #intro .ink { stroke-dasharray:2830 }
-    @keyframes write {
-      0% { stroke-dashoffset:2830; opacity:0 }
-      14% { opacity:1 }
-      100% { stroke-dashoffset:0; opacity:1 }
+    * { box-sizing:border-box }
+    :root {
+      color-scheme:dark;
+      --mono:"Courier New",monospace;
+      --top:max(18px,env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px));
+      --bottom:max(18px,env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));
+      --rim:inset 0 1px 0 #ffffff35,inset 0 -1px 0 #ffffff12,inset 0 0 0 1px #ffffff12;
     }
-    #intro .epsilon g { animation:finish-pen 1.98s steps(1,end) forwards }
-    @keyframes finish-pen {
-      from { mask:url(#pen) }
-      to { mask:none }
+    body {
+      margin:0; color:#f8f8fb; background:#020307;
+      font:16px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+      display:flex; flex-direction:column; align-items:center;
+      min-height:100vh; min-height:100dvh;
+      padding:calc(var(--top) + var(--tg-content-safe-area-inset-top,0px)) 20px var(--bottom);
     }
-    /* Avoid repeatedly sampling moving cards behind translucent Android controls. */
-    .android :is(.serial,.detail .heart,#sheet,#guide .glassDetails,#guide .tourNext),
-    .android.tg-fullscreen #app::before {
-      -webkit-backdrop-filter:none !important;
-      backdrop-filter:none !important;
+    body::before {
+      content:""; position:fixed; z-index:-1; inset:0; pointer-events:none;
+      background:radial-gradient(ellipse at 50% 35%,#a7c7ff10,transparent 41%),
+        linear-gradient(#0003,#0203058a),url('/blackwater.png') center/100% 100% no-repeat;
     }
-    .android .serial,.android .detail .heart { background-color:#101421bd }
-    .android #sheet { background-color:#10141afa }
-    .android #guide .glassDetails { background-color:#121314ed }
-    .android #guide:is([data-page="0"],[data-page="1"]) .tourNext { background-color:#273952e6 }
-    .android.tg-fullscreen #app::before { background:#090a0d }
-    .android .letters span { filter:none !important }
+    header { font:bold clamp(23px,6.8vw,29px)/1 var(--mono); letter-spacing:-.055em; padding:3px 0 }
+    main { width:min(100%,328px); text-align:center; margin:auto; padding:30px 0 58px }
+    .seal {
+      display:grid; place-items:center; width:76px; height:76px; margin:0 auto 26px; border-radius:50%;
+      background:radial-gradient(ellipse at 32% 0%,#ffffff25,transparent 57%),
+        linear-gradient(150deg,#ffffff12,#ffffff04 57%,#ffffff0d);
+      box-shadow:inset 0 1px 1px #fff7,inset 0 0 0 1px #ffffff1a,inset 0 -2px 6px #ffffff12,0 5px 32px #0006;
+    }
+    .seal svg { width:35px; height:35px; filter:drop-shadow(0 1px 7px #ffffff36) }
+    h1 { font:bold clamp(26px,7vw,32px)/1.1 var(--mono); letter-spacing:-.06em; margin:0 }
+    p { margin:10px 0 0; color:#acaeb7; font-size:15px; letter-spacing:-.015em }
+    .digits { position:relative; margin:30px auto 0; display:grid; grid-template-columns:repeat(4,1fr); gap:10px; max-width:284px }
+    .digits span {
+      height:clamp(58px,16vw,70px); display:grid; place-items:center; border-radius:20px;
+      background:linear-gradient(142deg,#ffffff1b,#ffffff0a 60%,#ffffff10);
+      box-shadow:var(--rim); transition:box-shadow .16s,background-color .16s;
+    }
+    .digits span::after {
+      content:""; border-radius:50%; width:7px; height:7px; background:#ffffff36;
+      transition:transform .15s,background-color .15s;
+    }
+    .digits .filled::after { transform:scale(1.48); background:white }
+    .digits:focus-within .active { background-color:#ffffff0b; box-shadow:var(--rim),inset 0 0 0 1.5px #fffd,0 0 18px #ffffff0d }
+    input {
+      position:absolute; inset:0; width:100%; height:100%; margin:0; border:0; padding:0;
+      opacity:.01; font-size:18px; color:transparent; caret-color:transparent; background:transparent;
+      cursor:text; -webkit-tap-highlight-color:transparent;
+    }
+    #feedback { min-height:21px; margin:9px 0 13px; font-size:14px; color:#ffb7b2 }
+    button {
+      width:100%; height:50px; border:0; border-radius:30px; background:#f7f8fa; color:#090a0d;
+      cursor:pointer; font:600 16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+      letter-spacing:-.025em; transition:transform .18s,background-color .2s; -webkit-tap-highlight-color:transparent;
+    }
+    button:active { transform:scale(.975) }
+    button:focus-visible { outline:2px solid white; outline-offset:4px }
+    button:disabled { cursor:wait; opacity:.72 }
+    @media(max-height:520px) {
+      main { padding:18px 0 0 }
+      .seal { display:none }
+      .digits { margin-top:17px }
+      .digits span { height:52px; border-radius:16px }
+      #feedback { margin:4px 0 }
+    }
+    @media(max-height:340px) { header { display:none } main { padding-top:0 } }
+    @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
   </style>
-  <script>
-    // The browser preview works offline. Load the bridge only in a Mini App.
-    const telegramLaunch = /(?:^#|&)tgWebApp(?:Version|Data|Platform)=/.test(location.hash)
-      || Boolean(window.TelegramWebviewProxy || window.Telegram?.WebApp);
-    if (telegramLaunch && !window.Telegram?.WebApp) {
-      const sdk = document.createElement('script');
-      sdk.id = 'telegram-sdk';
-      sdk.src = 'https://telegram.org/js/telegram-web-app.js?65';
-      document.head.append(sdk);
-    }
-  </script>
-  <link rel="preload" as="image" href="highlights/heartlocket.png">
-  <link rel="preconnect" href="https://nft.fragment.com">
-  <script defer src="gifts.js?v=10"></script>
-  <script defer src="collections.js?v=11"></script>
-  <script defer src="fixtures.js"></script>
-  <script defer src="artwork.js"></script>
-  <script defer src="guide.js?v=48"></script>
-  <script defer src="market.js?v=57"></script>
-  <script defer src="home.js?v=57"></script>
-  <script defer src="app.js?v=50"></script>
-  <script defer src="motion.js?v=31"></script>
 </head>
 <body>
-  <!-- Outline adapted from the Gram Diamond Mark at https://ton.org/media -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="gramMark" viewBox="-3 -3 106 106"><path d="M66.523 11.333H33.477c-4.401 0-6.601 0-8.592.616a13.792 13.792 0 0 0-4.808 2.625c-1.594 1.341-2.784 3.192-5.164 6.894L4.408 37.81c-1.572 2.446-2.358 3.67-2.572 4.956a6.322 6.322 0 0 0 .362 3.37c.482 1.212 1.51 2.24 3.567 4.296l39.033 39.034c1.821 1.82 2.731 2.731 3.781 3.072.924.3 1.918.3 2.842 0 1.05-.34 1.96-1.251 3.78-3.072l39.035-39.034c2.056-2.056 3.084-3.084 3.566-4.296a6.32 6.32 0 0 0 .362-3.37c-.214-1.287-1-2.51-2.572-4.956L85.087 21.47c-2.38-3.703-3.57-5.554-5.164-6.895a13.792 13.792 0 0 0-4.808-2.625c-1.99-.616-4.191-.616-8.592-.616z" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/></symbol></svg>
-  <dialog id="intro" aria-label="εditions · Tap to skip">
-    <div class="introSurface" aria-hidden="true"></div>
-    <div class="flight">
-    <div class="wordmark"><span class="initial"><svg class="epsilon" viewBox="209 -5 826 968" aria-hidden="true">
-      <defs>
-        <mask id="pen" maskUnits="userSpaceOnUse" x="170" y="-80" width="930" height="1100">
-          <path class="ink" d="M933 868 L933 658 Q795 839 582 839 C270 839 209 469 601 469 L761 469 L591 469 C195 469 194 68 618 68 Q787 68 955 144"
-            transform="translate(0 930) scale(1 -1)" fill="none" stroke="#fff"
-            stroke-width="294" stroke-linecap="round" stroke-linejoin="round"/>
-        </mask>
-      </defs>
-      <g mask="url(#pen)">
-        <path transform="translate(0 930) scale(1 -1)" fill="currentColor"
-          d="M779 566V365H682Q554 365 484 336Q414 307 414 264Q414 232 467 202Q520 172 623 172Q718 172 840 212Q892 229 919 229Q971 229 1003 197.5Q1035 166 1035 127Q1035 57 911.5 12Q788 -33 619 -33Q426 -33 317.5 55Q209 143 209 263Q209 397 333 485Q228 561 228 664Q228 771 327 853Q426 935 602 935Q729 935 837 874Q871 935 931 935Q1033 935 1033 814L1031 761L1035 664Q1035 605 1002 577.5Q969 550 931 550Q886 550 843 604Q742 730 588 730Q514 730 473.5 708Q433 686 433 657Q433 566 681 566Z"/>
-      </g>
-    </svg></span>
-    <span class="letters" aria-hidden="true"><span style="--n:0">d</span><span style="--n:1">i</span><span style="--n:2">t</span><span style="--n:3">i</span><span style="--n:4">o</span><span style="--n:5">n</span><span style="--n:6">s</span></span>
+  <header>εditions</header>
+  <main>
+    <div class="seal" aria-hidden="true">
+      <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <path d="M11 16v-5a7 7 0 0 1 14 0v5"/>
+        <rect x="6.5" y="15" width="23" height="17.5" rx="5.6"/>
+        <path d="M18 22v3.5" stroke-width="2.8"/>
+      </svg>
     </div>
-    </div>
-  </dialog>
-  <main id="app"></main>
-  <nav id="sections" aria-label="Main" hidden></nav>
-  <dialog id="marketSheet" aria-labelledby="marketHeading"></dialog>
-  <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
-  <dialog id="guide" aria-labelledby="tourTitle">
-    <div class="dockLogo" aria-label="εditions"></div>
-    <div class="tourFrame">
-      <div class="tourBar">
-        <button class="tourBack" aria-label="Previous step"></button>
-        <div class="tourTrack" role="img"></div>
+    <h1>Restricted beta</h1>
+    <p id="hint">Enter your four-digit access code.</p>
+    <form method="post" autocomplete="off">
+      <div class="digits">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span>
+        <span aria-hidden="true"></span><span aria-hidden="true"></span>
+        <input id="code" name="code" aria-label="Beta access code" aria-describedby="hint feedback"
+          type="password" inputmode="numeric" enterkeyhint="go" autocomplete="off" maxlength="4" required pattern="[0-9]{4}">
       </div>
-      <div class="tourBody"></div>
-      <button class="tourNext"></button>
-    </div>
-  </dialog>
+      <p id="feedback" role="alert"><!--feedback--></p>
+      <button type="submit">Continue</button>
+    </form>
+  </main>
+  <script>
+    const field=document.querySelector('#code'), form=field.form, submit=form.querySelector('button');
+    const slots=[...document.querySelectorAll('.digits span')], feedback=document.querySelector('#feedback');
+    function sync(){
+      const n=field.value.length;
+      slots.forEach((s,i)=>{
+        s.classList.toggle('filled',i<n);
+        s.classList.toggle('active',i===Math.min(n,3));
+      });
+    }
+    field.oninput=()=>{
+      field.value=field.value.replace(/[^0-9]/g,'');
+      feedback.textContent='';
+      sync();
+    };
+    field.oninvalid=e=>{e.preventDefault();feedback.textContent='Enter all four digits.';field.focus()};
+    form.onsubmit=()=>{submit.disabled=true;submit.textContent='Checking…'};
+    window.addEventListener('pageshow',()=>{
+      field.value='';sync();submit.disabled=false;submit.textContent='Continue';
+    });
+    if(/(?:^#|&)tgWebApp(?:Version|Data|Platform)=/.test(location.hash) ||
+       window.TelegramWebviewProxy || window.Telegram?.WebApp){
+      const ready=()=>{window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand?.()};
+      if(window.Telegram?.WebApp)ready();
+      else {
+        const sdk=document.createElement('script');
+        sdk.src='https://telegram.org/js/telegram-web-app.js?65';
+        sdk.onload=ready; document.head.append(sdk);
+      }
+    }
+  </script>
 </body>
 </html>
