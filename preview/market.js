@@ -24,9 +24,11 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   let entries=[],balance=start,turnover=0,owned=new Map(),storageOK=true,privateView=false;
   const formatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
   const amount=n=>formatter.format(n/100).replaceAll(',',"'");
+  // Profile drops fractional GRAM. Show small positive amounts distinctly from zero.
+  const profileAmount=n=>n>0 && n<100?'&lt;1':amount(n-n%100);
   const gram=n=>amount(n)+' GRAM';
   const diamond=size=>`<svg width="${size}" height="${size}" aria-hidden="true"><use href="#gramMark"/></svg>`;
-  const unit=n=>`<span class="gramUnit" aria-label="${gram(n)}">${diamond(16)}${amount(n)}</span>`;
+  const unit=(n,format=amount)=>`<span class="gramUnit" aria-label="${gram(n)}">${diamond(16)}${format(n)}</span>`;
   const cash=()=>privateView?'••••••':gram(balance);
   function parse(input){
     if(!/^(?:\d{1,6}|\d{1,3}['’]\d{3})(?:[.,]\d{1,2})?$/.test(input))return NaN;
@@ -175,26 +177,26 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     hide:'<path d="M3 3l18 18M9 5.5Q16 3 22 12l-3 3.8M6 7Q3 10 2 12q5.5 9 14 6M10 10a3 3 0 0 0 4 4"/>'
   };
   Object.assign(icons,symbols);
-  function wallet(includeNotice=true){
-    return `<button class="vaultPill vaultTotal" data-market="activity" aria-label="Balance ${cash()}. View activity">${diamond(21)}<b>${privateView?'••••••':amount(balance)}</b></button>
+  function wallet(includeNotice=true,format=amount){
+    return `<button class="vaultPill vaultTotal" data-market="activity" aria-label="Balance ${cash()}. View activity">${diamond(21)}<b>${privateView?'••••••':format(balance)}</b></button>
       ${storageOK||!includeNotice?'':'<p class="localNotice">Activity lasts only for this session.</p>'}`;
   }
   function profileFunds(){
     // Turnover uses the same integer hundredths as balance.
     const level=turnover>=1000000?'Patron':turnover>=100000?'Curator':'Collector';
-    const value=privateView?'••••••':amount(turnover);
+    const value=privateView?'••••••':profileAmount(turnover);
     return `<section class="profileFunds" aria-label="Account">
-      ${wallet()}
+      ${wallet(true,profileAmount)}
       <div class="profileStats">
         <div class="profileLevel" aria-label="Level ${level}">${level}</div>
-        <div class="profileVolume"><strong aria-label="Turnover ${value} GRAM">${diamond(16)}${value}</strong></div>
+        <div class="profileVolume"><strong aria-label="Turnover ${privateView?value:amount(turnover)} GRAM">${diamond(16)}${value}</strong></div>
       </div>
     </section>`;
   }
   function quote(x,inPortfolio=false){
     const item=owned.get(x.key);
-    if(!item)return price(x)?unit(price(x)):'<span class="ownedText">Not listed</span>';
-    if(inPortfolio)return `<span class="ownedText"><span class="giftLabel">${item.listing?'Listed':'Paid'}</span>${unit(item.listing||item.paid)}</span>`;
+    if(!item)return price(x)?unit(price(x),inPortfolio?profileAmount:amount):'<span class="ownedText">Not listed</span>';
+    if(inPortfolio)return `<span class="ownedText"><span class="giftLabel">${item.listing?'Listed':'Paid'}</span>${unit(item.listing||item.paid,profileAmount)}</span>`;
     return item.listing?`<span class="ownedText">Listed · ${gram(item.listing)}</span>`:'<span class="ownedText">In portfolio</span>';
   }
   function controls(x){

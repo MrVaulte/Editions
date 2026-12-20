@@ -185,8 +185,8 @@ body.editingField #app.compactDock .homeDock { transform:none }
 .person { text-align:center; overflow-wrap:anywhere; padding:clamp(10px,2.4dvh,26px) 0 19px }
 .profileAvatar {
   position:relative; isolation:isolate; display:grid; place-items:center; margin:0 auto 13px;
-  width:clamp(124px,18.5dvh,164px); aspect-ratio:1; border-radius:50%;
-  font:bold clamp(38px,6dvh,54px)/1 var(--mono); letter-spacing:-.05em;
+  width:clamp(152px,23.5dvh,204px); aspect-ratio:1; border-radius:50%;
+  font:bold clamp(46px,7dvh,66px)/1 var(--mono); letter-spacing:-.05em;
   background:radial-gradient(ellipse at 32% 5%,#505157,#222327 58%,#131416);
   box-shadow:0 6px 26px #0007,0 0 38px #ffffff0f;
 }
@@ -199,7 +199,7 @@ body.editingField #app.compactDock .homeDock { transform:none }
 .person small { font-size:14px; color:var(--quiet); margin-top:3px }
 @media(max-height:650px) {
   .person { padding:8px 0 14px }
-  .profileAvatar { width:116px; margin-bottom:10px }
+  .profileAvatar { width:146px; margin-bottom:10px }
 }
 .profileGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(7px,2.2vw,11px) }
 .profileGrid .deskLink { grid-column:1/-1; background:#17181c; border-radius:999px }

@@ -20,7 +20,7 @@ with sync_playwright() as p:
    return r.abort()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=68',wait_until='load')
+  t.goto(base+'?v=69',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.locator('button[type=submit]').click()
   t.evaluate('finishIntro()')
@@ -41,7 +41,7 @@ with sync_playwright() as p:
   assert tiles.evaluate_all('cards=>cards.every(c=>Math.abs(c.offsetWidth-c.offsetHeight)<=1)')
   if len(keys)>=3:
    assert len({tiles.nth(i).bounding_box()['y'] for i in range(3)})==1
-  assert t.locator('.profileAvatar').bounding_box()['width']>145
+  assert t.locator('.profileAvatar').bounding_box()['width']>190
   assert 'Turnover' not in t.locator('.profileVolume').inner_text()
   assert t.locator('.profileVolume strong').get_attribute('aria-label').startswith('Turnover ')
   for selector in ['.vaultTotal','.profileLevel','.profileVolume']:
@@ -70,14 +70,14 @@ with sync_playwright() as p:
  a.locator(price(key)).click()
  press(a,'confirm')
  delivered(a,[key])
- assert a.locator('.profileVolume strong').inner_text()==paid
+ assert a.locator('.profileVolume strong').inner_text()==paid.split('.')[0]
  assert a.locator('.profileAvatar').inner_text()=='G'
  a.locator('.vaultTotal').click()
  press(a,'privacy')
  assert a.locator('.profileVolume strong').inner_text()=='••••••'
  press(a,'privacy')
  press(a,'close')
- assert a.locator('.profileVolume strong').inner_text()==paid
+ assert a.locator('.profileVolume strong').inner_text()==paid.split('.')[0]
  check_home(a,[key])
  a.locator('#sections [data-section=profile]').click()
  amt=balance(a)
@@ -103,9 +103,16 @@ with sync_playwright() as p:
  second.locator('.basketTotal').click()
  press(second,'checkout')
  delivered(second,[key])
- assert balance(second)=="12'376.55"
+ assert balance(second)=="12'376"
+ second.locator('.vaultTotal').click()
+ assert "12'376.55 GRAM" in second.locator('#marketSheet .receipt').inner_text()
+ press(second,'close')
  assert second.locator('.portfolioList .ownedText').is_visible()
- assert second.locator('.profileVolume strong').inner_text()=='123.45'
+ assert second.locator('.profileVolume strong').inner_text()=='123'
+ assert second.locator('.portfolioList .tileQuote .gramUnit').inner_text()=='123'
+ second.locator('.portfolioList .profileTile').first.click()
+ assert second.locator('.tradeBar .gramUnit').inner_text()=='123.45'
+ second.evaluate("go('#/profile')")
  assert second.locator('.profileLevel').inner_text().strip()=='Collector'
  signal(a)
  a.wait_for_function("v=>document.querySelector('.vaultTotal b').textContent!==v",arg=amt)
