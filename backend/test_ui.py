@@ -20,7 +20,7 @@ with sync_playwright() as p:
    return r.abort()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=67',wait_until='load')
+  t.goto(base+'?v=68',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.locator('button[type=submit]').click()
   t.evaluate('finishIntro()')
@@ -39,8 +39,13 @@ with sync_playwright() as p:
   t.wait_for_selector('.purchaseFlight',state='detached')
   tiles=t.locator('.portfolioList .profileTile')
   assert tiles.evaluate_all('cards=>cards.every(c=>Math.abs(c.offsetWidth-c.offsetHeight)<=1)')
-  if len(keys)>1:
-   assert tiles.nth(0).bounding_box()['y']==tiles.nth(1).bounding_box()['y']
+  if len(keys)>=3:
+   assert len({tiles.nth(i).bounding_box()['y'] for i in range(3)})==1
+  assert t.locator('.profileAvatar').bounding_box()['width']>145
+  assert 'Turnover' not in t.locator('.profileVolume').inner_text()
+  assert t.locator('.profileVolume strong').get_attribute('aria-label').startswith('Turnover ')
+  for selector in ['.vaultTotal','.profileLevel','.profileVolume']:
+   assert t.locator(selector).bounding_box()['height']==search_height
   assert t.locator('.profileLevel').bounding_box()['y']==t.locator('.profileVolume').bounding_box()['y']
   assert 'demo' not in t.locator('#app').inner_text().lower()
  def check_home(t,keys):
@@ -55,7 +60,11 @@ with sync_playwright() as p:
  def balance(t):return t.locator('.vaultTotal b').inner_text()
  def signal(t):t.evaluate('window.dispatchEvent(new Event("focus"))')
  a=create()
- key=a.locator('.basketToggle').first.get_attribute('data-key')
+ search_height=a.locator('.homeSearch').bounding_box()['height']
+ def affordable(t,count):
+  return t.locator('.basketToggle').evaluate_all("""(buttons,count)=>buttons.filter(b=>
+   parseFloat(b.previousElementSibling.innerText.replaceAll("'",''))<300).slice(0,count).map(b=>b.dataset.key)""",count)
+ key=affordable(a,1)[0]
  def price(k):return '.tilePrice[data-key="'+k+'"]'
  paid=a.locator(price(key)+' .gramUnit').inner_text()
  a.locator(price(key)).click()
@@ -84,7 +93,8 @@ with sync_playwright() as p:
  a.evaluate("go('#/profile')")
  check_home(a,[key])
  a.locator('#sections [data-section=profile]').click()
- assert 'Listed' in a.locator('.portfolioList .ownedText').inner_text()
+ assert a.locator('.portfolioList .listedMark').is_visible()
+ assert 'Listed' in a.locator('.portfolioList .ownedText').text_content()
  signal(second)
  second.wait_for_selector(price(key))
  assert '123.45' in second.locator(price(key)).inner_text()
@@ -105,8 +115,7 @@ with sync_playwright() as p:
  print('seller received',balance(a),'buyer owns',key)
  press(a,'close')
  check_home(second,[key])
- keys=second.locator('.basketToggle').evaluate_all("""buttons=>buttons.filter(b=>
-  parseFloat(b.previousElementSibling.innerText.replaceAll("'",''))<300).slice(0,3).map(b=>b.dataset.key)""")
+ keys=affordable(second,3)
  assert len(keys)==3
  for k in keys:second.locator('.basketToggle[data-key="'+k+'"]').click()
  second.locator('.basketTotal').click()

@@ -439,9 +439,10 @@ function createSections(){
     photo.src=url.href;
   }
   function profileTile(x){
-    return `<button class="giftPrint profileTile" data-open="${x.key}" data-pattern="${x.key}" style="${tint(x)}"
-      aria-label="${titleOf(x)}, ${esc(x.sample.model)}, ${esc(x.sample.backdrop)}">
-      ${art(x)}<span class="tileSerial">#${x.sample.serial}</span>
+    return `<button class="giftPrint profileTile" data-open="${x.key}" data-pattern="${x.key}" style="${tint(x)}">
+      <span class="giftLabel">${titleOf(x)}, ${esc(x.sample.model)}, ${esc(x.sample.backdrop)}</span>
+      ${art(x)}<span class="tileSerial" aria-hidden="true">#${x.sample.serial}</span>
+      ${market.owned.get(x.key)?.listing?'<span class="listedMark" aria-hidden="true"></span>':''}
       <span class="tileQuote">${market.quote(x,true)}</span>
     </button>`;
   }

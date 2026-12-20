@@ -1,4 +1,5 @@
 :root {
+  --capsule-height:46px;
   --barH:calc(65px + var(--bottom)); --paper:#030304; --quiet:#a3a4ab; --mono:"Courier New",monospace;
   --rim:inset 0 1px 0 #ffffff20,inset 0 -1px 0 #ffffff12,inset 0 0 0 1px #ffffff0b,inset 0 -3px 8px #ffffff08;
 }
@@ -87,7 +88,7 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
 body.editingField #app.compactDock .homeDock { transform:none }
 .homeSearch { position:relative; flex:1; min-width:0 }
 .homeSearch,.deskAsk {
-  display:flex; align-items:center; gap:2px; padding:0; border:0; border-radius:32px; height:46px;
+  display:flex; align-items:center; gap:2px; padding:0; border:0; border-radius:32px; height:var(--capsule-height);
   background:linear-gradient(165deg,#262627,#1d1d1e 58%,#242425); color:#f9f9fb;
   box-shadow:var(--rim),0 6px 22px #0006; transition:box-shadow .24s;
 }
@@ -184,8 +185,8 @@ body.editingField #app.compactDock .homeDock { transform:none }
 .person { text-align:center; overflow-wrap:anywhere; padding:clamp(10px,2.4dvh,26px) 0 19px }
 .profileAvatar {
   position:relative; isolation:isolate; display:grid; place-items:center; margin:0 auto 13px;
-  width:clamp(94px,14.4dvh,124px); aspect-ratio:1; border-radius:50%;
-  font:bold clamp(29px,4.7dvh,40px)/1 var(--mono); letter-spacing:-.05em;
+  width:clamp(124px,18.5dvh,164px); aspect-ratio:1; border-radius:50%;
+  font:bold clamp(38px,6dvh,54px)/1 var(--mono); letter-spacing:-.05em;
   background:radial-gradient(ellipse at 32% 5%,#505157,#222327 58%,#131416);
   box-shadow:0 6px 26px #0007,0 0 38px #ffffff0f;
 }
@@ -198,29 +199,33 @@ body.editingField #app.compactDock .homeDock { transform:none }
 .person small { font-size:14px; color:var(--quiet); margin-top:3px }
 @media(max-height:650px) {
   .person { padding:8px 0 14px }
-  .profileAvatar { width:88px; margin-bottom:10px }
+  .profileAvatar { width:116px; margin-bottom:10px }
 }
-.profileGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap) }
+.profileGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(7px,2.2vw,11px) }
 .profileGrid .deskLink { grid-column:1/-1; background:#17181c; border-radius:999px }
-.profileTile { aspect-ratio:1; min-width:0; container-type:inline-size }
-.profileTile .miniArt { width:64%; height:64%; top:15% }
+.profileTile { aspect-ratio:1; min-width:0; container-type:inline-size; border-radius:clamp(15px,4.6vw,22px) }
+.profileTile .miniArt { width:64%; height:60%; top:18% }
 .tileSerial,.tileQuote {
   position:absolute; z-index:2; color:white; border-radius:999px; background:#08090c57;
   letter-spacing:-.02em; font-weight:600; font-variant-numeric:tabular-nums;
 }
-.tileSerial { top:6%; left:6%; padding:4px 8px; font-size:clamp(10px,6.8cqw,13px) }
+.tileSerial { top:6%; left:6%; padding:2px 5px; font-size:clamp(9px,8cqw,11px); line-height:1.2 }
 .tileQuote {
-  bottom:5%; display:flex; align-items:center; justify-content:center; padding:4px 10px;
-  min-height:24px; max-width:96%; font-size:clamp(11px,7.6cqw,15px);
+  bottom:5%; display:flex; align-items:center; justify-content:center; padding:2px 6px;
+  min-height:17px; max-width:96%; font-size:clamp(10px,9.6cqw,13px);
   background:linear-gradient(145deg,#0005,#0007); box-shadow:inset 0 1px #ffffff25;
 }
 .profileTile .tileQuote :is(.ownedText,.gramUnit) {
-  display:flex; align-items:center; gap:4px; color:inherit; font-size:inherit; line-height:1.2;
+  display:flex; align-items:center; gap:3px; color:inherit; font-size:inherit; line-height:1.2;
 }
-.tileQuote small { font-size:.86em; font-weight:500; color:#ffffffdb; margin-right:1px }
-@container (max-width:155px) {
-  .tileQuote { padding:3px 6px; min-height:21px }
-  .tileSerial { padding:3px 6px }
+.profileTile .listedMark {
+  position:absolute; top:10%; right:10%; width:8px; height:8px; border-radius:50%;
+  background:var(--jade); box-shadow:0 0 0 2px #0003; z-index:2;
+}
+.profileTile .giftLabel { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@container (max-width:100px) {
+  .tileQuote { padding:2px 4px; min-height:15px }
+  .profileTile .miniArt { height:56%; top:20% }
 }
 .profileHead { padding:24px 4px 12px; justify-content:space-between; color:var(--quiet) }
 .profileHead h2 { font-size:17px; color:white }

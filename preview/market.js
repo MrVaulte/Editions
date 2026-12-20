@@ -187,14 +187,14 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       ${wallet()}
       <div class="profileStats">
         <div class="profileLevel" aria-label="Level ${level}">${level}</div>
-        <div class="profileVolume"><span>Turnover</span><strong aria-label="${value} GRAM">${diamond(16)}${value}</strong></div>
+        <div class="profileVolume"><strong aria-label="Turnover ${value} GRAM">${diamond(16)}${value}</strong></div>
       </div>
     </section>`;
   }
   function quote(x,inPortfolio=false){
     const item=owned.get(x.key);
     if(!item)return price(x)?unit(price(x)):'<span class="ownedText">Not listed</span>';
-    if(inPortfolio)return `<span class="ownedText"><small>${item.listing?'Listed':'Paid'}</small>${unit(item.listing||item.paid)}</span>`;
+    if(inPortfolio)return `<span class="ownedText"><span class="giftLabel">${item.listing?'Listed':'Paid'}</span>${unit(item.listing||item.paid)}</span>`;
     return item.listing?`<span class="ownedText">Listed · ${gram(item.listing)}</span>`:'<span class="ownedText">In portfolio</span>';
   }
   function controls(x){

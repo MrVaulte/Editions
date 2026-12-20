@@ -19,23 +19,18 @@ body.hasSections #app[data-section="home"] { --pad:clamp(14px,4vw,20px); --gap:c
 .profileFunds { display:grid; gap:10px }
 .profileStats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .profileFunds .vaultTotal,.profileLevel,.profileVolume {
-  display:flex; align-items:center; justify-content:center; min-width:0; border-radius:999px;
+  display:flex; align-items:center; justify-content:center; min-width:0; height:var(--capsule-height); border-radius:999px;
   background:linear-gradient(153deg,#ffffff1a,transparent 48%,#ffffff07),linear-gradient(110deg,#202125,#15161a);
   box-shadow:var(--rim),inset 0 1px #ffffff22,0 5px 15px #0002;
 }
-.profileFunds .vaultTotal { width:100%; height:62px; gap:9px; font-size:clamp(24px,6.6vw,30px); letter-spacing:-.04em }
+.profileFunds .vaultTotal { width:100%; gap:7px; font-size:clamp(20px,5.5vw,24px); letter-spacing:-.04em }
 .profileFunds .vaultTotal svg { width:.95em; height:.95em }
 .profileLevel { font:bold clamp(16px,4.5vw,19px)/1.1 var(--mono); letter-spacing:-.05em }
-.profileVolume { flex-wrap:wrap; gap:2px 7px; color:#c2c4cb; font-size:13px; padding:7px 10px; min-height:50px }
-.profileVolume strong { display:flex; align-items:center; gap:4px; font-weight:600; color:var(--ink); font-size:16px; letter-spacing:-.035em; font-variant-numeric:tabular-nums }
-@media(max-width:365px) {
-  .profileVolume { font-size:12px; padding-inline:7px }
-  .profileVolume strong { font-size:14px }
+.profileVolume strong {
+  display:flex; align-items:center; gap:5px; font-weight:600; color:var(--ink); font-size:clamp(15px,4.5vw,18px);
+  letter-spacing:-.035em; font-variant-numeric:tabular-nums;
 }
-@media(max-height:650px) {
-  .profileFunds .vaultTotal { height:52px }
-  .profileVolume { min-height:44px }
-}
+.profileVolume svg { width:1em; height:1em }
 .homeOrder[data-sorted=true] { color:var(--jade) }
 .homeGrid { row-gap:20px }
 .homeTile .giftPrint { aspect-ratio:1.04; border-radius:22px }
@@ -151,7 +146,7 @@ body:has(#marketSheet[open]) { overflow:hidden }
 .basketToggle[aria-pressed=true] { color:#fff }
 .basketToggle[aria-pressed=true] svg:last-child { transform:none; opacity:1; stroke:currentColor; fill:none; stroke-width:2.6 }
 .basketTotal {
-  flex:none; height:46px; width:min(38%,128px); margin-left:9px; overflow:hidden;
+  flex:none; height:var(--capsule-height); width:min(38%,128px); margin-left:9px; overflow:hidden;
   color:#fff; background:linear-gradient(155deg,#414247f5,#25262aee 62%,#333438f7);
   box-shadow:var(--rim),0 6px 22px #0006;
   transition:width .34s cubic-bezier(.18,.8,.26,1),margin-left .32s,opacity .2s,transform .2s,visibility .22s;
