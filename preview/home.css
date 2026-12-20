@@ -34,6 +34,17 @@ body.hasSections #app { padding-bottom:calc(var(--barH) + 24px) }
 @keyframes tabIn { from { transform:scale(.87) } 60% { transform:scale(1.05) } }
 body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { padding-bottom:calc(var(--barH) + 86px) }
 #app[data-section]:not([data-section=""]) { --gap:clamp(10px,3vw,16px); padding-top:calc(var(--top) + 6px) }
+/* Only the gifts scroll beneath the wordmark and wallet. */
+.homeTop {
+  position:sticky; top:0; z-index:5; display:flow-root;
+  --headPad:calc(var(--top) + 6px);
+  margin-top:calc(0px - var(--headPad)); padding-top:var(--headPad);
+}
+.homeTop::before {
+  content:""; position:absolute; inset:0 calc(0px - max(var(--pad),var(--right))) 0 calc(0px - max(var(--pad),var(--left))); z-index:-1; pointer-events:none;
+  background:linear-gradient(to bottom,#040508 calc(100% - 13px),transparent);
+}
+.homeGrid button { scroll-margin-block:calc(var(--top) + 120px) calc(var(--barH) + 60px) }
 .homeHead,.sectionHead { justify-content:center; height:48px; position:relative }
 .homeHead .logo,.sectionHead .logo { font-size:var(--brand-size) }
 .tg-fullscreen .sectionHead,.tg-fullscreen .homeHead { height:0 }
@@ -56,7 +67,15 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
   z-index:7; position:fixed; left:max(var(--left),var(--pad)); right:max(var(--right),var(--pad)); margin:0 auto;
   max-width:calc(520px - var(--pad)*2); bottom:calc(var(--barH) + 4px);
 }
+/* Move the dock and the bottom fade together without changing the scroll height. */
 .homeDock { display:flex; align-items:center }
+.homeDock,#app[data-section=home] + #sections { transition:transform .32s cubic-bezier(.22,.8,.24,1) }
+#app[data-section=home] + #sections button { transition:opacity .17s,color .22s,transform .18s }
+#app[data-section=home] + #sections::after { transition:opacity .17s,transform .35s cubic-bezier(.22,.86,.24,1) }
+#app.compactDock .homeDock,#app.compactDock + #sections { transform:translateY(57px) }
+#app.compactDock + #sections { pointer-events:none }
+#app.compactDock + #sections button,#app.compactDock + #sections::after { opacity:0 }
+body.editingField #app.compactDock .homeDock { transform:none }
 .homeSearch { position:relative; flex:1; min-width:0 }
 .homeSearch,.deskAsk {
   display:flex; align-items:center; gap:2px; padding:0; border:0; border-radius:32px; height:46px;
@@ -121,10 +140,7 @@ body.hasSections #app:is([data-section="home"],[data-section="concierge"]) { pad
 }
 .miniArt { object-fit:contain; pointer-events:none; flex:none }
 .giftPrint .miniArt { width:73%; height:78%; position:absolute; z-index:1; filter:drop-shadow(0 5px 5px #0003) }
-.homeTile strong,.homeTile small { display:block; padding:0 32px 0 4px }
-.homeTile strong { margin-top:10px; font:700 15px/1.14 var(--mono); font-size:clamp(13px,9cqw,18px); letter-spacing:-.055em; overflow-wrap:anywhere }
-.homeTile strong { text-wrap:balance }
-.homeTile small { color:#a3a4ac; font:500 13px/1.1 var(--mono); letter-spacing:-.02em; margin-top:4px }
+.homeTile small { display:block; color:#a3a4ac; font:500 13px/1.1 var(--mono); letter-spacing:-.02em; margin-top:4px }
 .saveEdition { position:absolute; right:-8px; bottom:-3px; width:42px; height:44px; display:grid; place-items:center; color:#a8a8b1; border-radius:50% }
 .saveEdition[aria-pressed=true] svg { fill:white; stroke:white }
 .editionEntry:nth-child(-n+8) .miniArt { animation:artIn .5s cubic-bezier(.15,.77,.24,1) both }

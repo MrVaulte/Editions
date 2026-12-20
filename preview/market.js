@@ -105,7 +105,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     btn.disabled=!count;
     if(count){
       btn.setAttribute('aria-label',`View basket, ${count} ${count===1?'collectible':'collectibles'}, ${gram(total())}`);
-      btn.innerHTML=`<span class="basketMark">${icon('basket',22)}<b>${count}</b></span>${unit(total())}`;
+      btn.innerHTML=unit(total());
     }
     for(const toggle of app.querySelectorAll('.basketToggle')){
       const pressed=basket.has(toggle.dataset.key);

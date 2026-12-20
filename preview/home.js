@@ -173,7 +173,29 @@ function createSections(){
   window.visualViewport?.addEventListener('scroll',fitField);
   app.addEventListener('focusin',fitField);
   app.addEventListener('focusout',()=>requestAnimationFrame(fitField));
+  // Ignore tiny changes in direction and rubber-band scrolling at the top.
+  let scrollAnchor=0;
+  function compactDock(compact){
+    app.classList.toggle('compactDock',compact);
+    nav.inert=compact;
+  }
+  window.addEventListener('scroll',()=>{
+    if(active!=='home')return;
+    const y=Math.max(0,scrollY);
+    const compact=app.classList.contains('compactDock');
+    if(y<8 || document.activeElement?.matches('.homeSearch input,#sections button:focus-visible')){
+      if(compact)compactDock(false);
+      scrollAnchor=y;
+    }else if(compact){
+      scrollAnchor=Math.max(scrollAnchor,y);
+      if(scrollAnchor-y>=16){compactDock(false);scrollAnchor=y}
+    }else{
+      scrollAnchor=Math.min(scrollAnchor,y);
+      if(y-scrollAnchor>=28){compactDock(true);scrollAnchor=y}
+    }
+  },{passive:true});
   function route(id,item){
+    compactDock(false);
     cancelVoice();
     market.close();
     cancelHold();
@@ -205,6 +227,7 @@ function createSections(){
   function open(tab){
     ({home,concierge,poker,profile,gift})[tab]();
     scrollTo(0,tab==='home'?originY:0);
+    scrollAnchor=scrollY;
   }
   function top(title){
     return `<header class="sectionHead">${logo}</header><h1 class="pageName">${title}</h1>`;
@@ -252,14 +275,16 @@ function createSections(){
   function home(){
     cancelVoice();
     const filterButton=`<button class="homeOrder" data-market="filters" data-sorted="${!!market.filterLabel()}" aria-label="Market filters">${icon('order',21)}</button>`;
-    app.innerHTML=`<header class="homeHead">${logo}</header>
-    <div class="marketHeader">
-      <div class="inventoryTools" role="group" aria-label="Collectible controls">
-        ${filterButton}
-        <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
-        <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
+    app.innerHTML=`<div class="homeTop">
+      <header class="homeHead">${logo}</header>
+      <div class="marketHeader">
+        <div class="inventoryTools" role="group" aria-label="Collectible controls">
+          ${filterButton}
+          <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
+          <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
+        </div>
+        ${market.wallet()}
       </div>
-      ${market.wallet()}
     </div>
     <div class="homeDock">
       <div class="homeSearch" role="search">
@@ -278,7 +303,7 @@ function createSections(){
     app.querySelector('.findGift').onclick=()=>field.focus({preventScroll:true});
     const mic=app.querySelector('.voiceSearch');
     if(mic)mic.onclick=()=>listen(mic,field);
-    field.onfocus=()=>{cancelVoice();field.placeholder='Search'};
+    field.onfocus=()=>{compactDock(false);cancelVoice();field.placeholder='Search'};
     field.onblur=()=>{field.placeholder='Search'};
     field.value=homeSearch;
     field.oninput=()=>{cancelVoice();homeSearch=field.value;drawHome();scrollTo(0,0)};
@@ -322,7 +347,6 @@ function createSections(){
       `<div class="editionEntry">
         <button class="homeTile" data-open="${x.key}" aria-label="${titleOf(x)}, ${esc(x.sample.model)}">
           <span class="giftPrint" data-pattern="${x.key}" style="${tint(x)}">${art(x)}<small>#${x.sample.serial}</small></span>
-          <strong>${esc(x.title)}</strong>
         </button>
         <button class="saveEdition" data-save="${x.key}" aria-pressed="${favorites.has(x.key)}" aria-label="Save ${titleOf(x)}">${icon('heart',18)}</button>
         ${market.controls(x)}
