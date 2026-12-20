@@ -195,7 +195,10 @@ body.editingField #app.compactDock .homeDock { transform:none }
   box-shadow:inset 0 1px 0 #ffffff66,inset 0 -1px 0 #ffffff24;
 }
 .profileAvatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit }
-.person h2 { font:bold clamp(20px,5.6vw,24px)/1.16 var(--mono); letter-spacing:-.055em }
+.person h2 {
+  font:bold clamp(28px,8.2vw,34px)/1.12 var(--mono);
+  letter-spacing:-.055em; text-wrap:balance;
+}
 .person small { font-size:14px; color:var(--quiet); margin-top:3px }
 @media(max-height:650px) {
   .person { padding:8px 0 14px }
