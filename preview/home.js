@@ -18,6 +18,7 @@ function createSections(){
   nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],tabs[i]==='concierge'?20:23)}</button>`).join('');
   let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
   let hand=[],deck=[],drawn=false,held=new Set();
+  const pokerTables=createPoker(practice);
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
   const local=new Set('nekohelmet electricskull lovepotion plushpepe durovscap jellybunny preciouspeach tophat lootbag swisswatch starnotepad tamagadget signetring santahat'.split(' '));
   const locket=collectionBySlug.get('heartlocket');
@@ -196,6 +197,7 @@ function createSections(){
     }
   },{passive:true});
   function route(id,item){
+    pokerTables.stop();
     compactDock(false);
     cancelVoice();
     market.close();
@@ -478,8 +480,12 @@ function createSections(){
     held.clear();drawn=false;hand=deck.splice(0,5);
   }
   function poker(){
+    pokerTables.open();
+  }
+  function practice(){
     if(!hand.length)deal();
     app.innerHTML=top('Poker')+`<section class="practice">
+       <button class="pkGlass" data-home="tables">Back to tables</button>
        <div class="practiceLabel">Five-card draw · Solo practice</div>
        <div class="cards">${hand.map((id,i)=>{
          const rank='23456789TJQKA'[id%13].replace('T','10'),suit=Math.floor(id/13);
@@ -513,6 +519,7 @@ function createSections(){
       b.setAttribute('aria-pressed',held.has(i));updateDraw();return;
     }
     switch(b.dataset.home){
+      case 'tables':poker();break;
       case 'favorite':
         favorite(selectedGift.key);
         b.setAttribute('aria-pressed',favorites.has(selectedGift.key));
@@ -523,7 +530,7 @@ function createSections(){
       case 'draw':
         if(drawn)deal();
         else {hand=hand.map((card,i)=>held.has(i)?card:deck.pop());drawn=true;held.clear()}
-        poker();break;
+        practice();break;
       case 'saved':onlySaved=!onlySaved;homeSearch='';home();scrollTo(0,0);break;
       case 'all':resetHome();break;
       case 'gallery':

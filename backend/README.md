@@ -24,6 +24,14 @@ The browser polls for changes every eight seconds while active. Updates wait whi
 
 Turnover totals completed purchases and sales for the current market account over its entire history. Credits and listing changes do not count. The profile starts at Collector, reaches Curator at 1,000 GRAM and Patron at 10,000 GRAM. Legend starts at 100,000 GRAM. Each level adds an insight in the level panel, starting with the number of gifts held, then their combined purchase cost, total asking price of active listings, and the largest completed single-gift trade. Last month covers the previous calendar month in UTC. The Telegram photo is display-only and falls back to initials when unavailable.
 
+## Multiplayer poker
+
+The Poker tab offers three public tables and private tables with a random eight-character code. The host deals once two to four people are seated. Tap the cards to hold, then draw once. At 45 seconds a player who has not submitted a draw keeps their original cards. The highest hand wins, ties share the win, and a rematch begins once everyone is ready. If only one player remains during a hand it ends without scoring. Solo practice stays available.
+
+The Pages Worker identifies seats with the existing browser cookie, independently of Telegram profile fields. One active seat is allowed per browser account. Cards are shuffled on the server with Web Crypto. Only seated players receive their own cards, then participants see all remaining hands at showdown. D1 stores a versioned snapshot in ed_poker. Concurrent actions use conditional writes and stale hand IDs are rejected. Only wins at the current table are counted. There are no wagers or writes to market balances, gifts or turnover.
+
+The lobby polls every 5.5 seconds and an open table every 1.8 seconds while visible. Returning to Poker with the same browser session restores an active seat. A seat expires 90 seconds after its last server heartbeat, which updates about every 25 seconds while active. Empty rooms close on leave. Expired rooms are removed on later joins.
+
 ## Local verification
 
 From the repository root, use a fresh, disposable local D1 directory. Stay in local mode. The tests create accounts and trades.
@@ -38,6 +46,9 @@ In another shell, supply the existing beta code as DEMO_CODE, then run the follo
 cd preview
 python3 ../backend/test_ledger.py
 python3 ../backend/test_ui.py
+python3 ../backend/test_poker.py
+node ../backend/test_poker_rank.cjs _worker.js
+python3 ../backend/test_poker_ui.py
 ```
 
 The Rust model and Lean 4 and F* proof sources under `verification/` describe a single transfer. They are separate from the deployed Worker. The model tests do not establish correctness of the SQL or the entire service.

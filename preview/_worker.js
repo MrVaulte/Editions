@@ -242,9 +242,166 @@ async function marketAPI(request,db){
   return success?response(snapshot):response({error:'Listing or balance changed. Review the current price and try again.',snapshot},409);
 }
 
+// Play-only five-card draw. One versioned D1 row owns a table's entire deal.
+// Never serialize that row to a browser. Only pokerView may expose cards.
+const publicTables=['emerald','garnet','amethyst'];
+const inviteChars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const seatLife=90;
+const handNames=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
+function pokerRank(cards){
+  const count=Array(13).fill(0);
+  for(const card of cards)count[card%13]++;
+  const ranks=count.map((_,i)=>i).filter(i=>count[i]).sort((a,b)=>count[b]-count[a]||b-a);
+  const flush=cards.every(c=>Math.floor(c/13)===Math.floor(cards[0]/13));
+  const wheel=ranks.join()==='12,3,2,1,0';
+  const straight=ranks.length===5 && (wheel || ranks[0]-ranks[4]===4);
+  const group=count[ranks[0]], pair=count[ranks[1]]===2;
+  const type=straight && flush?(ranks[4]===8?9:8):group===4?7:group===3 && pair?6:
+    flush?5:straight?4:group===3?3:pair?2:group===2?1:0;
+  // Equal types have the same number of tiebreakers. Groups precede kickers.
+  const value=(straight?[wheel?3:ranks[0]]:ranks).reduce((v,n)=>v*13+n,0);
+  return {name:handNames[type],score:type*13**5+value};
+}
+function shuffledDeck(){
+  const deck=Array.from({length:52},(_,i)=>i);
+  const word=new Uint32Array(1);
+  for(let i=51;i>0;i--){
+    const bound=2**32-2**32%(i+1);
+    do{crypto.getRandomValues(word)}while(word[0]>=bound);
+    const j=word[0]%(i+1);
+    [deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  return deck;
+}
+function finishDraw(t,time){
+  if(t.players.length<2){
+    t.phase='waiting';t.deck=[];t.deadline=0;
+    for(const p of t.players){p.cards=[];p.done=false;p.ready=false;p.winner=false}
+    return;
+  }
+  if(t.phase!=='draw')return;
+  if(time<t.deadline && !t.players.every(p=>p.done))return;
+  const scores=t.players.map(p=>pokerRank(p.cards).score);
+  const best=Math.max(...scores);
+  t.players.forEach((p,i)=>{
+    p.winner=scores[i]===best;
+    if(p.winner)p.wins++;
+    p.done=true;
+  });
+  t.phase='result';t.deadline=0;t.deck=[];
+}
+function pokerView(t,actor,time){
+  const reveal=t.phase==='result' && t.players.find(p=>p.actor===actor)?.cards.length;
+  return {code:t.code,phase:t.phase,round:t.round,hand:t.hand,deadline:t.deadline,time,
+    players:t.players.map(p=>({
+      seat:p.seat,mine:p.actor===actor,done:p.done,wins:p.wins,winner:p.winner,ready:!!p.ready,
+      ...(p.cards.length && (reveal || p.actor===actor)?{cards:p.cards,rank:pokerRank(p.cards).name}:{})
+    }))};
+}
+let pokerSetup;
+async function pokerAPI(request,db){
+  if(!db)return problem('Tables need a shared session.',503);
+  if(request.method!=='POST'||request.headers.get('Origin')!==new URL(request.url).origin||
+     request.headers.get('X-Editions')!=='poker-v1'||request.headers.get('Content-Type')!=='application/json')
+    return problem('Use the Editions app.',403);
+  if(!request.headers.has('Content-Length')||Number(request.headers.get('Content-Length'))>512)return problem('Invalid action.',413);
+  const token=tokenOf(request);
+  if(!token)return problem('Reopen Editions to sign in.',401);
+  const actor=await actorFor(token);
+  const q=await request.json().catch(()=>null);
+  if(!['sync','create','join','deal','draw','leave'].includes(q?.action))return problem('Invalid action.',400);
+  const sql=(s,...args)=>db.prepare(s).bind(...args);
+  if(!await sql('SELECT 1 FROM ed_wallet WHERE id=? AND expires>?',actor,now()).first())
+    return problem('Reopen Editions to sign in.',401);
+  pokerSetup??=db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS ed_poker(code TEXT PRIMARY KEY, rev TEXT NOT NULL, data TEXT NOT NULL, expires INTEGER NOT NULL) STRICT'),
+    db.prepare('CREATE INDEX IF NOT EXISTS ed_poker_expiry ON ed_poker(expires)')
+  ]).then(()=>true).catch(err=>{pokerSetup=null;throw err});
+  await pokerSetup;
+  const creating=q.action==='create',joining=creating||q.action==='join';
+  const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>inviteChars[n%32]).join(''):q.code;
+  const isPublic=publicTables.includes(code);
+  if(q.action!=='sync' && !isPublic && !(typeof code==='string' && /^[A-HJ-NP-Z2-9]{8}$/.test(code)))return problem('Enter an 8-character table code.',400);
+  if(joining)await sql('DELETE FROM ed_poker WHERE expires<=?',now()).run();
+  for(let retry=0;retry<5;retry++){
+    const time=now();
+    // Recover a seat on refresh. One browser account can occupy only one table.
+    const mine=await sql(`SELECT code,rev,data FROM ed_poker WHERE expires>? AND EXISTS
+      (SELECT 1 FROM json_each(data,'$.players') WHERE value->>'actor'=? AND value->>'seen'>?) LIMIT 1`,time,actor,time-seatLife).first();
+    if(!mine && !joining){
+      if(q.action!=='sync')return problem('Your seat expired. Join again.',409);
+      const rows=await sql("SELECT data FROM ed_poker WHERE code IN (?,?,?) AND expires>?",...publicTables,time).all();
+      const rooms=rows.results.map(r=>JSON.parse(r.data));
+      return response({tables:publicTables.map(id=>{
+        const t=rooms.find(t=>t.code===id);
+        const count=t?.players.filter(p=>p.seen>time-seatLife).length||0;
+        return {code:id,count,playing:count>1 && t.phase==='draw' && t.deadline>time};
+      })});
+    }
+    if(mine && q.action!=='sync' && code!==mine.code)return problem('Leave your current table first.',409);
+    const row=mine || await sql('SELECT data,rev FROM ed_poker WHERE code=? AND expires>?',code,time).first();
+    if(!row && !creating && !isPublic)return problem('Table not found or expired.',404);
+    if(creating && row)return problem('Create another table.',409);
+    const t=row?JSON.parse(row.data):{code,players:[],phase:'waiting',round:0,hand:'',deadline:0,deck:[]};
+    t.players=t.players.filter(p=>p.seen>time-seatLife);
+    finishDraw(t,time);
+    let me=t.players.find(p=>p.actor===actor);
+    if(!me){
+      if(!joining)continue;
+      if(t.phase==='draw')return problem('Hand in progress. Try again shortly.',409);
+      if(t.players.length>=4)return problem('This table is full.',409);
+      const seat=[0,1,2,3].find(i=>!t.players.some(p=>p.seat===i));
+      me={actor,seat,seen:time,wins:0,done:false,winner:false,cards:[]};
+      t.players.push(me);
+    }
+    if(time-me.seen>=25 || q.action!=='sync')me.seen=time;
+    if(q.action==='leave'){
+      t.players=t.players.filter(p=>p!==me);
+      finishDraw(t,time);
+    }else if(q.action==='deal'){
+      if(t.players.length<2||t.phase==='draw'||q.hand!==t.hand)
+        return problem('Wait for at least two players.',409);
+      if(t.phase==='result')me.ready=true;
+      else if(me!==t.players[0])return problem('Only the host can deal.',409);
+    }else if(q.action==='draw'){
+      if(t.phase!=='draw'||me.done||q.hand!==t.hand)return problem('This draw has closed.',409);
+      if(!Number.isInteger(q.hold)||q.hold<0||q.hold>31)return problem('Invalid selection.',400);
+      me.cards=me.cards.map((c,i)=>(q.hold&(1<<i))?c:t.deck.pop());
+      me.done=true;
+      finishDraw(t,time);
+    }
+    const rematch=t.phase==='result' && t.players.length>=2 && t.players.every(p=>p.ready);
+    if(rematch || (q.action==='deal' && t.phase==='waiting')){
+      t.phase='draw';t.round++;t.hand=crypto.randomUUID();t.deadline=time+45;
+      t.deck=shuffledDeck();
+      for(const p of t.players){p.cards=t.deck.splice(0,5);p.winner=false;p.done=false;p.ready=false}
+    }
+    const data=JSON.stringify(t);
+    if(data!==row?.data){
+      const rev=crypto.randomUUID(),expires=Math.max(...t.players.map(p=>p.seen+seatLife));
+      // Recheck the membership condition in the same statement as a new seat.
+      const free=`NOT EXISTS (SELECT 1 FROM ed_poker AS r,json_each(r.data,'$.players') AS p
+        WHERE r.expires>? AND p.value->>'actor'=? AND p.value->>'seen'>?)`;
+      const args=[time,actor,time-seatLife];
+      let write;
+      if(!row)write=sql(`INSERT OR IGNORE INTO ed_poker(code,rev,data,expires) SELECT ?,?,?,? WHERE ${free}`,code,rev,data,expires,...args);
+      else if(!t.players.length)write=sql('DELETE FROM ed_poker WHERE code=? AND rev=?',t.code,row.rev);
+      else write=sql('UPDATE ed_poker SET data=?,rev=?,expires=? WHERE code=? AND rev=?'+(mine?'':' AND '+free),
+        data,rev,expires,t.code,row.rev,...(mine?[]:args));
+      if(!(await write.run()).meta.changes)continue;
+    }
+    return response(q.action==='leave'?{left:true}:{table:pokerView(t,actor,time)});
+  }
+  return problem('Table changed. Try again.',409);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if(url.pathname==='/api/poker'){
+      try{return await pokerAPI(request,env.DB)}
+      catch(error){return problem('Tables unavailable. Please reconnect.',503)}
+    }
     if(url.pathname==='/api/market'){
       try{return await marketAPI(request,env.DB)}
       catch(error){
