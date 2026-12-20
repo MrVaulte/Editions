@@ -4,9 +4,9 @@ The production entry point is `preview/_worker.js` in Cloudflare Pages advanced 
 
 ## Activate the shared demo
 
-1. Create a dedicated empty Cloudflare D1 database named `editions-demo`.
-2. In Workers & Pages → editions-blackwater → Settings → Bindings, add a **production** D1 database binding. Name the variable `DB` and select that database. Keep any preview environments on separate test data.
-3. Save and redeploy the latest main commit using Deploy Editions in GitHub Actions. A Pages deploy token alone cannot create a D1 database.
+1. The production binding `DB` in the root `wrangler.toml` points to the existing `editions-demo` D1 database. Preview deployments have no production binding. To use a different dedicated database, change the name and ID under `env.production.d1_databases`.
+2. Deploy the main branch with Deploy Editions in GitHub Actions. A change to the configuration file alone needs a manual workflow run.
+3. Reopen the app so the beta login starts a shared session.
 4. Open the beta in two independent browser profiles. Enter the beta code and open Activity by tapping the balance. Check for “Shared demo”. On first use the Worker creates the tables and seeds 128 unique demo gifts.
 5. In one profile, buy a gift and relist it from Profile → Demo portfolio → List for sale. In the other profile, look for it at the top of Home, review the tester listing and confirm. Check the seller’s Activity and the buyer’s portfolio.
 

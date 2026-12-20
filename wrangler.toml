@@ -1,0 +1,9 @@
+name = "editions-blackwater"
+pages_build_output_dir = "./preview"
+compatibility_date = "2025-11-01"
+
+# Only production can settle orders against the shared demo ledger.
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "editions-demo"
+database_id = "791d161b-e78e-4f97-9c53-67717c7c63c5"

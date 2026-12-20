@@ -22,7 +22,10 @@ async function screen(env, url, status = 200, message = '', market = null) {
     'Referrer-Policy':'same-origin',
     'X-Robots-Tag':'noindex, nofollow'
   };
-  if(market)headers['Set-Cookie']=market.cookie;
+  if(market){
+    headers['Set-Cookie']=market.cookie;
+    headers['Vary']='Cookie';
+  }
   if (status === 429) headers['Retry-After'] = '60';
   return new Response(message ? html.replace('<!--feedback-->', message) : html, {status, headers});
 }
