@@ -26,11 +26,13 @@ Turnover totals completed purchases and sales for the current market account ove
 
 ## Multiplayer poker
 
-Public tables use stakes of 1, 5 and 10 simulated GRAM. The host of a private table picks one of those stakes and pays 10 simulated GRAM once to create an eight-character invite code. Joining a table is free. Solo practice stays free. GRAM has no cash value and no real payments, blockchain transfers or prizes are involved.
+Public stakes are 100, 500 and 1,000 play chips. A private host chooses the same stakes and pays 10 simulated GRAM once for an eight-character invite code. Joining and solo practice are free. The interface displays the outlined GRAM mark before the creation fee. The simulation has no cash value, real payments, blockchain transfers or prizes.
+
+Each account starts with zero chips. Add chips converts 1 simulated GRAM into 100 chips, so one hundredth buys one chip. The server sums signed chip events separately from the GRAM balance. Conversion is one-way. An unlisted gift can be exchanged for chips at the lowest positive Editions listing for its collection, excluding the account’s own listings. With no other listing, the sheet identifies the fallback as the catalog floor, the lowest starting price in that collection. This is an internal price. The server rechecks ownership, revision, listing status and price in the same transaction that credits chips and returns the gift to the market at the quote. Each submission has a unique receipt.
 
 Tables seat two to six people. Each player confirms the stake each hand. Any change in seats resets confirmations. The last confirmation debits all seats and starts a 45-second draw. Players tap cards to hold, then draw once. At six seats they must hold at least two cards so a single deck always suffices. At timeout the original cards stand for players who did not draw. A hand in progress cannot be abandoned by leaving the tab.
 
-At showdown the best hand wins the pot less 5% commission. Winners split ties, with any remaining hundredths awarded in seating order. Fees, stakes and net payouts appear in Activity and do not count as gift turnover. The browser shows actual participant hands only at showdown. The Worker shuffles using Web Crypto and scores hands, with D1 storing a versioned snapshot in ed_poker. Charges for table creation use a unique receipt. Posting all stakes or paying the winners requires swapping the matching revision in a D1 transaction. The wallet limit reserves room for an active pot. No timed-out pot depends on a specific browser remaining open. The next poker request, market sync or login resolves due hands.
+At showdown the best hand wins the pot less 5% commission. Winners split ties, with any remaining chips awarded in seating order. Fees, stakes and net payouts appear in Activity and do not count as gift turnover. The browser shows actual participant hands only at showdown. The Worker shuffles using Web Crypto and scores hands, with D1 storing a versioned snapshot in ed_poker. Charges for table creation use a unique receipt. Posting all stakes or paying the winners requires swapping the matching revision in a D1 transaction. Hands already in progress at the chip upgrade settle in their original currency. New hands require explicit chip confirmation. No timed-out pot depends on a specific browser remaining open. The next poker request, market sync or login resolves due hands.
 
 Seats use the browser session. The lobby polls every 5.5 seconds and an open table every 1.8 seconds while visible. A seat expires 90 seconds after its last server heartbeat, which updates about every 25 seconds while active. Returning to Poker with the same browser session restores an active seat. Empty rooms close on leave. Expired rooms are removed on later joins.
 
@@ -52,5 +54,7 @@ python3 ../backend/test_poker.py
 node ../backend/test_poker_rank.cjs _worker.js
 python3 ../backend/test_poker_ui.py
 ```
+
+Run `python3 ../backend/test_chip_gifts.py` with a separate fresh local D1 directory for the gift pricing fixtures.
 
 The Rust model and Lean 4 and F* proof sources under `verification/` describe a single transfer. They are separate from the deployed Worker. The model tests do not establish correctness of the SQL or the entire service.

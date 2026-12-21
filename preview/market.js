@@ -21,7 +21,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   // Stable sample prices, never used for valuation or real orders.
   const asks=new Map([...feed.keys()].map((key,i)=>[key,samples[key]??(425+((i*97+53)%389)*25)]));
   const price=x=>asks.get(x.key);
-  let entries=[],balance=start,turnover=0,owned=new Map(),storageOK=true,privateView=false;
+  let chips=0,entries=[],balance=start,turnover=0,owned=new Map(),storageOK=true,privateView=false;
   let stats;
   const formatter=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
   const amount=n=>formatter.format(n/100).replaceAll(',',"'");
@@ -38,12 +38,12 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   function applySnapshot(data){
     cursor=data.cursor;
     stats={month:data.month,previousTurnover:data.previousTurnover,largestTrade:data.largestTrade};
-    balance=data.balance;turnover=data.turnover;entries=data.events;owned=new Map();
+    chips=data.chips??0;balance=data.balance;turnover=data.turnover;entries=data.events;owned=new Map();
     versions.clear();asks.clear();resale.clear();
     for(const g of data.gifts){
       if(!feed.has(g.key))continue;
       versions.set(g.key,g.rev);asks.set(g.key,g.price);
-      if(g.mine)owned.set(g.key,{paid:g.paid,listing:g.price});
+      if(g.mine)owned.set(g.key,{paid:g.paid,listing:g.price,floor:g.floor,catalogFloor:g.catalogFloor});
       else if(g.secondary&&g.price)resale.add(g.key);
     }
     for(const key of basket)if(!asks.get(key)||owned.has(key))basket.delete(key);
@@ -94,6 +94,13 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
         saveBasket();refresh();
         if(!active())return false;
         if(!r.ok){
+          if(order.kind.startsWith('chip')){
+            const gift=order.kind==='chipgift';
+            panel('conflict',gift?'Quote changed':'Balance changed',
+              '<p class="tradeNote">'+(gift?'Review the current gift and floor price.':'Check your available balance and choose an amount.')+'</p>'+
+              action(gift?'chipgift':'chipgram','Review'));
+            return false;
+          }
           panel('conflict','Market updated','<p class="tradeNote">The listing or balance changed. Check the latest price before confirming again.</p>'+action('close','Back to market'));
           return false;
         }
@@ -323,32 +330,87 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <h3 class="featuresTitle">Features</h3>${features}
       <p class="statNote">Your level is based on all-time turnover.</p>`);
   }
+  const chipText=n=>formatter.format(n).replaceAll(',',"'");
+  const chipAmount=n=>chipText(n)+(n===1?' chip':' chips');
+  const chipValue=()=>privateView?'••••••':chipText(chips);
+  function addChips(source='gram'){
+    if(!shared){panel('chips','Add chips','<p class="tradeNote">Open Editions online to add chips.</p>');return}
+    const gifts=[...owned].filter(([,g])=>!g.listing&&g.floor>0);
+    const tabs=`<div class="chipTabs">${['gram','gift'].map(id=>`<button data-market="chip${id}" aria-pressed="${source===id}">${id==='gram'?diamond(17)+' Balance':'Gifts'}</button>`).join('')}</div>`;
+    const list=gifts.map(([id,g])=>{
+      const x=feed.get(id);
+      return `<button type="button" class="chipGift" data-market="chipQuote" data-key="${id}">
+        <span class="dealArt" style="${tint(x)}">${art(x)}</span>
+        <span><b>${titleOf(x)}</b><small>${g.catalogFloor?'Catalog floor':'Floor'} · ${unit(g.floor)}</small></span>
+        <strong>+${chipText(g.floor)}</strong></button>`;
+    }).join('');
+    const message=owned.size?'Unlist a gift in your portfolio to convert it.':'Your unlisted gifts will appear here.';
+    panel('chips','Add chips',tabs+(source==='gift'?
+      `<div class="chipGifts">${list||`<p class="tradeNote">${message}</p>`}</div>`:
+      `<form class="valueForm chipForm">
+        <label>Amount<span>${diamond(20)}<input name="amount" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="10" aria-label="GRAM to convert" value="10" required></span></label>
+        <div class="quickAmounts">${[1,5,10,50].map(n=>`<button type="button" data-amount="${n}">${n}</button>`).join('')}</div>
+        <div class="receipt">${line('Available',privateView?'••••••':unit(balance))}${line('You receive','<span id="chipPreview" aria-live="polite"></span>')}</div>
+        <p class="tradeNote">${unit(100)} = 100 chips<br>Play chips can’t be converted back.</p>
+        <button class="actionSolid" type="submit">Add chips</button>
+      </form>`));
+    const input=sheet.querySelector('.chipForm input');
+    if(input){
+      input.oninput=()=>{
+        const cost=parse(input.value);
+        sheet.querySelector('#chipPreview').textContent=cost>0?chipAmount(cost):'—';
+        fail(input.value && !(cost>0)?'Enter a positive amount with up to two decimal places.':cost>balance?'Choose an amount within your balance.':'');
+        sheet.querySelector('.chipForm button[type=submit]').disabled=!(cost>0&&cost<=balance);
+      };
+      input.oninput();
+    }
+  }
+  function giftQuote(x){
+    const g=owned.get(x.key);
+    if(!g?.floor||g.listing)return addChips('gift');
+    const order={kind:'chipgift',key:x.key,rev:versions.get(x.key),cost:g.floor};
+    panel('chipQuote','Convert gift',`${summary(x)}<div class="receipt">
+      ${line(g.catalogFloor?'Catalog floor':'Collection floor',unit(g.floor))}${line('You receive',chipAmount(g.floor))}</div>
+      <p class="tradeNote">${g.catalogFloor?'No other listing is available. The catalog floor applies.':'Based on the lowest listing from another seller.'} This gift will leave your portfolio and return to the market. Conversion is final.</p>
+      ${action('convertGift','Convert for '+chipAmount(g.floor))}`,'chipgift');
+    sheet.querySelector('[data-market=convertGift]').onclick=()=>fundChips(order);
+  }
+  async function fundChips(order){
+    if(busy||!shared)return;
+    if(!await submitTrade(order))return;
+    panel('chipsAdded','Chips added',`<div class="successIcon">${icon('check',28)}</div>
+      <div class="receipt">${line('Added','+'+chipAmount(order.cost)) }${line('Chip balance',chipValue())}</div>${action('close','Done')}`);
+  }
+
   function reviewTable(fee,confirm){
     if(!shared){panel('table','Private table','<p class="tradeNote">Reopen Editions to connect to multiplayer.</p>');return}
     const left=balance-fee;
     panel('table','Private table',`<div class="receipt">
-      ${line('Creation fee',gram(fee))}${line('Available',cash())}
-      ${line(left>=0?'Balance after creation':'Additional funds needed',privateView?'••••••':gram(Math.abs(left)))}</div>
-      <fieldset class="pkStakes"><legend>Stake per player · GRAM</legend>
-        ${[1,5,10].map(v=>`<label><input type="radio" name="stake" value="${v*100}" ${v===1?'checked':''}><span>${v}</span></label>`).join('')}
+      ${line('Creation fee',unit(fee))}${line('Available',privateView?'••••••':unit(balance))}
+      ${line(left>=0?'Balance after creation':'Additional funds needed',privateView?'••••••':unit(Math.abs(left)))}</div>
+      <fieldset class="pkStakes"><legend>Stake per player · chips</legend>
+        ${[100,500,1000].map(v=>`<label><input type="radio" name="stake" value="${v}" ${v===100?'checked':''}><span>${chipText(v)}</span></label>`).join('')}
       </fieldset>
-      <p class="tradeNote">The host pays once to create the table. Everyone confirms the stake each hand. A 5% commission comes out of the pot. Simulated GRAM only.</p>
-      ${left<0?action('credit','Add GRAM'):action('createTable','Create for '+gram(fee))}`);
+      <p class="tradeNote">The host pays once to create the table. Everyone confirms the stake each hand. A 5% commission comes out of the pot. Play only.</p>
+      ${left<0?action('credit','Add funds'):action('createTable','Create Table '+unit(fee))}`);
     const create=sheet.querySelector('[data-market=createTable]');
     if(create)create.onclick=()=>{create.disabled=true;const stake=Number(sheet.querySelector('[name=stake]:checked').value);sheet.close();confirm(stake)};
   }
   function tableSnapshot(data){
-    if(data.cursor<cursor)return;
+    if(busy||data.cursor<cursor)return;
     generation++;
     applySnapshot(data);saveBasket();refresh();
   }
   function activity(){
     const transactions=entries.slice().reverse().map(e=>{
       const x=feed.get(e.key);
-      const note=({ante:'Poker stake',payout:'Poker payout',table:'Private poker table',credit:'Added GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
+      const note=({chipload:'GRAM to chips',chipgift:'Gift to chips',chipstake:'Poker stake',chipwin:'Poker payout',ante:'Poker stake',payout:'Poker payout',table:'Private poker table',credit:'Added GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
       const when=new Date(e.time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-      const symbol=['table','ante','payout'].includes(e.kind)?icon('poker',22):e.kind==='credit'?icon('add',22):art(x);
-      return `<div class="eventRow">${symbol}<div><b>${x?titleOf(x):note}</b><small>${x?note+' · ':''}${when}</small></div><strong>${['buy','table','ante'].includes(e.kind)?'−':['sell','credit','payout'].includes(e.kind)?'+':''}${e.cost?gram(e.cost):''}</strong></div>`;
+      const symbol=['table','ante','payout','chipload','chipstake','chipwin'].includes(e.kind)?icon('poker',22):e.kind==='credit'?icon('add',22):art(x);
+      const value=e.kind.startsWith('chip')&&e.kind!=='chipload'?
+        (e.kind==='chipstake'?'−':'+')+chipAmount(e.cost):
+        (['buy','table','ante','chipload'].includes(e.kind)?'−':['sell','credit','payout'].includes(e.kind)?'+':'')+(e.cost?gram(e.cost):'');
+      return `<div class="eventRow">${symbol}<div><b>${x?titleOf(x):note}</b><small>${x?note+' · ':''}${when}</small></div><strong>${value}</strong></div>`;
     }).join('');
     panel('activity','Activity',`<div class="receipt">${line(`<button class="privacyToggle" data-market="privacy" aria-label="${privateView?'Show':'Hide'} balance">Balance ${icon(privateView?'hide':'eye',16)}</button>`,cash())}${line('In portfolio',owned.size)}</div>
       <div class="journal">${transactions}<div class="eventRow">${diamond(22)}<div><b>Opening balance</b></div><strong>+${gram(start)}</strong></div></div>
@@ -491,7 +553,8 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     }catch{finish()}
   }
   function previousPanel(){
-    if(prior==='basket')reviewBasket();
+    if(prior==='chipgift')addChips('gift');
+    else if(prior==='basket')reviewBasket();
     else if(prior==='buy')review(target);
     else activity();
   }
@@ -585,6 +648,9 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
         activity();
         sheet.querySelector('[data-market=privacy]').focus({preventScroll:true});
         break;
+      case 'chipgram':addChips();break;
+      case 'chipgift':addChips('gift');break;
+      case 'chipQuote':giftQuote(target);break;
       case 'level':levelPanel();break;
       case 'volume':turnoverPanel();break;
       case 'activity':activity();break;
@@ -623,7 +689,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const btn=e.target.closest('button');
     if(btn?.dataset.amount){
       sheet.querySelector('[name=amount]').value=btn.dataset.amount;
-      fail('');return;
+      fail('');sheet.querySelector('[name=amount]').dispatchEvent(new Event('input'));return;
     }
     if(btn)dispatch(btn);
   });
@@ -633,6 +699,10 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const input=String(data.get('amount')||'').trim();
     const cost=parse(input);
     if((current!=='filters'||input)&&!(cost>0)){fail('Enter a positive amount with up to two decimal places.');return}
+    if(current==='chips'){
+      if(cost>balance){fail('Choose an amount within your balance.');return}
+      fundChips({kind:'chipload',cost});return;
+    }
     if(current==='filters')apply({sort:Number(data.get('sort')),cap:input?cost:null,affordable:data.has('affordable')});
     else if(current==='list'||current==='credit')commit(current,cost);
   });
@@ -644,7 +714,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const btn=e.target.closest('[data-market]');
     if(btn)dispatch(btn);
   });
-  return {reviewTable,tableSnapshot,wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
+  return {chipValue,addChips,get chips(){return chips},reviewTable,tableSnapshot,wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
     fitsBudget(x,max){return !owned.has(x.key)&&price(x)>0&&price(x)<=max},
     get sort(){return prefs.sort},
     reset(){prefs={sort:0,cap:null,affordable:false}},

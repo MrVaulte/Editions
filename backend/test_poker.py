@@ -21,6 +21,21 @@ play('','sync',401)
 def wallet(cookie):
     req=request.Request(base+'/api/market',headers={'Cookie':cookie,'X-Editions':'demo-v1'})
     with request.urlopen(req) as r:return json.load(r)
+def market(cookie,kind,status=200,**fields):
+    req=request.Request(base+'/api/market',json.dumps(dict(kind=kind,**fields)).encode(),headers={
+        'Cookie':cookie,'Origin':base,'Content-Type':'application/json','X-Editions':'demo-v1'})
+    try:r=request.urlopen(req)
+    except error.HTTPError as ex:r=ex
+    assert r.status==status,(r.status,kind)
+    return json.load(r)
+def load(user,n):
+    nonce=secrets.token_hex(16)
+    x=wallet(user)
+    for _ in range(2):
+        after=market(user,'chipload',cost=n,nonce=nonce)
+        assert after['chips']==x['chips']+n and after['balance']==x['balance']-n
+for user in [a,b,c,d,e,f,g]:load(user,2500)
+market(a,'chipload',409,cost=1250000,nonce=secrets.token_hex(16))
 start=wallet(a)
 play(a,'create',400)
 play(a,'create',400,nonce=secrets.token_hex(16),fee=0)
@@ -42,8 +57,8 @@ assert len(code)==8 and code not in str(play(b))
 def act(user,action,status=200,**args):return play(user,action,status,code=code,**args)
 play(a,'join',409,code='emerald')
 users=[a,b,c,d,e,f]
-def total():return sum(wallet(p)['balance'] for p in users)
-def ready(p,hand,flag=True,status=200):return act(p,'deal',status,hand=hand,stake=500,commission=5,ready=flag)
+def total():return sum(wallet(p)['chips'] for p in users)
+def ready(p,hand,flag=True,status=200):return act(p,'deal',status,hand=hand,stake=500,commission=5,ready=flag,unit='chips')
 with ThreadPoolExecutor(6) as pool:
     list(pool.map(lambda p:act(p,'join'),users[1:]))
     act(g,'join',409)
@@ -52,6 +67,7 @@ with ThreadPoolExecutor(6) as pool:
     version=waiting['hand']
     act(a,'deal',409,hand=version,stake=0,commission=5,ready=True)
     act(a,'deal',409,hand=version,stake=500,commission=0,ready=True)
+    act(a,'deal',409,hand=version,stake=500,commission=5,ready=True)
     ready(b,version)
     ready(b,version,False)
     before=total()
@@ -83,8 +99,8 @@ with ThreadPoolExecutor(6) as pool:
     for u in users:
         w=wallet(u)
         assert w['turnover']==0
-        assert [x['cost'] for x in w['events'] if x['kind']=='ante']==[500]
-        assert sum(x['cost'] for x in w['events'] if x['kind']=='payout')==next(p['payout'] for p in play(u)['players'] if p['mine'])
+        assert [x['cost'] for x in w['events'] if x['kind']=='chipstake']==[500]
+        assert sum(x['cost'] for x in w['events'] if x['kind']=='chipwin')==next(p['payout'] for p in play(u)['players'] if p['mine'])
     assert ready(a,hand)['phase']=='result'
     list(pool.map(lambda p:ready(p,hand),users[1:]))
     hand2=play(b)['hand']
@@ -103,3 +119,7 @@ with ThreadPoolExecutor(6) as pool:
 play(a,'create',409,**payment)
 assert total()==before-300 and wallet(g)['balance']==start['balance']
 print('PASS six seats, fee, replay, privacy, simultaneous draws, 48 unique cards, commission and rematch')
+
+verify_fee()
+assert wallet(a)['chips']>=1500
+print('PASS separate chip balance, idempotent funding, rejects insufficient and legacy GRAM deals')

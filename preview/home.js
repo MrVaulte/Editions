@@ -138,6 +138,7 @@ function createSections(){
   }
   const market=createMarket({feed,art,titleOf,tint,
     refresh(){
+      if(active==='poker'){pokerTables.refresh();return}
       if(active==='home'||active==='gift'||active==='profile'||active==='concierge'){
         const offset=scrollY;
         ({home,gift,profile,concierge})[active]();

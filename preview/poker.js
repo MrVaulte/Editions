@@ -1,15 +1,16 @@
 'use strict';
 function createPoker(solo,market){
   const fee=1000;
+  const gramSign='<svg width="16" height="16" aria-hidden="true"><use href="#gramMark"/></svg>';
   const tables={emerald:'Emerald',garnet:'Garnet',amethyst:'Amethyst'};
   const suits=['Spade','Heart','Diamond','Club','Star','Moon'];
-  const num=n=>String(n/100);
+  const num=n=>n.toLocaleString('en-US').replaceAll(',',"'");
   const glyphs='♠♥♦♣';
   const face=n=>'23456789TJQKA'[n%13].replace('T','10');
   let root,timer,ticker,sequence=0,table=null,last='',hold=0,hand='',busy=false,deadline=0;
   let joinOpen=false,notice;
   function stop(){
-    ++sequence;clearTimeout(timer);clearInterval(ticker);
+    ++sequence;clearTimeout(timer);clearInterval(ticker);clearTimeout(notice);
     root=null;busy=false;
   }
   function open(){
@@ -26,10 +27,10 @@ function createPoker(solo,market){
     ticker=setInterval(countdown,500);
     request();
   }
-  function note(text){
+  function note(text,persist=false){
     clearTimeout(notice);
     if(root)root.querySelector('.pkMsg').textContent=text;
-    if(text)notice=setTimeout(()=>note(''),3500);
+    if(text&&!persist)notice=setTimeout(()=>note(''),3500);
   }
   function countdown(){
     const clock=root?.querySelector('.pkClock');
@@ -48,8 +49,9 @@ function createPoker(solo,market){
       if(data.snapshot)market.tableSnapshot(data.snapshot);
       if(seq!==sequence||!root)return;
       if(!res.ok){
-        note(data.error||'Try again.');
-        if(res.status===401||res.status===503)root.dataset.offline='true';
+        const offline=res.status===401||res.status>=500;
+        if(offline)root.dataset.offline='true';
+        note(data.error||'Try again.',offline);
         return;
       }
       if(root.dataset.offline){note('');delete root.dataset.offline}
@@ -58,7 +60,7 @@ function createPoker(solo,market){
       if(table&&!data.table)note('Your seat expired. Join again.');
       render(data);
     }catch{
-      if(seq===sequence && root){note('Reconnecting to the tables…');root.dataset.offline='true'}
+      if(seq===sequence && root){note('Reconnecting to the tables…',true);root.dataset.offline='true'}
     }finally{
       clearTimeout(timeout);
       if(seq===sequence && root){
@@ -67,30 +69,64 @@ function createPoker(solo,market){
       }
     }
   }
+  window.addEventListener('online',()=>{
+    if(root&&!document.hidden&&!joinOpen)request();
+  });
   document.addEventListener('visibilitychange',()=>{
     clearTimeout(timer);
     if(root&&!document.hidden&&!joinOpen)request();
   });
   const button=(act,text,cls='pkGlass',extra='')=>`<button type="button" class="${cls}" data-pk="${act}" ${extra}>${text}</button>`;
+  // Reuse a single engraved face across the stack and the tilted foreground chip.
+  function stacks(){
+    return `<svg class="pkStack" viewBox="0 0 210 172" aria-hidden="true">
+      <defs>
+        <linearGradient id="pkBrass" x2="1" y2=".7"><stop stop-color="#fff5c8"/><stop offset=".37" stop-color="#c59b5b"/><stop offset=".65" stop-color="#fff3c9"/><stop offset="1" stop-color="#a57738"/></linearGradient>
+        <linearGradient id="pkMetal"><stop stop-color="#513819"/><stop offset=".18" stop-color="#e6c891"/><stop offset=".37" stop-color="#83511e"/><stop offset=".65" stop-color="#f8dfa7"/><stop offset=".9" stop-color="#8f6938"/><stop offset="1" stop-color="#412f1b"/></linearGradient>
+        <linearGradient id="pkStone" x2=".35" y2="1"><stop stop-color="#61897f"/><stop offset=".45" stop-color="#183831"/><stop offset="1" stop-color="#071816"/></linearGradient>
+        <g id="pkLayer">
+          <path d="M-51 0v9a51 21 0 0 0 102 0V0" fill="url(#pkMetal)" stroke="#261d15"/>
+          <path d="M-48 6v10l10 7V12M-19 18v10l14 2V20M14 19v10l14-4V15M43 11v9l6-5V5" fill="#14322d"/>
+          <ellipse rx="51" ry="21" fill="url(#pkStone)" stroke="#f3d9a1" stroke-width=".8"/>
+        </g>
+        <g id="pkMedallion">
+          <circle r="51" fill="url(#pkBrass)"/><circle r="49.4" fill="url(#pkStone)"/>
+          <circle r="44" stroke="url(#pkBrass)" stroke-width="10" stroke-dasharray="14.4 13.25" fill="none"/>
+          <circle r="39" stroke="#f4d493" stroke-width="1" fill="#0f2722"/>
+          <circle r="36" stroke="#cda562" stroke-width="1.6" stroke-dasharray="1 3.04" fill="none"/>
+          <circle r="33" stroke="url(#pkBrass)" fill="url(#pkStone)"/>
+          <path d="M0-24C-4-15-22-9-22 3a12 12 0 0 0 20 9q0 6-7 11H9q-7-5-7-11A12 12 0 0 0 22 3C22-9 4-15 0-24" fill="url(#pkBrass)"/>
+        </g>
+      </defs>
+      <ellipse cx="113" cy="146" rx="91" ry="14" fill="#0006"/>
+      <g transform="translate(134 49) rotate(5)">${[7,6,5,4,3,2,1,0].map(i=>`<use href="#pkLayer" y="${i*11}"/>`).join('')}
+        <use href="#pkMedallion" transform="scale(1 .414) rotate(-18)"/></g>
+      <g transform="translate(66 99) rotate(-23) skewX(-5) scale(1 1.07)">
+        <circle cx="7" cy="5" r="52" fill="url(#pkMetal)" stroke="#261c0d"/>
+        <circle cx="5" cy="4" r="48" stroke-dasharray="14 16.15" stroke-width="9" stroke="#112921"/>
+        <use href="#pkMedallion"/></g></svg>`;
+  }
   function lobby(list){
     const rows=list?.map(t=>{
-      const state=t.playing?'In play':t.count===6?'Full':t.count?'Join':'Sit down';
+      const state=t.playing?'In play':t.count===6?'Full':t.count+' / 6 seated';
       return `<button type="button" class="pkRow" data-pk="join" data-room="${t.code}" ${t.playing||t.count===6?'disabled':''}>
-        <span class="pkMini" aria-hidden="true">♠</span><span class="pkRoomName">${tables[t.code]}<small>${t.count} / 6 · ${num(t.stake)} GRAM</small></span>
-        <span class="pkStatus">${state}${t.playing||t.count===6?'':icon('arrow',16)}</span></button>`;
+        <span class="pkMini" aria-hidden="true"><i>♠</i></span><span class="pkRoomName">${tables[t.code]}<small>${state}</small></span>
+        <span class="pkStatus"><i class="pkToken"></i>${num(t.stake)}<span class="pkSr"> chips</span></span></button>`;
     }).join('');
-    return `<div class="pkHero">
-      <div class="pkFan" aria-hidden="true">${['10','J','Q','K','A'].map((v,i)=>`<i style="--i:${i-2}">${v}<span>♠</span></i>`).join('')}</div>
-      <h1>Poker</h1><p>Five-card draw</p><small>2–6 players · 5% fee</small></div>
-      <div class="pkHeading"><h2>Public tables</h2>${button('solo','Solo practice','pkSolo')}</div>
+    return `<div class="pkHeading pkHomeTitle"><h1>Poker</h1>${button('solo','Solo practice','pkSolo')}</div>
+      <div class="pkHero">${stacks()}<div class="pkBankTitle">Chip balance</div>
+      <strong data-chips>${market.chipValue()}</strong>
+      ${button('fund',icon('add',18)+' Add chips','pkAdd')}</div>
+      <div class="pkHeading"><h2>Public tables</h2><small>5% commission</small></div>
       <div class="pkRooms">${rows||'<div class="pkLoading">Finding tables…</div>'}</div>
       <div class="pkHeading"><h2>Private table</h2></div>
-      <div class="pkPair">${button('create','Create · '+fee/100+' GRAM','pkPrimary')}${button('code','Join by code')}</div>
+      <div class="pkPair">${button('create','Create Table <span class="pkPrice">'+gramSign+' 10</span>','pkPrimary','aria-label="Create Table for 10 GRAM"')}${button('code','Join by code')}</div>
       <form class="pkJoin" hidden>
         <input name="code" placeholder="Table code" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" minlength="8" required>
         <button class="pkPrimary">Join</button>${button('cancel',icon('close',18),'pkCancel','aria-label="Cancel"')}
-      </form><p class="pkFoot">Simulated GRAM · No cash value</p>`;
+      </form><p class="pkFoot">Five-card draw · <span class="pkRate" aria-label="1 GRAM equals 100 chips">${gramSign} 1 = 100 chips</span> · Play only</p>`;
   }
+
   function seat(p,pos,phase){
     if(!p)return `<span class="pkSeat pos${pos} pkEmpty" aria-label="Open seat">+</span>`;
     const checked=phase==='draw'?p.done:p.ready;
@@ -128,8 +164,9 @@ function createPoker(solo,market){
       t.players.filter(p=>p.ready).length+' / '+n+' ready · All players must confirm';
     const blocks=six && drawCount()>3;
     return `<div class="pkGame" data-phase="${done?'result':drawing?'draw':'waiting'}" data-room="${t.code}">
-      <div class="pkHeading"><h1>${tables[t.code]||'Private table'}</h1>${drawing?`<span class="pkRound">Hand ${t.round}</span>`:button('leave','Leave','pkLeave')}</div>
-      <div class="pkMeta">${privateRoom?button('copy',t.code+' '+icon('copy',15),'pkCopy'):'Five-card draw'}<span>${num(t.stake)} GRAM · ${t.commission}% fee</span></div>
+      <div class="pkHeading"><h1>${tables[t.code]||'Private table'}</h1>
+        ${button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',15),'pkBank','aria-label="Add chips"')}${drawing?`<span class="pkRound">Hand ${t.round}</span>`:button('leave','Leave','pkLeave')}</div>
+      <div class="pkMeta">${privateRoom?button('copy',t.code+' '+icon('copy',15),'pkCopy'):'Five-card draw'}<span>${num(t.stake)} chips · ${t.commission}% fee</span></div>
       <div class="pkArena"><div class="pkFelt"></div>
         ${[1,2,3,4,5].map((pos,i)=>seat(others[i],pos,t.phase)).join('')}${seat(me,0,t.phase)}
         <div class="pkCenter">
@@ -143,8 +180,8 @@ function createPoker(solo,market){
         `${result}
         ${n>1?`<div class="pkMoney"><span>Pot<b>${num(pot)}</b></span><span>Commission<b>${num(cut)}</b></span><span>Payout<b>${num(pot-cut)}</b></span></div>`:''}
         <p class="pkHint">${hint}</p>
-        ${button('deal',me.ready?'Cancel ready':(done?'Play again':'Play')+' · '+num(t.stake)+' GRAM',me.ready?'pkGlass':'pkPrimary',n>=2?'':'disabled')}`}
-      <p class="pkFoot">Simulated GRAM · No cash value</p>
+        ${button('deal',me.ready?'Cancel ready':(done?'Play again':'Play')+' · '+num(t.stake)+' chips',me.ready?'pkGlass':'pkPrimary',n>=2?'':'disabled')}`}
+      <p class="pkFoot">Play chips · No cash value</p>
     </div>`;
   }
 
@@ -165,12 +202,13 @@ function createPoker(solo,market){
     }
     table=t;last=key;
     root.querySelector('.pkBody').innerHTML=t?game(t):lobby(data.tables);
-    countdown();
+    refresh();countdown();
   }
   async function click(e){
     const b=e.target.closest('[data-pk]');
     if(!b||busy)return;
     const action=b.dataset.pk;
+    if(action==='fund'){market.addChips();return}
     if(action==='create'){
       market.reviewTable(fee,stake=>{
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -202,11 +240,25 @@ function createPoker(solo,market){
       return;
     }
     if(action==='deal'){
-      request(action,{code:table.code,hand:table.hand,ready:!table.players.find(p=>p.mine).ready,
+      if(!table.players.find(p=>p.mine).ready&&market.chips<table.stake){market.addChips();return}
+      request(action,{unit:'chips',code:table.code,hand:table.hand,ready:!table.players.find(p=>p.mine).ready,
         stake:table.stake,commission:table.commission});return;
     }
     request(action,{code:b.dataset.room||table?.code,hand:table?.hand,hold});
   }
   icons.copy='<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-2 0-2-3V5q0-3 3-3h8q3 0 3 2"/>';
-  return {open,stop};
+  function refresh(){
+    if(!root)return;
+    for(const node of root.querySelectorAll('[data-chips]')){
+      node.textContent=market.chipValue();
+      node.classList.toggle('long',node.textContent.length>7);
+      node.closest('.pkBank')?.setAttribute('aria-label',node.textContent+' chips. Add chips');
+    }
+    const play=root.querySelector('[data-pk=deal]');
+    if(play && table && !play.disabled && !table.players.find(p=>p.mine).ready){
+      const label=market.chips<table.stake?'Add chips':table.phase==='result'&&table.players.find(p=>p.mine).cards?'Play again':'Play';
+      play.textContent=label+' · '+num(table.stake)+' chips';
+    }
+  }
+  return {open,stop,refresh};
 }

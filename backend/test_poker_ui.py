@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=73',wait_until='load')
+  t.goto(base+'?v=74',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -44,18 +44,40 @@ with sync_playwright() as p:
  group=[a,b2]
  for w,h in [(400,675),(375,780),(360,710),(410,810)]:
   group.append(player(w,h))
- assert '10 GRAM' in a.inner_text('[data-pk=create]')
+ for t in group:
+  click(t,'fund')
+  t.wait_for_selector('.chipForm')
+  if t==a:
+   shot(a,'fund')
+   assert 'GRAM' not in a.inner_text('#marketSheet')
+   for invalid in ('0','123456','-2','1.025',''):
+    a.fill('.chipForm input',invalid)
+    assert a.is_disabled('.chipForm button[type=submit]')
+   a.fill('.chipForm input','0.01')
+   assert a.inner_text('#chipPreview')=='1 chip'
+  t.click('.chipForm [data-amount="50"]')
+  assert t.inner_text('#chipPreview')=="5'000 chips"
+  t.click('.chipForm button[type=submit]')
+  t.wait_for_selector('#marketSheet[data-mode=chipsAdded]')
+  t.click('#marketSheet .actionSolid')
+  assert t.inner_text('[data-chips]')=="5'000"
+ print('funded')
+ assert a.inner_text('[data-pk=create] .pkPrice').strip()=='10'
+ assert a.locator('[data-pk=create] use').get_attribute('href')=='#gramMark'
+ assert 'GRAM' not in a.inner_text('.pokerRoot')
  click(a,'create')
  a.wait_for_selector('[data-market=createTable]')
- assert "12'490 GRAM" in a.inner_text('#marketSheet')
+ assert "12'440" in a.inner_text('#marketSheet')
+ assert 'GRAM' not in a.inner_text('#marketSheet')
  a.click('#marketSheet [data-market=close]')
  click(a,'create')
  a.locator('input[name=stake][value="500"]').check()
  shot(a,'fee')
+ shot(a,'confirmation')
  a.click('[data-market=createTable]')
  a.wait_for_selector('.pkCopy')
  a.click('#sections [data-section=profile]')
- assert a.inner_text('.vaultTotal b')=="12'490"
+ assert a.inner_text('.vaultTotal b')=="12'440"
  a.click('.vaultTotal')
  assert a.inner_text('.eventRow:first-child strong')=='−10 GRAM'
  assert 'Private poker table' in a.inner_text('.eventRow:first-child')
@@ -73,7 +95,7 @@ with sync_playwright() as p:
  n=len(group)
  for t in group:
   t.wait_for_selector('.pkCenter:has-text("'+str(n)+' / 6")')
-  assert '5 GRAM' in t.inner_text('[data-pk=deal]')
+  assert '500 chips' in t.inner_text('[data-pk=deal]')
  print('joined')
  shot(a,'seats')
  for t in group:click(t,'deal')
@@ -101,7 +123,7 @@ with sync_playwright() as p:
  shot(a,'result')
  shot(b2,'resultsmall')
  assert a.locator('.pkScore').count()==n
- assert a.locator('.pkMoney b').all_inner_texts()==['30','1.5','28.5']
+ assert a.locator('.pkMoney b').all_inner_texts()==["3'000",'150',"2'850"]
  print('results',a.inner_text('.pkResults').splitlines()[:3])
  for t in group:
   t.wait_for_selector('.pkResults')

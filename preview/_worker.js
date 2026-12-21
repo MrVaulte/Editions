@@ -104,10 +104,35 @@ async function setup(db){
 function monthStart(date=new Date(),offset=0){
   return Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+offset,1);
 }
+// One hundredth of simulated GRAM buys one chip. Chips never redeem for GRAM.
+// The journal is authoritative, so old accounts begin at zero without a wallet migration.
+const chipBalanceSQL=`(SELECT COALESCE(SUM(CASE WHEN kind='chipstake' THEN -cost ELSE cost END),0)
+  FROM ed_event WHERE actor=ed_wallet.id AND kind IN ('chipload','chipgift','chipstake','chipwin'))`;
+const collection=id=>id.split('-')[0];
+const catalogFloors=new Map();
+for(const [id,price] of catalog){
+  const key=collection(id);
+  catalogFloors.set(key,Math.min(price,catalogFloors.get(key)??Infinity));
+}
+function attachFloors(gifts){
+  const listed=new Map();
+  for(const g of gifts){
+    if(g.mine||!g.price)continue;
+    const k=collection(g.key);
+    listed.set(k,Math.min(g.price,listed.get(k)??Infinity));
+  }
+  for(const g of gifts){
+    if(!g.mine||g.price)continue;
+    const k=collection(g.key);
+    g.floor=listed.get(k)??catalogFloors.get(k);
+    g.catalogFloor=!listed.has(k);
+  }
+  return gifts;
+}
 async function state(db,actor){
   const date=new Date(), month=monthStart(date);
   const [wallet,items,events]=await db.batch([
-    db.prepare(`SELECT balance,(SELECT IFNULL(max(seq),0) FROM ed_event) AS cursor,
+    db.prepare(`SELECT balance,${chipBalanceSQL} AS chips,(SELECT IFNULL(max(seq),0) FROM ed_event) AS cursor,
       totals.turnover,totals.previousTurnover,totals.largestTrade
       FROM ed_wallet CROSS JOIN (
         SELECT COALESCE(SUM(cost),0) AS turnover,
@@ -121,7 +146,7 @@ async function state(db,actor){
     db.prepare('SELECT kind,gift AS key,cost,time FROM ed_event WHERE actor=? ORDER BY seq DESC LIMIT 100').bind(actor)
   ]);
   if(!wallet.results.length)return null;
-  return {...wallet.results[0],month,gifts:items.results,events:events.results.reverse()};
+  return {...wallet.results[0],month,gifts:attachFloors(items.results),events:events.results.reverse()};
 }
 async function enterMarket(request,db){
   await setup(db);
@@ -148,6 +173,8 @@ const quote=x=>typeof x?.key==='string' && /^[a-z0-9]{1,60}-[0-9]{1,12}$/.test(x
 function validOrder(order){
   if(typeof order?.nonce!=='string'||!/^[a-f0-9]{32}$/.test(order.nonce))return false;
   switch(order.kind){
+    case 'chipgift':return quote(order)&&money(order.cost)&&catalogFloors.has(collection(order.key));
+    case 'chipload':
     case 'credit':return money(order.cost);
     case 'remove':return quote(order)&&order.cost===0;
     case 'list':return quote(order)&&money(order.cost);
@@ -168,7 +195,21 @@ async function settle(db,actor,order){
       VALUES (?,?,?,EXISTS(SELECT 1 FROM ed_wallet WHERE id=? AND expires>?) AND (${condition}))`,
       actor,nonce,fingerprint,actor,now(),...args));
   }
-  if(kind==='buy'){
+  if(kind==='chipload'||kind==='chipgift'){
+    if(kind==='chipload'){
+      reserve('EXISTS(SELECT 1 FROM ed_wallet WHERE id=? AND balance>=?)',actor,cost);
+      statements.push(sql('UPDATE ed_wallet SET balance=balance-? WHERE id=?',cost,actor));
+    }else{
+      // Price, availability and ownership are rechecked inside the debit transaction.
+      const k=collection(key);
+      reserve(`EXISTS(SELECT 1 FROM ed_gift WHERE id=? AND owner=? AND price=0 AND rev=?)
+        AND ?=COALESCE((SELECT MIN(price) FROM ed_gift
+          WHERE id GLOB ? AND owner IS NOT ? AND price>0),?)`,key,actor,rev,cost,k+'-*',actor,catalogFloors.get(k));
+      statements.push(sql('UPDATE ed_gift SET owner=NULL,price=?,paid=0,acquired=0,rev=rev+1 WHERE id=?',cost,key));
+    }
+    statements.push(sql('INSERT INTO ed_event(actor,kind,gift,cost,time) VALUES(?,?,?,?,?)',
+      actor,kind,kind==='chipgift'?key:null,cost,time));
+  }else if(kind==='buy'){
     const items=JSON.stringify(order.items.map(x=>[x.key,x.cost,x.rev]));
     const sum=order.items.reduce((s,x)=>s+x.cost,0);
     const selection="SELECT json_extract(value,'$[0]') FROM json_each(?)";
@@ -248,7 +289,7 @@ async function marketAPI(request,db){
 const publicTables=['emerald','garnet','amethyst'];
 const inviteChars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const seatLife=90;
-const stakes=[100,500,1000]; // simulated GRAM in hundredths
+const stakes=[100,500,1000]; // chips
 const commission=5;
 const tableFee=1000; // 10 GRAM in hundredths, charged once per private table
 const handNames=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
@@ -330,18 +371,19 @@ async function commitHand(db,t,previous,opening){
   const rev=crypto.randomUUID(), time=now();
   const valid='EXISTS(SELECT 1 FROM ed_poker WHERE code=? AND rev=?)';
   const eligible=opening?` AND (SELECT COUNT(*) FROM ed_wallet WHERE id IN
-    (SELECT value->>'actor' FROM json_each(?, '$.players')) AND expires>? AND balance>=? AND balance-?+?<=?)=?`:'';
+    (SELECT value->>'actor' FROM json_each(?, '$.players')) AND expires>? AND ${chipBalanceSQL}>=?)=?`:'';
   const data=JSON.stringify(t);
-  const args=opening?[data,time,t.stake,t.stake,t.pot,maxMoney,t.players.length]:[];
+  const args=opening?[data,time,t.stake,t.players.length]:[];
   const batch=[sql(`UPDATE ed_poker SET rev=?,data=?,expires=? WHERE code=? AND rev=?${eligible}`,
     rev,data,time+seatLife,t.code,previous,...args)];
   for(const p of t.players){
     const amount=opening?t.stake:p.payout;
     if(!amount)continue;
-    batch.push(sql('UPDATE ed_wallet SET balance=balance+? WHERE id=? AND '+valid,
-      opening?-amount:amount,p.actor,t.code,rev),
-      sql('INSERT INTO ed_event(actor,kind,cost,time) SELECT ?,?,?,? WHERE '+valid,
-        p.actor,opening?'ante':'payout',amount,Date.now(),t.code,rev));
+    // A hand already in progress before the chip release settles in its original unit.
+    if(!t.chipMode && !opening)batch.push(sql('UPDATE ed_wallet SET balance=balance+? WHERE id=? AND '+valid,
+      amount,p.actor,t.code,rev));
+    batch.push(sql('INSERT INTO ed_event(actor,kind,cost,time) SELECT ?,?,?,? WHERE '+valid,
+      p.actor,opening?'chipstake':t.chipMode?'chipwin':'payout',amount,Date.now(),t.code,rev));
   }
   const [change]=await db.batch(batch);
   return !!change.meta.changes;
@@ -378,7 +420,7 @@ async function pokerAPI(request,db){
   await resolveDue(db);
   const creating=q.action==='create',joining=creating||q.action==='join';
   if(creating && (!stakes.includes(q.stake) || q.fee!==tableFee || typeof q.nonce!=='string' || !/^[a-f0-9]{32}$/.test(q.nonce)))
-    return problem('Reopen Poker to confirm the 10 GRAM fee.',400);
+    return problem('Reopen Poker to review the table fee.',400);
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>inviteChars[n%32]).join(''):q.code;
   const isPublic=publicTables.includes(code);
   if(q.action!=='sync' && !isPublic && !(typeof code==='string' && /^[A-HJ-NP-Z2-9]{8}$/.test(code)))return problem('Enter an 8-character table code.',400);
@@ -408,8 +450,12 @@ async function pokerAPI(request,db){
     if(!row && !creating && !isPublic)return problem('Table not found or expired.',404);
     if(creating && row)return problem('Create another table.',409);
     const t=row?JSON.parse(row.data):{code,players:[],phase:'waiting',round:0,hand:'',deadline:0,deck:[]};
-    // Drop old free-play ready flags on upgrade. An existing free hand stays free.
-    if(!t.stake && row)for(const p of t.players)p.ready=false;
+    // New stakes require fresh consent. Let any active legacy hand settle first.
+    if(!t.chipMode && t.phase!=='draw'){
+      for(const p of t.players)p.ready=false;
+      t.chipMode=true;
+      t.hand=crypto.randomUUID();
+    }
     t.stake??=isPublic?stakes[publicTables.indexOf(code)]:(creating?q.stake:stakes[0]);
     if(t.phase==='draw' && t.deadline<=time){await resolveDue(db);continue}
     const before=t.players.length;
@@ -436,12 +482,11 @@ async function pokerAPI(request,db){
     }else if(q.action==='deal'){
       if(t.players.length<2||t.phase==='draw'||q.hand!==t.hand)
         return problem('Wait for at least two players.',409);
-      if(q.stake!==t.stake || q.commission!==commission || typeof q.ready!=='boolean')
+      if(q.unit!=='chips' || q.stake!==t.stake || q.commission!==commission || typeof q.ready!=='boolean')
         return problem('Review the stake and commission.',409);
       if(q.ready){
-        const wallet=await sql('SELECT balance FROM ed_wallet WHERE id=?',actor).first();
-        if(wallet.balance<t.stake)return problem('Insufficient GRAM for this hand.',409);
-        if(wallet.balance-t.stake+t.players.length*t.stake>maxMoney)return problem('Leave room in your balance for a win.',409);
+        const wallet=await sql(`SELECT ${chipBalanceSQL} AS chips FROM ed_wallet WHERE id=?`,actor).first();
+        if(wallet.chips<t.stake)return problem('Add chips to play this hand.',409);
       }
       me.ready=q.ready;
     }else if(q.action==='draw'){
@@ -467,7 +512,7 @@ async function pokerAPI(request,db){
       if(!await commitHand(db,t,row.rev,true)){
         const current=await sql('SELECT rev FROM ed_poker WHERE code=?',t.code).first();
         if(current?.rev!==row.rev)continue;
-        return problem('A player needs to check their balance. No stakes were taken.',409);
+        return problem('A player needs more chips. No stakes were taken.',409);
       }
       return response({table:pokerView(t,actor,time),snapshot:await state(db,actor)});
     }
@@ -496,7 +541,7 @@ async function pokerAPI(request,db){
           const receipt=await sql('SELECT fingerprint FROM ed_request WHERE actor=? AND nonce=?',actor,q.nonce).first();
           if(receipt && retry===0)continue;
           const message=receipt?'This request has already been processed.':
-            snapshot.balance<tableFee?'You need 10 GRAM to create a table.':'Table unavailable. Try again.';
+            snapshot.balance<tableFee?'Your balance is too low for the table fee.':'Table unavailable. Try again.';
           return response({error:message,snapshot},409);
         }
         return response({table:pokerView(t,actor,time),snapshot:await state(db,actor)});
