@@ -36,6 +36,12 @@ At showdown the best hand wins the pot less 5% commission. Winners split ties, w
 
 Seats use the browser session. The lobby polls every 5.5 seconds and an open table every 1.8 seconds while visible. A seat expires 90 seconds after its last server heartbeat, which updates about every 25 seconds while active. Returning to Poker with the same browser session restores an active seat. Empty rooms close on leave. Expired rooms are removed on later joins.
 
+### Connection recovery
+
+An interrupted chip conversion or private table fee leaves an account-scoped receipt reference in session storage. The status check sends only its nonce. A D1 batch reads the existing receipt or marks the nonce canceled before returning a negative answer. A delayed original request cannot charge after cancellation. The check never resubmits an order. If session storage is unavailable, the reference lasts only until the document closes.
+
+Poker backs off on connection errors and checks again when the network returns. The server clock continues during outages. The client remembers the selected card positions for the current hand in session storage. It applies the selection only to the same open draw and clears it after submission. Reconnection cannot extend the 45-second deadline.
+
 ## Local verification
 
 From the repository root, use a fresh, disposable local D1 directory. Stay in local mode. The tests create accounts and trades.
@@ -53,6 +59,8 @@ python3 ../backend/test_ui.py
 python3 ../backend/test_poker.py
 node ../backend/test_poker_rank.cjs _worker.js
 python3 ../backend/test_poker_ui.py
+python3 ../backend/test_poker_receipts.py
+python3 ../backend/test_reconnect_ui.py
 ```
 
 Run `python3 ../backend/test_chip_gifts.py` with a separate fresh local D1 directory for the gift pricing fixtures.

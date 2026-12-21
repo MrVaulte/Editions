@@ -160,7 +160,10 @@ async function enterMarket(request,db){
     actor=await actorFor(token);
     await db.prepare('INSERT INTO ed_wallet(id,expires) VALUES(?,?)').bind(actor,expires).run();
   }
-  return {snapshot:await state(db,actor),
+  // Scope recovery to this browser account without exposing the wallet identifier.
+  const snapshot=await state(db,actor);
+  snapshot.receiptScope=(await digest('editions:receipts:'+actor)).slice(0,24);
+  return {snapshot,
     cookie:cookieName+'='+token+'; Path=/; Max-Age='+lifetime+'; Secure; HttpOnly; SameSite=None; Partitioned'};
 }
 const response=(body,status=200)=>Response.json(body,{status,headers:{
@@ -277,6 +280,21 @@ async function marketAPI(request,db){
   if(!request.headers.has('Content-Length')||Number(request.headers.get('Content-Length'))>24576)
     return problem('Invalid order size.',413);
   const order=await request.json().catch(()=>null);
+  if(order?.kind==='resolve'){
+    if(typeof order.nonce!=='string'||!/^[a-f0-9]{32}$/.test(order.nonce))return problem('Invalid receipt.',400);
+    // If the original write is still in flight, only one batch can claim the nonce.
+    // A canceled nonce prevents a late conversion or creation fee after a negative answer.
+    const [,receipt]=await db.batch([
+      db.prepare(`INSERT INTO ed_request(actor,nonce,fingerprint,valid)
+        SELECT id,?,'canceled',1 FROM ed_wallet WHERE id=? AND expires>?
+        ON CONFLICT(actor,nonce) DO NOTHING`).bind(order.nonce,actor,now()),
+      db.prepare("SELECT fingerprint<>'canceled' AS applied FROM ed_request WHERE actor=? AND nonce=?")
+        .bind(actor,order.nonce)
+    ]);
+    const snapshot=await state(db,actor);
+    if(!snapshot||!receipt.results.length)return problem('Reopen Editions to sign in.',401);
+    return response({applied:!!receipt.results[0].applied,snapshot});
+  }
   if(!validOrder(order))return problem('Invalid order.',400);
   const success=await settle(db,actor,order);
   const snapshot=await state(db,actor);

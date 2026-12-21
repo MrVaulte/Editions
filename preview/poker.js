@@ -8,6 +8,20 @@ function createPoker(solo,market){
   const glyphs='♠♥♦♣';
   const face=n=>'23456789TJQKA'[n%13].replace('T','10');
   let root,timer,ticker,sequence=0,table=null,last='',hold=0,hand='',busy=false,deadline=0;
+  let failures=0;
+  const selectionKey='editions.poker.selection.v1';
+  function remember(){
+    try{sessionStorage.setItem(selectionKey,JSON.stringify({hand,hold}))}catch{}
+  }
+  function restore(t){
+    hand=t?.hand||'';hold=0;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(selectionKey));
+      if(t?.phase==='draw'&&!t.players.find(p=>p.mine).done){
+        if(saved?.hand===hand&&Number.isInteger(saved.hold)&&saved.hold>=0&&saved.hold<=31)hold=saved.hold;
+      }else sessionStorage.removeItem(selectionKey);
+    }catch{}
+  }
   let joinOpen=false,notice;
   function stop(){
     ++sequence;clearTimeout(timer);clearInterval(ticker);clearTimeout(notice);
@@ -15,14 +29,15 @@ function createPoker(solo,market){
   }
   function open(){
     stop();
-    app.innerHTML=`<header class="sectionHead">${logo}</header><div class="pokerRoot"><div class="pkBody"></div><div role="status" class="pkMsg"></div></div>`;
+    app.innerHTML=`<header class="sectionHead">${logo}</header><div class="pokerRoot"><div class="pkConnection" hidden><span role="status"></span><button type="button" data-pk="retry">Retry</button></div><div class="pkBody"></div><div role="status" class="pkMsg"></div></div>`;
     root=app.querySelector('.pokerRoot');
     root.onclick=click;
     root.onsubmit=e=>{
       e.preventDefault();
+      if(failures){request();return}
       request('join',{code:e.target.elements.code.value.trim().toUpperCase()});
     };
-    joinOpen=false;last='';table=null;
+    failures=0;joinOpen=false;last='';table=null;hand='';hold=0;
     render({});
     ticker=setInterval(countdown,500);
     request();
@@ -34,48 +49,93 @@ function createPoker(solo,market){
   }
   function countdown(){
     const clock=root?.querySelector('.pkClock');
-    if(clock)clock.textContent=Math.max(0,Math.ceil((deadline-Date.now())/1000))+'s';
+    if(!clock)return;
+    const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+    const label=left+'s';
+    if(clock.textContent===label)return;
+    clock.textContent=label;
+    clock.classList.toggle('urgent',left<=10);
+    root.querySelector('.pkTime i').style.transform='scaleX('+Math.min(1,left/45)+')';
+    const draw=root.querySelector('[data-pk=draw]');
+    if(!table.players.find(p=>p.mine).done){
+      draw.disabled=!left||(table.players.length===6&&drawCount()>3);
+      draw.textContent=!left?'Waiting for results…':drawLabel(table.players.length===6);
+    }
+  }
+  function connection(message=''){
+    if(!message&&!failures)return;
+    const band=root.querySelector('.pkConnection');
+    band.hidden=!message;
+    const label=band.querySelector('span');
+    if(label.textContent!==message)label.textContent=message;
+    root.toggleAttribute('data-offline',!!message);
+    if(!message)failures=0;
+    for(const node of root.querySelectorAll('[data-pk=create],[data-pk=fund],[data-pk=deal],[data-pk=draw],[data-pk=join],[data-pk=leave]')){
+      if(message)node.setAttribute('aria-disabled','true');
+      else node.removeAttribute('aria-disabled');
+    }
   }
   async function request(action='sync',params={}){
     if(!root||busy)return;
-    const seq=++sequence,write=action!=='sync';
+    const seq=++sequence,write=action!=='sync',creating=action==='create';
     clearTimeout(timer);
     if(write){busy=true;root.setAttribute('aria-busy','true');note('')}
-    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),10000);
+    const retry=root.querySelector('[data-pk=retry]');
+    if(failures){retry.disabled=true;retry.textContent='Checking…'}
+    let definite=false,timeout;
     try{
+      if(!write&&market.unresolved){
+        const result=await market.recoverPayment();
+        if(seq!==sequence||!root)return;
+        if(!result)throw Error('Pending receipt');
+        note(result);
+      }
+      const ctrl=new AbortController();
+      timeout=setTimeout(()=>ctrl.abort(),10000);
       const res=await fetch('/api/poker',{method:'POST',headers:{'X-Editions':'poker-v1','Content-Type':'application/json'},
         body:JSON.stringify({action,version:table?table.hand+table.phase:'',...params}),cache:'no-store',signal:ctrl.signal});
       const data=await res.json();
+      definite=res.ok||res.status===400||res.status===409;
       if(data.snapshot)market.tableSnapshot(data.snapshot);
       if(seq!==sequence||!root)return;
       if(!res.ok){
-        const offline=res.status===401||res.status>=500;
-        if(offline)root.dataset.offline='true';
-        note(data.error||'Try again.',offline);
+        if(res.status===401||res.status>=500){
+          failures++;
+          connection(res.status===401?'Reopen Editions to sign in.':'Tables unavailable. Reconnecting…');
+        }else{connection();note(data.error||'Try again.')}
         return;
       }
-      if(root.dataset.offline){note('');delete root.dataset.offline}
+      connection();
       if(data.left){table=null;last='';render({});return}
       if(data.table)joinOpen=false;
+      if(joinOpen&&!data.table)return;
       if(table&&!data.table)note('Your seat expired. Join again.');
       render(data);
     }catch{
-      if(seq===sequence && root){note('Reconnecting to the tables…',true);root.dataset.offline='true'}
+      if(seq===sequence && root){
+        failures++;
+        connection(creating||market.unresolved?'Checking payment status…':'Connection lost. Reconnecting…');
+      }
     }finally{
+      if(creating)market.finishPayment(params.nonce,definite);
       clearTimeout(timeout);
       if(seq===sequence && root){
         busy=false;root.removeAttribute('aria-busy');
-        if(!document.hidden && !joinOpen)timer=setTimeout(()=>request(),action==='leave'||(write&&!table)?100:table?1800:5500);
+        if(retry.disabled){retry.disabled=false;retry.textContent='Retry'}
+        const wait=failures?Math.min(12000,1000*2**Math.min(4,failures-1)):
+          action==='leave'||(write&&!table)?100:table?1800:5500;
+        if(!document.hidden&&(!joinOpen||failures))timer=setTimeout(()=>request(),wait);
       }
     }
   }
-  window.addEventListener('online',()=>{
-    if(root&&!document.hidden&&!joinOpen)request();
-  });
-  document.addEventListener('visibilitychange',()=>{
+  function resume(){
+    if(!root)return;
     clearTimeout(timer);
-    if(root&&!document.hidden&&!joinOpen)request();
-  });
+    if(!document.hidden&&(!joinOpen||failures)){countdown();request()}
+  }
+  window.addEventListener('online',resume);
+  window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+  document.addEventListener('visibilitychange',resume);
   const button=(act,text,cls='pkGlass',extra='')=>`<button type="button" class="${cls}" data-pk="${act}" ${extra}>${text}</button>`;
   // Reuse a single engraved face across the stack and the tilted foreground chip.
   function stacks(){
@@ -155,7 +215,7 @@ function createPoker(solo,market){
     const title=drawing?(me.done?'Draw locked':'Your draw'):done?outcome:n>=2?'Ready to play':'Waiting for players';
     const pot=drawing||done?t.pot:t.stake*n;
     const cut=drawing||done?t.cut:pot*t.commission/100;
-    const sub=drawing?`${t.players.filter(p=>p.done).length} / ${n} drawn · <b class="pkClock"></b>`:
+    const sub=drawing?`${t.players.filter(p=>p.done).length} / ${n} drawn · <b class="pkClock"></b><i class="pkTime" aria-hidden="true"><i></i></i>`:
       done?winners[0]?.rank||'Showdown':`${n} / 6 seated`;
     const result=done?`<div class="pkResults">${t.players.filter(p=>p.cards).sort((a,b)=>Number(b.winner)-Number(a.winner)).map(p=>`
       <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}${p.winner?' +'+num(p.payout):''}<small>${p.rank}</small></div>
@@ -187,10 +247,14 @@ function createPoker(solo,market){
 
   function render(data){
     const t=data.table;
-    if(t)deadline=Date.now()+(t.deadline-t.time)*1000;
+    if(t){
+      const updated=Date.now()+(t.deadline-t.time)*1000;
+      deadline=table?.phase==='draw'&&table.hand===t.hand?Math.min(deadline,updated):updated;
+    }
     const key=JSON.stringify(t?{...t,time:0}:data);
-    if(key===last)return;
-    if(t && hand!==t.hand){hold=0;hand=t.hand}
+    if(key===last){countdown();return}
+    if(t&&(t.hand!==hand||t.phase!=='draw'||t.players.find(p=>p.mine).done))restore(t);
+    if(!t&&data.tables&&hand)restore(null);
     if(Boolean(table)!==Boolean(t)||table?.phase!==t?.phase)scrollTo(0,0);
     if(t?.phase==='draw' && table?.phase==='draw' && t.hand===table.hand &&
         t.players.find(p=>p.mine).done===table.players.find(p=>p.mine).done){
@@ -208,11 +272,15 @@ function createPoker(solo,market){
     const b=e.target.closest('[data-pk]');
     if(!b||busy)return;
     const action=b.dataset.pk;
+    if(action==='retry'){if(!b.disabled)request();return}
+    if(failures&&!['hold','copy','cancel','solo'].includes(action)){request();return}
+    if((action==='hold'||action==='draw')&&Date.now()>=deadline){countdown();return}
     if(action==='fund'){market.addChips();return}
     if(action==='create'){
       market.reviewTable(fee,stake=>{
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-        request('create',{fee,nonce,stake});
+        if(!root||busy||failures||table){note('Review the table before creating it.');return}
+        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake});
       });
       return;
     }
@@ -227,7 +295,7 @@ function createPoker(solo,market){
       return;
     }
     if(action==='hold'){
-      hold^=1<<Number(b.dataset.index);
+      hold^=1<<Number(b.dataset.index);remember();
       b.setAttribute('aria-pressed',String(!!(hold&(1<<Number(b.dataset.index)))));
       const draw=root.querySelector('[data-pk="draw"]'),six=table.players.length===6;
       draw.textContent=drawLabel(six);

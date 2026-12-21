@@ -290,3 +290,34 @@
   .pkAdd { height:34px }
 }
 @media(prefers-reduced-motion:reduce){.pkStack{animation:none}}
+
+/* Keep the connection status away from the cards and the primary action. */
+.pkConnection {
+  display:flex; align-items:center; justify-content:space-between; gap:9px;
+  min-height:46px; padding:5px 6px 5px 14px; margin-bottom:12px;
+  border-radius:24px; color:#ffe7bd; background:linear-gradient(145deg,#362b1e,#1f1b18);
+  box-shadow:var(--rim); font-size:13px; font-weight:500;
+}
+.pkConnection button { flex:none; padding:10px 15px; border-radius:24px; font-size:13px; color:white; background:#fff1; box-shadow:var(--rim) }
+.pokerRoot [aria-disabled=true] { opacity:.58 }
+.pkClock.urgent { color:#ffca87 }
+.pkTime { display:block; width:clamp(74px,26vw,115px); margin:7px auto 0; height:3px; border-radius:5px; background:#0005; overflow:hidden }
+.pkTime i { display:block; height:100%; background:var(--edge); transform-origin:left; border-radius:inherit }
+.pkClock.urgent + .pkTime i { background:#ffca87 }
+@media(prefers-reduced-motion:no-preference){
+  .pkTime i { transition:transform 1s linear }
+  .pkConnection { animation:pkReconnect .18s ease-out }
+  .pkPair button,.pkAdd,.pkRow,.pkBank { transition:transform .16s ease,opacity .18s ease }
+  .pkPair button:active,.pkAdd:active,.pkRow:active,.pkBank:active { transform:scale(.976) }
+}
+@media(max-height:630px){.pkTime { margin-top:4px; height:2px }}
+
+@keyframes pkReconnect { from { opacity:0; transform:translateY(-3px) } }
+@media(max-height:760px) {
+  /* Use the unavailable action's space so the hand doesn't move under a finger. */
+  .pokerRoot[data-offline]:has(.pkGame[data-phase=draw]) { position:relative }
+  .pokerRoot[data-offline]:has(.pkGame[data-phase=draw]) .pkConnection {
+    position:absolute; inset:auto 0 0; z-index:2; margin:0; padding-block:4px;
+  }
+  .pokerRoot[data-offline]:has(.pkGame[data-phase=draw]) [data-pk=draw] { visibility:hidden }
+}

@@ -70,16 +70,76 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     }catch{/* Retry on resume or next poll. Writes always validate the displayed quote. */}
     finally{syncing=false}
   }
+  // Save only an opaque receipt reference. Recovery never replays a spend.
+  let receiptKey,receipt=null,checking=null,sending=false;
+  function saveReceipt(value){
+    receipt=value;
+    try{
+      if(value)sessionStorage.setItem(receiptKey,JSON.stringify(value));
+      else sessionStorage.removeItem(receiptKey);
+    }catch{}
+  }
+  function beginPayment(kind,nonce){
+    if(receipt)return false;
+    sending=true;
+    saveReceipt({kind,nonce});
+    return true;
+  }
+  function finishPayment(nonce,definite){
+    if(receipt?.nonce!==nonce)return;
+    sending=false;
+    if(definite)saveReceipt(null);
+  }
+  function recoverPayment(){
+    if(checking)return checking;
+    if(!receipt||sending||busy)return Promise.resolve(null);
+    const {nonce,kind}=receipt;
+    checking=(async()=>{
+      try{
+        const r=await send({method:'POST',headers,body:JSON.stringify({kind:'resolve',nonce})});
+        if(!r.ok)return null;
+        const data=await r.json();
+        if(typeof data.applied!=='boolean'||!data.snapshot)return null;
+        tableSnapshot(data.snapshot);
+        saveReceipt(null);
+        return data.applied?(kind==='table'?'Table fee paid':'Chips added'):'No charge made';
+      }catch{return null}
+      finally{checking=null}
+    })();
+    return checking;
+  }
+  function paymentStatus(){
+    panel('receipt','Check payment',`<p class="tradeNote">We lost the connection. Check whether the payment went through before trying again.</p>${action('resolve','Check status')}`);
+    const check=sheet.querySelector('[data-market=resolve]');
+    check.onclick=async()=>{
+      check.disabled=true;check.textContent='Checking…';
+      const result=await recoverPayment();
+      if(!check.isConnected||!sheet.open)return;
+      if(result){
+        panel('receiptDone',result,`<div class="receipt">${line('Balance',privateView?'••••••':unit(balance))}${line('Chip balance',chipValue())}</div>${action('close','Done')}`);
+      }else{
+        check.disabled=false;check.textContent='Check again';
+        fail('Couldn’t reach Editions. Reconnect and check again.');
+      }
+    };
+    if(checking)check.click();
+  }
   async function submitTrade(order){
     const command=JSON.stringify(order);
     if(!pending||pending.command!==command){
       const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-      pending={command,body:JSON.stringify({...order,nonce})};
+      pending={nonce,command,body:JSON.stringify({...order,nonce})};
     }
+    const funding=order.kind==='chipload'||order.kind==='chipgift';
+    const {nonce}=pending;
+    if(funding&&!beginPayment(order.kind,nonce)){pending=null;paymentStatus();return false}
     generation++;
     busy=true;
     const pay=sheet.querySelector('[data-market="checkout"], [data-market="confirm"]');
     if(pay)pay.textContent='Purchasing…';
+    const fund=funding&&sheet.querySelector('.actionSolid');
+    const caption=fund?.textContent;
+    if(fund)fund.textContent='Adding chips…';
     const controls=sheet.querySelectorAll('button,input');
     for(const c of controls)c.disabled=true;
     fail('');
@@ -88,6 +148,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     try{
       const r=await send({method:'POST',headers,body:pending.body});
       const data=await r.json();
+      if(funding && (r.ok||r.status===400||r.status===409))finishPayment(nonce,true);
       if(r.ok||r.status===409){
         pending=null;
         applySnapshot(r.ok?data:data.snapshot);
@@ -111,6 +172,14 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       if(active())fail('Could not confirm the result. Retry this order or check Activity.');
     }finally{
       busy=false;
+      if(fund)fund.textContent=caption;
+      if(funding){
+        pending=null;
+        if(receipt?.nonce===nonce){
+          finishPayment(nonce,false);
+          if(active())paymentStatus();
+        }
+      }
       if(pay)pay.textContent='Purchase';
       for(const c of controls)c.disabled=false;
     }
@@ -158,7 +227,13 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   loadBasket();
   if(shared){
-    applySnapshot(JSON.parse(initial.textContent));
+    const snapshot=JSON.parse(initial.textContent);
+    receiptKey=storeKey+'.receipt.'+snapshot.receiptScope;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(receiptKey));
+      if(['chipload','chipgift','table'].includes(saved?.kind)&&/^[a-f0-9]{32}$/.test(saved.nonce))receipt=saved;
+    }catch{}
+    applySnapshot(snapshot);
     initial.remove();
     setInterval(sync,8000);
     document.addEventListener('visibilitychange',sync);
@@ -334,6 +409,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   const chipAmount=n=>chipText(n)+(n===1?' chip':' chips');
   const chipValue=()=>privateView?'••••••':chipText(chips);
   function addChips(source='gram'){
+    if(receipt)return paymentStatus();
     if(!shared){panel('chips','Add chips','<p class="tradeNote">Open Editions online to add chips.</p>');return}
     const gifts=[...owned].filter(([,g])=>!g.listing&&g.floor>0);
     const tabs=`<div class="chipTabs">${['gram','gift'].map(id=>`<button data-market="chip${id}" aria-pressed="${source===id}">${id==='gram'?diamond(17)+' Balance':'Gifts'}</button>`).join('')}</div>`;
@@ -383,6 +459,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
 
   function reviewTable(fee,confirm){
+    if(receipt)return paymentStatus();
     if(!shared){panel('table','Private table','<p class="tradeNote">Reopen Editions to connect to multiplayer.</p>');return}
     const left=balance-fee;
     panel('table','Private table',`<div class="receipt">
@@ -714,7 +791,9 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const btn=e.target.closest('[data-market]');
     if(btn)dispatch(btn);
   });
-  return {chipValue,addChips,get chips(){return chips},reviewTable,tableSnapshot,wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
+  return {beginPayment,finishPayment,recoverPayment,
+    get unresolved(){return !!receipt&&!sending&&!sheet.open},
+    chipValue,addChips,get chips(){return chips},reviewTable,tableSnapshot,wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
     fitsBudget(x,max){return !owned.has(x.key)&&price(x)>0&&price(x)<=max},
     get sort(){return prefs.sort},
     reset(){prefs={sort:0,cap:null,affordable:false}},
