@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=78',wait_until='load')
+  t.goto(base+'?v=81',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -27,6 +27,9 @@ with sync_playwright() as p:
   return t
  def shot(t,name):
   t.wait_for_timeout(650)
+  if t.locator('.pkTray').count():
+   tray=t.locator('.pkTray').bounding_box()
+   assert tray['y']+tray['height']<=t.locator('#sections').bounding_box()['y'],(name,tray)
   if name.endswith('small'):
    for button in t.locator('.pkPrimary:visible').all():
     assert button.bounding_box()['y']+button.bounding_box()['height']<=t.locator('#sections').bounding_box()['y']
@@ -34,7 +37,7 @@ with sync_playwright() as p:
  def click(t,act): t.click('[data-pk='+act+']')
 
  def reopen(t):
-  t.goto(base+'?v=78')
+  t.goto(base+'?v=81')
   t.fill('#code',os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -103,12 +106,12 @@ with sync_playwright() as p:
  for t in (a,b2):
   t.wait_for_selector('.pkCenter:has-text("2 / 6")')
   click(t,'deal')
- a.wait_for_selector('.pkCards')
- assert a.locator('.pkHole').count()==2
- cards=a.inner_text('.pkCards')
+ a.wait_for_selector('.pkRanksOnly')
+ assert a.locator('.pkRanksOnly span').count()==2
+ cards=a.inner_html('.pkRanksOnly')
  reopen(a)
- a.wait_for_selector('.pkCards')
- assert a.inner_text('.pkCards')==cards
+ a.wait_for_selector('.pkRanksOnly')
+ assert a.inner_html('.pkRanksOnly')==cards
  assert a.locator('.pkTime i').bounding_box()['width']>0
  a.context.set_offline(True)
  a.wait_for_selector('.pkConnection:visible')
@@ -124,7 +127,6 @@ with sync_playwright() as p:
  b2.wait_for_selector('[data-pk=check]')
  click(b2,'check')
  b2.wait_for_selector('.pkCenter strong:text-is("Flop")')
- click(b2,'size')
  click(b2,'max')
  click(b2,'raise')
  a.wait_for_selector('[data-pk=call]')
@@ -132,15 +134,14 @@ with sync_playwright() as p:
  for _ in range(5):
   a.wait_for_selector('.pkResults')
   if a.is_visible('.pkChampion'):break
-  for t in (a,b2):t.wait_for_selector('.pkCards')
-  first,second=(a,b2) if a.is_visible('[data-pk=size]') else (b2,a)
-  click(first,'size')
+  for t in (a,b2):t.wait_for_selector('.pkRanksOnly')
+  first,second=(a,b2) if a.is_visible('[data-pk=raise]') else (b2,a)
   click(first,'max')
   click(first,'raise')
   click(second,'call')
  for t in (a,b2):
   t.wait_for_selector('.pkChampion')
-  assert "19'000 chips" in t.inner_text('.pkPrize')
+  assert t.inner_text('.pkPrize strong').strip()=='190'
   shot(t,'championsmall' if t==b2 else 'champion')
  assert wallet(a)['chips']+wallet(b2)['chips']==29000
  for t in (a,b2):

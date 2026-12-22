@@ -22,6 +22,9 @@ function createPoker(market){
     app.innerHTML=`<header class="sectionHead">${logo}</header><div class="pokerRoot"><div class="pkConnection" hidden><span role="status"></span><button type="button" data-pk="retry">Retry</button></div><div class="pkBody"></div><div role="status" class="pkMsg"></div></div>`;
     root=app.querySelector('.pokerRoot');
     root.onclick=click;
+    root.oninput=e=>{
+      if(e.target.matches('.pkScale input'))updateAmount(e.target);
+    };
     root.onsubmit=e=>{
       e.preventDefault();
       if(failures){request();return}
@@ -197,24 +200,38 @@ function createPoker(market){
       return `<b class="${best.includes(c)?'best':''}">${face(c)}<i class="suit${Math.floor(c/13)}">${glyphs[Math.floor(c/13)]}</i></b>`;
     }).join('')}</div>`;
   }
-  function controls(t){
+  function handPill(cards){
+    return '<span class="pkRanksOnly">'+cards.map(id=>{
+      const s=Math.floor(id/13);
+      return `<span aria-label="${face(id)} of ${suits[s]}s">${face(id)}<svg class="suit${s}" viewBox="-32 -32 64 64" aria-hidden="true"><path fill="currentColor" d="${pips[s]}"/></svg></span>`;
+    }).join('')+'</span>';
+  }
+  function updateAmount(range){
+    const value=Number(range.value),span=range.max-range.min;
+    range.style.setProperty('--fill',span?(value-range.min)*100/span+'%':'100%');
+    root.querySelector('[data-pk=raise] b').textContent=num(value);
+  }
+  function controls(t,me){
     const l=t.limits;
-    if(!l)return '';
-    const bet=l.high?'Raise':'Bet',me=t.players.find(p=>p.mine);
+    if(!l){
+      if(!me.cards?.length)return '<div class="pkWatching">Watching the table</div>';
+      return `<div class="pkCards">${me.cards.map((id,i)=>`<div class="pkHole" aria-label="${face(id)} of ${suits[Math.floor(id/13)]}s" style="--i:${i}">${cardFace(id)}</div>`).join('')}</div>`;
+    }
+    const bet=l.high?'Raise':'Bet',cap=l.max===me.stack+me.bet?'All in':'Pot';
     return `<div class="pkActions">
-      ${button('fold','Fold','pkFold')}
-      ${l.call?button('call','Call '+num(l.call),'pkCall'):button('check','Check','pkCall')}
-      ${l.canRaise?button('size',bet,'pkRaise'):''}
+      ${l.canRaise&&l.min<l.max?`<div class="pkScale">${button('min','Min','')}
+        <input type="range" min="${l.min}" max="${l.max}" value="${l.min}" aria-label="${bet} to">
+        ${button('max',cap,'')}</div>`:''}
+      <div class="pkDecide">
+        ${l.call?button('call','Call <b>'+num(l.call)+'</b>','pkCall'):button('check','Check','pkCall')}
+        ${l.canRaise?button('raise',(l.min===l.max?cap:bet+' to')+' <b>'+num(l.min)+'</b>','pkRaise'):''}
       </div>
-      ${l.canRaise?`<div class="pkSizing" hidden>
-        <div class="pkScale">${button('min','Min','')}<input type="range" min="${l.min}" max="${l.max}" value="${l.min}" aria-label="${bet} to">
-        ${button('max',l.max===me.stack+me.bet?'All in':'Pot','')}</div>
-        <div class="pkActions">${button('back','Cancel','pkFold')}${button('raise',bet+' to '+num(l.min),'pkCall')}</div>
-      </div>`:''}`;
+      ${button('fold','Fold','pkFold')}
+    </div>`;
   }
   function rankings(current){
     const examples=['AJ752','KKJ75','AA883','777K2','87654','AQ942','QQQ88','9999J','98765','AKQJT'];
-    return `<details class="pkRanks"><summary>Hand rankings</summary>${rules.handNames.map((name,i)=>{
+    return `<details class="pkRanks"><summary>Ranks</summary>${rules.handNames.map((name,i)=>{
       const cards=[...examples[i]].map((r,j)=>'23456789TJQKA'.indexOf(r)+([5,8,9].includes(i)?0:13*(j%4)));
       return `<div class="pkScore ${current===name?'won':''}">${name}${mini(cards)}</div>`;
     }).reverse().join('')}</details>`;
@@ -228,9 +245,11 @@ function createPoker(market){
   </svg>`;
   function prize(t,waiting){
     const gifts=t.gifts.slice(0,3).map(g=>market.prizeArt(g.key)).join('');
-    return button('pool',`${cup}<span><small>${waiting?'Prize pool':'First prize'}</small><strong>${num(t.prize)} chips</strong></span>
-      <span class="pkPrizes">${gifts}${t.gifts.length>3?'<i>+'+(t.gifts.length-3)+'</i>':''}</span>
-      <b>${waiting?(t.gifts.length?'Edit gifts':'+ Gifts'):'View'}</b>`,'pkPrize');
+    const gram=num(t.prize/100);
+    return button('pool',`${cup}<span>Prize pool</span><strong>${gramSign} ${gram}</strong>
+      ${gifts?`<span class="pkPrizes">${gifts}${t.gifts.length>3?'<i>+'+(t.gifts.length-3)+'</i>':''}</span>`:''}
+      ${waiting?'<b>'+(gifts?'Edit':'+ Gifts')+'</b>':''}`,'pkPrize',
+      `aria-label="Prize pool, ${gram} GRAM, ${t.gifts.length} gifts. ${waiting?'Edit gifts':'View details'}"`);
   }
   function game(t){
     const me=t.players.find(p=>p.mine),n=t.players.length,room=stone(t.code);
@@ -254,19 +273,31 @@ function createPoker(market){
     const slots={2:[1],3:[2,3],4:[2,1,3],5:[4,2,3,5],6:[4,2,1,3,5]}[n]||[];
     const rotated=[...t.players].sort((a,b)=>(a.seat-me.seat+6)%6-(b.seat-me.seat+6)%6).slice(1);
     const timer=practice?'':' · <b class="pkClock"></b><i class="pkTime" aria-hidden="true"><i></i></i>';
+    const status=me.out?'Eliminated':me.folded?'Folded':me.rank;
     const turn=t.limits?'Your turn':suits[t.next]+' to act';
     const ending=complete?`<div class="pkChampion">${champion==='You'?'You won':champion+' won'} the tournament</div>
       ${practice?'':prize(t,false)}
       ${button(practice?'again':'reset','New tournament','pkPrimary')}`:
       `<div class="pkPause">${me.out?'Eliminated · ':''}Next hand in <b class="pkClock"></b> · ${stillIn.length} left</div>`;
+    const bank=button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',15),'pkBank','aria-label="Add chips"');
+    const leave=button('leave','Leave','pkLeave');
+    const code=button('copy',t.code+' '+icon('copy',15),'pkCopy');
+    const blinds=num(blind/2)+'/'+num(blind);
+    const hand=`<span class="pkRound">Hand ${t.round} · L${t.level}</span>`;
+    const title=playing?(me.cards?.length?handPill(me.cards):'Spectating'):esc(name);
     return `<div class="pkGame" data-phase="${done?'result':t.phase}" data-room="${theme}">
-      <div class="pkHeading"><h1>${esc(name)}</h1>
-        ${practice?button('exit','Tables','pkLeave'):waiting?
-        button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',15),'pkBank','aria-label="Add chips"'):''}
-        ${waiting?'':`<span class="pkRound">Hand ${t.round} · L${t.level}</span>`}
-        ${!practice&&(waiting||complete||me.out)?button('leave','Leave','pkLeave'):''}</div>
-      <div class="pkMeta">${practice||tables[room]?mode:button('copy',t.code+' '+icon('copy',15),'pkCopy')}
-      <span>${practice||tables[room]?'Blinds':mode} · ${num(blind/2)}/${num(blind)}</span></div>
+      ${waiting?`<div class="pkTools">${leave}${tables[room]?'':code}${bank}</div>`:''}
+      <div class="pkHeading">
+        <h1>${title}</h1>
+        ${done?hand+(practice?button('exit','Tables','pkLeave'):complete||me.out?leave:''):''}
+      </div>
+      ${!done&&!practice?prize(t,waiting):''}
+      <div class="pkMeta">
+        ${playing?hand:waiting||practice||tables[room]?mode:code}
+        <span>${playing||done&&!practice&&!tables[room]?mode+' · ':''}${blinds}</span>
+      </div>
+      ${playing&&practice?`<div class="pkPracticeTools">${button('exit','Tables','pkLeave')}${rankings(me.rank)}</div>`:''}
+      ${playing&&me.out?leave:''}
       <div class="pkArena"><div class="pkFelt" aria-hidden="true"><div class="pkTrim"></div></div>
         ${[2,1,3,5,4].map(pos=>seat(rotated[slots.indexOf(pos)],pos,t)).join('')}${seat(me,0,t)}
         <div class="pkCenter">
@@ -276,17 +307,17 @@ function createPoker(market){
           <strong>${n>=2?'Ready to play':'Open seats'}</strong><span>${n} / 6 seated</span>`}
         </div>
       </div>
-      ${playing?`${me.cards?.length?`<div class="pkCards">${me.cards.map((id,i)=>`<div class="pkHole" aria-label="${face(id)} of ${suits[Math.floor(id/13)]}s" style="--i:${i}">${cardFace(id)}</div>`).join('')}</div>`:''}
-        <div class="pkTurn" role="status">${me.out?'Eliminated':me.folded?'Folded':me.rank||mode} · <strong>${turn}</strong>${timer}</div>
-        ${controls(t)}
-        ${practice?'':button('pool',`<span class="pkLiveGifts">${t.gifts.slice(0,3).map(g=>market.prizeArt(g.key)).join('')}</span>Prize pool · ${num(t.prize)} chips${t.gifts.length?' + '+t.gifts.length+(t.gifts.length===1?' gift':' gifts'):''}`,'pkPoolLink')}`:
-      waiting?`${prize(t,true)}
+      ${playing?`<div class="pkTray" data-turn="${t.limits?'mine':'other'}">
+        <div class="pkTurn" role="status">${status?status+' · ':''}<strong>${turn}</strong>${timer}</div>
+        ${controls(t,me)}
+      </div>`:
+      waiting?`
         <p class="pkRules">Blinds rise every 5 hands · 5% entry fee</p>
         <p class="pkHint">${hint}</p>
         ${button('deal',me.ready?'Cancel ready':'Enter · '+num(t.stake),'pkPrimary',n>=2?'':'disabled')}
         ${posted?`<p class="pkConsent">Entering commits your ${posted} ${posted===1?'gift':'gifts'} to the winner.</p>`:''}`:
       summary+ending}
-      ${practice?rankings(me.rank):''}
+      ${practice&&done?rankings(me.rank):''}
     </div>`;
   }
   // Local practice uses the same betting and hand rules, without a wallet.
@@ -308,7 +339,7 @@ function createPoker(market){
       const move=fold?'fold':raise?'raise':l.call?'call':'check';
       rules.act(t,bot,move,Math.min(l.max,l.min+Math.floor(t.pot/3)),0);
       practiceTurn();
-    },720);
+    },1650);
   }
   function dealPractice(){
     practice={variant,practice:true,stake:10000,code:'solo',round:0,players:[0,1].map(seat=>({seat,actor:seat,wins:0}))};
@@ -350,11 +381,16 @@ function createPoker(market){
     }
     if(Boolean(table)!==Boolean(t)||table?.phase!==t?.phase)scrollTo(0,0);
     if(table?.hand&&table.hand!==t?.hand)market.closePrizes();
+    const rankScroll=practice?root.querySelector('.pkRanks[open]')?.scrollTop:null;
     const keepCards=t?.phase==='bet'&&table?.phase==='bet'&&table.hand===t.hand;
     const cards=keepCards&&root.querySelector('.pkCards');
     table=t;last=key;
     root.querySelector('.pkBody').innerHTML=t?game(t):lobby(data.tables);
-    if(cards)root.querySelector('.pkCards').replaceWith(cards);
+    if(rankScroll!=null){
+      const ranks=root.querySelector('.pkRanks');
+      if(ranks){ranks.open=true;ranks.scrollTop=rankScroll}
+    }
+    if(cards)root.querySelector('.pkCards')?.replaceWith(cards);
     refresh();countdown();
   }
   async function click(e){
@@ -401,17 +437,14 @@ function createPoker(market){
       else request();
       return;
     }
-    if(['size','back','min','max'].includes(action)){
+    if(action==='min'||action==='max'){
       const range=root.querySelector('.pkScale input');
-      root.querySelector('.pkSizing').hidden=action==='back';
-      root.querySelector('.pkActions').hidden=action!=='back';
-      range.oninput=()=>root.querySelector('[data-pk=raise]').textContent=(table.limits.high?'Raise':'Bet')+' to '+num(+range.value);
-      if(action==='min'||action==='max'){range.value=range[action];range.oninput()}
+      range.value=range[action];updateAmount(range);
       return;
     }
     if(['check','call','fold','raise'].includes(action)){
       if(!table?.limits)return;
-      const to=action==='raise'?Number(root.querySelector('.pkScale input').value):0;
+      const to=action==='raise'?Number(root.querySelector('.pkScale input')?.value??table.limits.min):0;
       if(practice){
         if(rules.act(practice,practice.players[0],action,to,0))practiceTurn();
       }else if(Date.now()>=deadline)request();

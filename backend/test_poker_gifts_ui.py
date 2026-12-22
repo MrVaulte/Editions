@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=80',wait_until='load')
+  t.goto(base+'?v=81',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -80,7 +80,7 @@ with sync_playwright() as p:
  a.wait_for_selector('.pkConsent')
  b2.wait_for_selector('.pkPrizes .dealArt:nth-child(3)')
  assert b2.inner_text('.pkHeading h1')=='Moonlight Club'
- assert "1'900 chips" in b2.inner_text('.pkPrize')
+ assert b2.inner_text('.pkPrize strong').strip()=='19'
  check_layout(a,'pledged')
  check_layout(b2,'peer')
  a.set_viewport_size(dict(width=320,height=568))

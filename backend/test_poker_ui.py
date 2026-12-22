@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=80',wait_until='load')
+  t.goto(base+'?v=81',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -27,6 +27,9 @@ with sync_playwright() as p:
   return t
  def shot(t,name):
   t.wait_for_timeout(650)
+  if t.locator('.pkTray').count():
+   tray=t.locator('.pkTray').bounding_box()
+   assert tray['y']+tray['height']<=t.locator('#sections').bounding_box()['y'],(name,tray)
   if name.endswith('small'):
    for button in t.locator('.pkPrimary:visible').all():
     assert button.bounding_box()['y']+button.bounding_box()['height']<=t.locator('#sections').bounding_box()['y']
@@ -40,13 +43,19 @@ with sync_playwright() as p:
  for variant,count in [('holdem',2),('omaha',4)]:
   click(a,variant)
   click(a,'solo')
-  assert a.locator('.pkHole').count()==count
+  assert a.locator('.pkRanksOnly span').count()==count
+  assert not a.locator('.pkHole').count()
+  assert a.locator('.pkScale input').is_visible()
+  shot(a,'solo'+variant)
   a.click('.pkRanks summary')
   assert a.locator('.pkRanks .pkFive b').count()==50
-  click(a,'size')
+  a.click('.pkRanks summary')
+  a.locator('.pkScale input').press('ArrowRight')
+  assert a.inner_text('[data-pk=raise]')=='Raise to 401'
   click(a,'max')
   assert a.inner_text('[data-pk=raise]')==("Raise to 10'000" if count==2 else 'Raise to 600')
-  click(a,'back')
+  click(a,'min')
+  assert a.inner_text('[data-pk=raise]')=='Raise to 400'
   click(a,'fold')
   a.wait_for_selector('.pkResults')
   click(a,'exit')
@@ -149,6 +158,8 @@ with sync_playwright() as p:
   click(t,'deal')
  a.wait_for_selector('.pkCards')
  assert a.locator('.pkHole').count()==4
+ assert a.locator('.pkRanksOnly span').count()==4
+ assert not a.locator('.pkActions').count()
  shot(a,'cards')
  shot(b2,'cardssmall')
  b2.click('#sections [data-section=profile]')
@@ -158,7 +169,7 @@ with sync_playwright() as p:
   t=group[i]
   t.wait_for_selector('.pkActions:visible')
   if action=='raise':
-   click(t,'size')
+   assert not t.locator('.pkHole').count()
    click(t,'max')
    assert t.inner_text('[data-pk=raise]')=='Raise to 700'
    shot(t,'sizing')
@@ -181,7 +192,8 @@ with sync_playwright() as p:
  for t in group:
   t.wait_for_selector('.pkGame[data-phase=bet] .pkRound:has-text("Hand 2")')
   assert '100/200' in t.inner_text('.pkMeta')
-  assert "114'000 chips" in t.inner_text('.pkPoolLink')
+  assert "1'140" in t.inner_text('.pkPrize strong')
+  assert t.locator('.pkPrize use').get_attribute('href')=='#gramMark'
  shot(b2,'secondsmall')
  assert not errors,errors
  print('PASS six-seat Omaha showdown, pot size, automatic next hand, both practice modes')
