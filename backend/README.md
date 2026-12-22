@@ -26,15 +26,19 @@ Turnover totals completed purchases and sales for the current market account ove
 
 ## Multiplayer poker
 
-Select no-limit Texas Hold’em or four-card pot-limit Omaha High before joining a public table, starting practice or creating a private game. Each game has its own public tables with starting stacks of 100, 500 and 1,000 play chips. A private host chooses from those stacks and pays 10 simulated GRAM once for an eight-character invite code. Joining and solo practice are free. The interface displays the outlined GRAM mark before the creation fee. The simulation has no cash value, real payments, blockchain transfers or prizes.
+Choose no-limit Texas Hold’em or four-card pot-limit Omaha High. Public and private tournaments have starting stacks of 10'000, 20'000 or 50'000 play chips. A private host pays 10 simulated GRAM once for an eight-character invite code. Joining the room is free. Players confirm a single chip buy-in to enter the tournament. All chips and gifts are simulated and have no cash value.
 
 Each account starts with zero chips. Add chips converts 1 simulated GRAM into 100 chips, so one hundredth buys one chip. The server sums signed chip events separately from the GRAM balance. Conversion is one-way. An unlisted gift can be exchanged for chips at the lowest positive Editions listing for its collection, excluding the account’s own listings. With no other listing, the sheet identifies the fallback as the catalog floor, the lowest starting price in that collection. This is an internal price. The server rechecks ownership, revision, listing status and price in the same transaction that credits chips and returns the gift to the market at the quote. Each submission has a unique receipt.
 
-Tables seat two to six people. Each player confirms a fresh 50-big-blind stack for each hand. A change in seats resets confirmations. The last confirmation reserves equal stacks, rotates the dealer and posts the blinds. Heads-up, the dealer posts the small blind and acts first before the flop. Omaha uses exactly two hole cards and three board cards. Hold’em uses the best five out of seven. Practice runs the same rules against one local computer opponent without a wallet or time limit.
+Tables seat two to six people. Open Prize pool to review entries, commission and the winner’s payout. Each player may contribute up to three unlisted gifts. Adding a gift to the pool keeps it intact. Exchanging a gift for chips is a separate action. Any seat or prize change clears all confirmations. The last confirmation starts a transaction that checks chip balances, gift ownership, listing status and revisions. It deducts each buy-in once and takes contributed gifts out of circulation. A failed check cancels entry for everyone.
 
-Players can fold, check, call or raise. Raises specify the total bet on that street. Omaha limits raises to the pot after calling. Each turn allows 45 seconds. At timeout the server checks when possible and otherwise folds. All-ins run out the board when no decisions remain. Equal starting stacks mean a caller always covers the entire bet.
+Blinds start at 100/200 and increase every five hands, first to 150/300 and then 200/400. Each result stays on screen for seven seconds before the next deal. Players keep their stacks and the button rotates among the remaining seats. Heads-up, the dealer posts the small blind and acts first before the flop. Omaha uses exactly two hole cards and three board cards. Hold’em uses the best five out of seven. Practice uses the same rules against one local computer opponent without a wallet, commission or turn limit.
 
-The server returns uncalled bets and unspent chips. It deducts 5% of the contested pot rounded down to whole chips. Winners split ties, with odd chips awarded clockwise from the dealer’s left. Activity shows buy-ins and total returns separately from gift turnover. Opponents’ folded cards and uncontested winners’ cards stay private. Participants retain their last result when someone leaves. The Worker shuffles using Web Crypto and scores hands with poker-rules.js. D1 stores versioned snapshots in ed_poker. Only the transaction that changes a matching revision can reserve or return chips. Private table fees have unique receipts.
+Each player has 45 seconds to fold, check, call or raise. Raises specify the total bet on that street. Omaha limits raises to the pot after calling. At timeout the server checks when possible and otherwise folds. Short stacks can call all-in. Uncalled chips return to the bettor. Each side pot goes to its best eligible hand. Ties split the pot with odd chips awarded clockwise from the dealer’s left. Folded cards and uncontested winners’ cards stay private.
+
+At zero chips, a player can watch or leave. There are no rebuys or late entries. The last player with chips receives all contributed gifts and the total chip entries less a single 5% commission. For example, six entries of 10'000 chips pay 57'000 chips plus all gifts. A new tournament requires fresh confirmations.
+
+The Worker shuffles using Web Crypto and scores hands with poker-rules.js. D1 stores versioned snapshots in ed_poker. Only the transaction that changes a matching revision can reserve or award chips and gifts. Private table fees have unique receipts.
 
 The lobby polls every 5.5 seconds, a waiting table every 1.8 seconds and an active hand every 1.1 seconds while visible. A waiting seat expires after 90 seconds without a heartbeat. Live hands stay reserved until settlement. The next poker request, market sync or login resolves overdue turns. Empty rooms close on leave.
 
@@ -61,6 +65,7 @@ python3 ../backend/test_ui.py
 python3 ../backend/test_poker.py
 node ../backend/test_poker_rank.cjs
 python3 ../backend/test_poker_ui.py
+python3 ../backend/test_poker_gifts_ui.py
 python3 ../backend/test_poker_receipts.py
 python3 ../backend/test_reconnect_ui.py
 ```

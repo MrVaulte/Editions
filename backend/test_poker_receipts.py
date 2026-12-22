@@ -61,10 +61,10 @@ for i in range(6):
 n=secrets.token_hex(16)
 before=wallet(a)
 assert not resolve(a,n)
-play(a,'create',409,nonce=n,fee=1000,stake=100,variant='holdem')
+play(a,'create',409,nonce=n,fee=1000,stake=10000,variant='holdem')
 assert wallet(a)['balance']==before['balance']
 n=secrets.token_hex(16)
-room=play(a,'create',nonce=n,fee=1000,stake=100,variant='holdem')
+room=play(a,'create',nonce=n,fee=1000,stake=10000,variant='holdem')
 assert resolve(a,n) and resolve(a,n)
 play(a,'leave',code=room['code'])
 assert wallet(a)['balance']==before['balance']-1000

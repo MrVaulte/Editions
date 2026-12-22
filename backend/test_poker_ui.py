@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=77',wait_until='load')
+  t.goto(base+'?v=78',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -44,7 +44,7 @@ with sync_playwright() as p:
   assert a.locator('.pkRanks .pkFive b').count()==50
   click(a,'size')
   click(a,'max')
-  assert a.inner_text('[data-pk=raise]')==('Raise to 500' if count==2 else 'Raise to 30')
+  assert a.inner_text('[data-pk=raise]')==("Raise to 10'000" if count==2 else 'Raise to 600')
   click(a,'back')
   click(a,'fold')
   a.wait_for_selector('.pkResults')
@@ -83,12 +83,12 @@ with sync_playwright() as p:
     assert a.is_disabled('.chipForm button[type=submit]')
    a.fill('.chipForm input','0.01')
    assert a.inner_text('#chipPreview')=='1 chip'
-  t.click('.chipForm [data-amount="50"]')
-  assert t.inner_text('#chipPreview')=="5'000 chips"
+  t.click('.chipForm [data-amount="200"]')
+  assert t.inner_text('#chipPreview')=="20'000 chips"
   t.click('.chipForm button[type=submit]')
   t.wait_for_selector('#marketSheet[data-mode=chipsAdded]')
   t.click('#marketSheet .actionSolid')
-  assert t.inner_text('[data-chips]')=="5'000"
+  assert t.inner_text('[data-chips]')=="20'000"
  print('funded')
  click(a,'omaha')
  assert a.inner_text('[data-pk=create] .pkPrice').strip()=='10'
@@ -96,17 +96,17 @@ with sync_playwright() as p:
  assert 'GRAM' not in a.inner_text('.pokerRoot')
  click(a,'create')
  a.wait_for_selector('[data-market=createTable]')
- assert "12'440" in a.inner_text('#marketSheet')
+ assert "12'290" in a.inner_text('#marketSheet')
  assert 'GRAM' not in a.inner_text('#marketSheet')
  a.click('#marketSheet [data-market=close]')
  click(a,'create')
- a.locator('input[name=stake][value="500"]').check()
+ a.locator('input[name=stake][value="20000"]').check()
  shot(a,'fee')
  shot(a,'confirmation')
  a.click('[data-market=createTable]')
  a.wait_for_selector('.pkCopy')
  a.click('#sections [data-section=profile]')
- assert a.inner_text('.vaultTotal b')=="12'440"
+ assert a.inner_text('.vaultTotal b')=="12'290"
  a.click('.vaultTotal')
  assert a.inner_text('.eventRow:first-child strong')=='−10 GRAM'
  assert 'Private poker table' in a.inner_text('.eventRow:first-child')
@@ -124,7 +124,7 @@ with sync_playwright() as p:
  n=len(group)
  for t in group:
   t.wait_for_selector('.pkCenter:has-text("'+str(n)+' / 6")')
-  assert '500 chips' in t.inner_text('[data-pk=deal]')
+  assert "20'000 chips" in t.inner_text('[data-pk=deal]')
  print('joined')
  shot(a,'seats')
  for t in group:
@@ -143,7 +143,7 @@ with sync_playwright() as p:
   if action=='raise':
    click(t,'size')
    click(t,'max')
-   assert t.inner_text('[data-pk=raise]')=='Raise to 35'
+   assert t.inner_text('[data-pk=raise]')=='Raise to 700'
    shot(t,'sizing')
   click(t,action)
   t.wait_for_selector('.pkBody [data-pk=fold]',state='hidden')
@@ -160,14 +160,12 @@ with sync_playwright() as p:
  shot(a,'result')
  shot(b2,'resultsmall')
  assert a.locator('.pkScore').count()==6
- assert a.locator('.pkMoney b').all_inner_texts()==['175','8','167']
- for t in group:click(t,'deal')
- for t in group:t.wait_for_selector('.pkCards')
- for i in [4,5,0,1,2]:move(i,'fold')
+ assert a.locator('.pkPause').count()==1
  for t in group:
-  t.wait_for_selector('.pkResults')
-  click(t,'leave')
-  t.wait_for_selector('.pkRow')
+  t.wait_for_selector('.pkGame[data-phase=bet] .pkRound:has-text("Hand 2")')
+  assert '100/200' in t.inner_text('.pkMeta')
+  assert "114'000 chips" in t.inner_text('.pkPoolLink')
+ shot(b2,'secondsmall')
  assert not errors,errors
- print('PASS six-seat Omaha showdown, pot size, rematch, both practice modes')
+ print('PASS six-seat Omaha showdown, pot size, automatic next hand, both practice modes')
  b.close()

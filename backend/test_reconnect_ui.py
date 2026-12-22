@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=77',wait_until='load')
+  t.goto(base+'?v=78',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -34,7 +34,7 @@ with sync_playwright() as p:
  def click(t,act): t.click('[data-pk='+act+']')
 
  def reopen(t):
-  t.goto(base+'?v=77')
+  t.goto(base+'?v=78')
   t.fill('#code',os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -71,15 +71,15 @@ with sync_playwright() as p:
   a.wait_for_selector('[data-mode=receiptDone]')
   assert a.inner_text('#marketHeading')==('Chips added' if applied else 'No charge made')
   a.click('.actionSolid')
-  assert wallet(a)['chips']==1000*applied
-  assert wallet(a)['balance']==1250000-1000*applied
+  assert wallet(a)['chips']==10000*applied
+  assert wallet(a)['balance']==1250000-10000*applied
  print('PASS missed request and missed reply')
  fault(a,'chipload',True)
  load(a)
  a.wait_for_selector('[data-market=resolve]')
  reopen(a)
  a.wait_for_selector('.pkRow')
- assert a.inner_text('[data-chips]')=="2'000"
+ assert a.inner_text('[data-chips]')=="20'000"
  assert not a.evaluate("Object.keys(sessionStorage).some(k=>k.includes('.receipt.'))")
  print('PASS interrupted conversion across reload')
  fault(a,'create',True)
@@ -88,7 +88,7 @@ with sync_playwright() as p:
  a.wait_for_selector('.pkConnection:visible')
  shot(a,'reconnect')
  a.wait_for_selector('.pkCopy')
- assert wallet(a)['balance']==1247000
+ assert wallet(a)['balance']==1229000
  code=a.inner_text('.pkCopy').strip()
  b2=player(320,568)
  load(b2)
@@ -129,9 +129,21 @@ with sync_playwright() as p:
  click(b2,'raise')
  a.wait_for_selector('[data-pk=call]')
  click(a,'call')
+ for _ in range(5):
+  a.wait_for_selector('.pkResults')
+  if a.is_visible('.pkChampion'):break
+  for t in (a,b2):t.wait_for_selector('.pkCards')
+  first,second=(a,b2) if a.is_visible('[data-pk=size]') else (b2,a)
+  click(first,'size')
+  click(first,'max')
+  click(first,'raise')
+  click(second,'call')
  for t in (a,b2):
-  t.wait_for_selector('.pkResults')
-  assert t.locator('.pkMoney b').all_inner_texts()==['200','10','190']
+  t.wait_for_selector('.pkChampion')
+  assert "19'000 chips" in t.inner_text('.pkPrize')
+  shot(t,'championsmall' if t==b2 else 'champion')
+ assert wallet(a)['chips']+wallet(b2)['chips']==29000
+ for t in (a,b2):
   click(t,'leave')
   t.wait_for_selector('.pkRow')
  assert not errors,errors

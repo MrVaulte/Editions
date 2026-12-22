@@ -434,3 +434,66 @@
  .pkScale { margin-block:-4px 2px }
  .pkTurn { margin:5px 0 }
 }
+/* Tournament prize pool */
+.pkPrize {
+ display:flex; align-items:center; gap:11px; width:100%; min-height:76px; padding:11px 15px;
+ background:radial-gradient(ellipse at 2% 20%,#b8884236,transparent 58%),linear-gradient(160deg,#28272a,#131418);
+ border-radius:26px; box-shadow:inset 0 1px 1px #fff5,var(--rim); text-align:left
+}
+.pkCup { width:38px; height:38px; flex:none; filter:drop-shadow(0 3px 6px #0006) }
+.pkPrize small { font-size:12px; color:#e7ceb0; display:block; margin-bottom:3px }
+.pkPrize strong { display:block; font:bold clamp(14px,4.35vw,19px)/1.1 var(--mono); letter-spacing:-.06em; white-space:nowrap }
+.pkPrize>b { padding:9px 13px; font-size:13px; font-weight:550; border-radius:25px; box-shadow:var(--rim); background:#fff1; white-space:nowrap }
+.pkPrizes { display:flex; align-items:center; margin-left:auto; min-width:0 }
+.pkPrizes .dealArt,.pkPrizes i { width:33px; height:33px; border-radius:50%; margin-left:-13px; box-shadow:0 0 0 1px #222; flex:none }
+.pkPrizes i { display:grid; place-items:center; background:#393b3e; font:600 12px Arial }
+.pkPrizes .miniArt { width:100%; height:100%; object-fit:contain }
+.pkRules,.pkConsent,.pkPause,.pkPoolLink { display:block; color:#bbbcc4; text-align:center; font-size:13px; margin:13px auto 0 }
+.pkRules { margin-bottom:6px }
+.pkConsent { color:#e7ceb0 }
+.pkPause { font-size:15px; padding:12px; background:#ffffff0b; border-radius:25px; box-shadow:var(--rim); margin-top:10px }
+.pkPause b { color:#fff }
+.pkGame .pkPoolLink { color:#e7ceb0; margin-top:6px; min-height:34px }
+.pkChampion { font:bold clamp(16px,5vw,24px)/1.2 var(--mono); color:#ffe4b2; letter-spacing:-.055em; text-align:center; margin:14px auto }
+.pkGame[data-phase=result] .pkPrize { margin-bottom:13px }
+.pkRemain { color:#c9cbd1; font-variant-numeric:tabular-nums; min-width:14%; text-align:right }
+.pkScore.won .pkRemain { color:#f2d89e }
+.pkResults .pkFive { margin-left:auto }
+.pkPick i { display:grid; place-items:center; margin-left:auto; width:26px; height:26px; border:1px solid #fff4; border-radius:50%; color:transparent }
+.pkPick[aria-pressed=true] i { background:#fff2; color:white }
+.pkPick:disabled { opacity:.44 }
+[data-market=savePool]:disabled { opacity:.5 }
+.pkGame[data-phase=waiting] .pkArena { height:clamp(182px,31dvh,295px) }
+.pkGame[data-phase=waiting] .pkHint { margin-top:5px }
+.pkGame[data-phase=bet] .pkSeat .pkTag { font-variant-numeric:tabular-nums; padding-inline:5px; font-size:clamp(9px,2.5vw,11px) }
+.pkGame .pkRound { white-space:nowrap }
+@media(max-width:370px),(max-height:700px){
+ .pkGame .pkPrize { gap:8px; padding:8px 10px; min-height:58px; border-radius:20px }
+ .pkPrize .pkCup { width:28px; height:28px }
+ .pkPrize>b { padding:8px; font-size:12px }
+ .pkPrize small { font-size:11px }
+ .pkPrize .dealArt,.pkPrizes i { width:25px; height:25px; margin-left:-12px }
+ .pkGame[data-phase=waiting] .pkArena { height:184px; margin:6px auto 10px }
+ .pkRules,.pkConsent,.pkPause,.pkPoolLink { font-size:12px; margin-top:7px }
+ .pkGame .pkRound { font-size:12px }
+ .pkGame .pkMeta { font-size:11px }
+ .pkGame .pkHeading h1 { font-size:16px }
+ .pkGame .pkBank { font-size:12px; padding-inline:8px }
+ .pkGame[data-phase=bet] .pkSeat .pkTag { font-size:9px; padding-inline:4px }
+ .pkResults .pkScore { padding-inline:8px; gap:4px }
+ .pkGame[data-phase=result] .pkPrize { margin-bottom:9px }
+ .pkResults .pkFive b { width:21px }
+ .pkChampion { margin:8px auto }
+ .pkGame .pkPrimary { font-size:14px }
+ .pkStatus { font-size:13px; gap:4px }
+ .pkGame .pkPoolLink { min-height:27px }
+}
+@media(max-width:350px){
+ .pkPrize:has(.dealArt) .pkCup { display:none }
+ .pkGame .pkHeading { gap:4px }
+ .pkGame .pkHeading h1 { font-size:15px }
+ .pkGame .pkBank .pkToken { display:none }
+ .pkGame .pkMeta span { font-size:10px }
+ .pkGame[data-phase=bet] .pkSeat:is(.pos2,.pos4) { left:10% }
+ .pkGame[data-phase=bet] .pkSeat:is(.pos3,.pos5) { left:90% }
+}

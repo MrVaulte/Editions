@@ -47,73 +47,111 @@ function best(hole,board,variant){
   }
   return top;
 }
-const bigBlind=stack=>stack/50;
-const active=t=>t.players.filter(p=>!p.folded);
+const levels=[200,300,400,600,800,1200,1600,2400,3200,4800,6400,10000,16000,25000,40000,60000,100000,160000,300000,600000];
+const level=round=>Math.min(levels.length-1,Math.floor(Math.max(0,round-1)/5));
+const bigBlind=round=>levels[level(round)];
+const active=t=>t.players.filter(p=>!p.out&&!p.folded);
 function after(t,seat){
   return t.players.filter(p=>p.seat>seat).concat(t.players.filter(p=>p.seat<=seat));
 }
 function pay(t,p,amount){
-  p.stack-=amount;p.bet+=amount;t.pot+=amount;
+  const n=Math.min(p.stack,amount);
+  p.stack-=n;p.bet+=n;p.invested+=n;t.pot+=n;
 }
 function begin(t,time){
   t.players.sort((a,b)=>a.seat-b.seat);
-  const dealer=after(t,t.dealer??-1)[0].seat;
-  const order=after(t,dealer);
-  const sb=t.players.length===2?order.at(-1):order[0];
-  const bb=t.players.length===2?order[0]:order[1];
-  const blind=bigBlind(t.stake);
+  if(!t.round){
+    t.tourney=true;
+    t.gifts=t.players.flatMap(p=>(p.gifts||[]).map(g=>({...g,seat:p.seat})));
+    t.pool=t.players.length*t.stake;
+    t.fee=t.practice?0:Math.floor(t.pool*commission/100);
+    for(const p of t.players){p.stack=t.stake;p.out=false;p.seen=time}
+  }
+  const inGame=after(t,t.dealer??-1).filter(p=>!p.out);
+  // When three become two the former big blind gets the button if still in.
+  const dealer=(inGame.length===2&&t.lastCount>2?inGame.find(p=>p.seat===t.bb):null)?.seat??inGame[0].seat;
+  const order=after(t,dealer).filter(p=>!p.out);
+  const sb=order.length===2?order.at(-1):order[0];
+  const bb=order.length===2?order[0]:order[1];
+  const blind=bigBlind(t.round+1);
   Object.assign(t,{phase:'bet',street:'Preflop',board:[],result:null,dealer,deck:shuffledDeck(),
-    hand:crypto.randomUUID(),round:t.round+1,pot:0,cut:0,turn:0,high:blind,minRaise:blind});
+    hand:crypto.randomUUID(),round:t.round+1,pot:0,turn:0,high:blind,minRaise:blind,blind,bb:bb.seat,lastCount:order.length});
   for(const p of t.players){
-    Object.assign(p,{cards:t.deck.splice(0,t.variant==='omaha'?4:2),stack:t.stake,bet:0,
-      folded:false,acted:false,winner:false,payout:0,ready:false,seen:time,
-      label:p===sb?'SB':p===bb?'BB':''});
+    Object.assign(p,{cards:p.out?[]:t.deck.splice(0,t.variant==='omaha'?4:2),bet:0,invested:0,
+      folded:false,acted:false,winner:false,payout:0,ready:false,label:p===sb?'SB':p===bb?'BB':''});
   }
   pay(t,sb,blind/2);pay(t,bb,blind);
   advance(t,bb.seat,time);
 }
 function options(t,p){
-  const call=t.high-p.bet;
-  const cap=p.bet+p.stack;
+  const call=Math.min(t.high-p.bet,p.stack),cap=p.bet+p.stack;
   const max=t.variant==='omaha'?Math.min(cap,t.high+t.pot+call):cap;
-  return {call,min:Math.min(cap,t.high+t.minRaise),max,canRaise:max>t.high,high:t.high};
+  const opponent=active(t).some(o=>o!==p&&o.stack>0);
+  const reopen=!p.acted||t.high-p.bet>=t.minRaise;
+  return {call,min:Math.min(cap,t.high+t.minRaise),max,canRaise:opponent&&reopen&&max>t.high,high:t.high};
 }
-// Equal starting stacks mean a called all-in covers every live opponent.
-// Any uncalled excess belongs to its owner and is never raked.
-function finish(t){
+// Each contribution tier includes folded money but only eligible hands can win.
+// An unmatched top tier is returned to its contributor before splitting pots.
+function finish(t,time){
   const live=active(t);
-  const [first,second]=[...t.players].sort((a,b)=>a.stack-b.stack);
-  const refund=second.stack-first.stack;
-  first.stack+=refund;t.pot-=refund;
-  t.cut=Math.floor(t.pot*commission/100);
-  const scores=live.map(p=>live.length===1?0:best(p.cards,t.board,t.variant).score);
-  const high=Math.max(...scores);
-  live.forEach((p,i)=>{p.winner=scores[i]===high;if(p.winner)p.wins++});
-  const winners=after(t,t.dealer).filter(p=>p.winner);
-  const net=t.pot-t.cut;
-  winners.forEach((p,i)=>{p.payout=Math.floor(net/winners.length)+Number(i<net%winners.length)});
-  // A player can leave before the other clients poll. Keep a safe summary of
-  // the showdown independent of seat changes, without any mucked cards.
-  t.result=t.players.map(p=>({
-    seat:p.seat,winner:p.winner,payout:p.payout,folded:p.folded,
+  const field=t.players.filter(p=>!p.out);
+  const [first,second]=[...field].sort((a,b)=>b.invested-a.invested);
+  const refund=first.invested-second.invested;
+  first.stack+=refund;first.invested-=refund;t.pot-=refund;
+  const scores=new Map(live.map(p=>[p,live.length===1?0:best(p.cards,t.board,t.variant).score]));
+  const levels=[...new Set(field.map(p=>p.invested))].filter(Boolean).sort((a,b)=>a-b);
+  let prev=0;
+  const tiers=[];
+  for(const amount of levels){
+    const value=(amount-prev)*field.filter(p=>p.invested>=amount).length;
+    prev=amount;
+    const eligible=live.filter(p=>p.invested>=amount);
+    // A check-fold can surrender an entire side pot to the last live hand.
+    const contenders=eligible.length?eligible:live;
+    // A folded player's smaller bet adds dead chips, not another side pot.
+    const last=tiers.at(-1);
+    if(last&&contenders.length===last.contenders.length&&contenders.every(p=>last.contenders.includes(p)))last.value+=value;
+    else tiers.push({value,contenders});
+  }
+  t.pots=[];
+  for(const {value,contenders} of tiers){
+    const top=Math.max(...contenders.map(p=>scores.get(p)));
+    const winners=after(t,t.dealer).filter(p=>contenders.includes(p)&&scores.get(p)===top);
+    const net=t.tourney?value:value-Math.floor(value*commission/100);
+    winners.forEach((p,i)=>{p.payout+=Math.floor(net/winners.length)+Number(i<net%winners.length)});
+    t.pots.push({value,seats:winners.map(p=>p.seat)});
+  }
+  for(const p of field){
+    p.winner=p.payout>0;
+    if(p.winner)p.wins++;
+    if(t.tourney){p.stack+=p.payout;p.out=p.stack===0}
+  }
+  t.result=field.map(p=>({
+    seat:p.seat,winner:p.winner,payout:p.payout,delta:p.payout-p.invested,stack:p.stack,out:p.out,folded:p.folded,
     ...(!p.folded&&live.length>1?{cards:p.cards}:{})
   }));
-  Object.assign(t,{phase:'result',deadline:0,next:null,deck:[],street:live.length===1?'Uncontested':'Showdown'});
+  const remaining=field.filter(p=>!p.out);
+  const over=t.tourney&&remaining.length===1;
+  if(over)t.champion=remaining[0].seat;
+  Object.assign(t,{phase:over?'complete':'result',deadline:over||!t.tourney?0:time+7,next:null,
+    deck:[],street:live.length===1?'Uncontested':'Showdown'});
 }
 function advance(t,seat,time){
   while(true){
     const live=active(t);
-    if(live.length===1)return finish(t);
-    const next=after(t,seat).find(p=>!p.folded&&p.stack>0&&(!p.acted||p.bet<t.high));
+    if(live.length===1)return finish(t,time);
+    const able=live.filter(p=>p.stack>0);
+    if(able.length<2)t.high=Math.max(...live.map(p=>p.bet));
+    const next=after(t,seat).find(p=>able.includes(p)&&(p.bet<t.high||(!p.acted&&able.length>1)));
     if(next){
       t.next=next.seat;t.deadline=time+seconds;t.turn++;return;
     }
-    if(t.board.length===5)return finish(t);
-    t.deck.pop(); // burn
+    if(t.board.length===5)return finish(t,time);
+    t.deck.pop();
     t.board.push(...t.deck.splice(0,t.board.length?1:3));
     t.street=['Flop','Turn','River'][t.board.length-3];
     for(const p of live){p.acted=false;p.bet=0;p.label=''}
-    t.high=0;t.minRaise=bigBlind(t.stake);seat=t.dealer;
+    t.high=0;t.minRaise=t.blind;seat=t.dealer;
   }
 }
 function act(t,p,move,to,time){
@@ -124,36 +162,42 @@ function act(t,p,move,to,time){
   else if(move==='call'&&call){pay(t,p,call);p.label='Call'}
   else if(move==='raise'&&canRaise&&Number.isInteger(to)&&to>=min&&to<=max){
     p.label=t.high?'Raise':'Bet';
-    pay(t,p,to-p.bet);t.minRaise=to-t.high;t.high=to;
+    pay(t,p,to-p.bet);t.minRaise=Math.max(t.minRaise,to-t.high);t.high=to;
   }else return false;
   p.acted=true;
   advance(t,p.seat,time);
   return true;
 }
 function expire(t,time){
-  while(t.phase==='bet'&&t.deadline<=time){
-    const p=t.players.find(x=>x.seat===t.next);
-    act(t,p,p.bet===t.high?'check':'fold',null,t.deadline);
+  // Bound catch-up work after everyone has disconnected. Subsequent polls resume it.
+  for(let i=0;i<32&&t.deadline>0&&t.deadline<=time;i++){
+    if(t.phase==='result'&&t.tourney)begin(t,t.deadline);
+    else if(t.phase==='bet'){
+      const p=t.players.find(x=>x.seat===t.next);
+      act(t,p,p.bet===t.high?'check':'fold',null,t.deadline);
+    }else break;
   }
 }
 function view(t,actor,time){
   const mine=t.players.find(p=>p.actor===actor);
-  const playing=t.phase==='bet',done=t.phase==='result';
-  const participated=done&&!!mine?.cards.length;
-  const showdown=participated&&t.street==='Showdown';
-  const results=participated?t.result?.map(p=>{
+  const playing=t.phase==='bet',done=t.phase==='result'||t.phase==='complete';
+  const results=done?t.result?.map(p=>{
     const rank=p.cards?best(p.cards,t.board,t.variant):null;
     return {...p,mine:p.seat===mine.seat,rank:rank?.name,best:rank?.cards};
   }):undefined;
-  return {code:t.code,variant:t.variant,stake:t.stake,commission,pot:t.pot||0,cut:t.cut||0,
+  const gifts=(t.gifts||t.players.flatMap(p=>(p.gifts||[]).map(g=>({...g,seat:p.seat}))))
+    .map(g=>({key:g.key,seat:g.seat,mine:g.seat===mine?.seat}));
+  const pool=t.pool??t.stake*t.players.length,fee=t.fee??Math.floor(pool*commission/100);
+  return {code:t.code,variant:t.variant,stake:t.stake,commission,pot:t.pot||0,
     phase:t.phase,round:t.round,hand:t.hand,deadline:t.deadline,time,turn:t.turn,next:t.next,
-    results,board:playing||participated?t.board:[],street:t.street,dealer:t.dealer,
+    results,board:t.board||[],street:t.street,dealer:t.dealer,gifts,fee,prize:pool-fee,
+    blind:t.blind||bigBlind(1),level:level(t.round)+1,champion:t.champion,pots:done?t.pots:undefined,
     limits:playing&&mine?.seat===t.next?options(t,mine):null,
     players:t.players.map(p=>{
-      const show=p.cards.length&&(p===mine||(showdown&&!p.folded));
+      const show=p.cards.length&&p===mine;
       const rank=show&&!p.folded?best(p.cards,t.board,t.variant):null;
       return {seat:p.seat,payout:p.payout||0,mine:p===mine,wins:p.wins,winner:p.winner,ready:!!p.ready,
-        folded:!!p.folded,stack:p.stack,bet:p.bet,label:p.label,
+        folded:!!p.folded,stack:p.stack,bet:p.bet,label:p.label,out:!!p.out,
         ...(show?{cards:p.cards,rank:rank?.name,best:rank?.cards}:{})};
     })};
 }

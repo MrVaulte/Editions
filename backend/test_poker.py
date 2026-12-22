@@ -34,105 +34,99 @@ def load(user,n):
     for _ in range(2):
         after=market(user,'chipload',cost=n,nonce=nonce)
         assert after['chips']==x['chips']+n and after['balance']==x['balance']-n
-for user in [a,b,c,d,e,f,g]:load(user,2500)
-market(a,'chipload',409,cost=1250000,nonce=secrets.token_hex(16))
+import time
+users=[a,b,c,d,e,f,g]
+for u in users:load(u,30000)
+def nonce():return secrets.token_hex(16)
+def item(user,key):return next(x for x in wallet(user)['gifts'] if x['key']==key)
+def buy(user):
+    gift=min((x for x in wallet(user)['gifts'] if x['price'] and not x['secondary']),key=lambda x:x['price'])
+    key=gift['key']
+    market(user,'buy',nonce=nonce(),items=[dict(key=key,rev=gift['rev'],cost=gift['price'])])
+    return dict(key=key,rev=item(user,key)['rev'])
 start=wallet(a)
-play(a,'create',400)
-play(a,'create',400,nonce=secrets.token_hex(16),fee=0)
-assert wallet(a)['balance']==start['balance']
-payment={'variant':'omaha','nonce':secrets.token_hex(16),'fee':1000,'stake':500}
-with ThreadPoolExecutor(2) as pool:
-    room,duplicate=pool.map(lambda i:play(a,'create',**payment),range(2))
-assert room['code']==duplicate['code']
-play(a,'create',409,variant='omaha',stake=500,fee=1000,nonce=secrets.token_hex(16))
-def verify_fee():
-    after=wallet(a)
-    assert after['balance']==start['balance']-1000
-    assert after['turnover']==start['turnover']
-    assert [x['cost'] for x in after['events'] if x['kind']=='table']==[1000]
-    assert wallet(b)['balance']==start['balance']
-verify_fee()
-code=room['code']
-assert len(code)==8 and code not in str(play(b))
-def act(user,action,status=200,**args):return play(user,action,status,code=code,**args)
-play(a,'join',409,code='emerald')
-users=[a,b,c,d,e,f]
-def total():return sum(wallet(p)['chips'] for p in users)
-def ready(p,hand,flag=True,status=200):return act(p,'deal',status,variant='omaha',hand=hand,stake=500,commission=5,ready=flag,unit='chips')
+play(a,'create',400,nonce=nonce(),stake=100,fee=1000,variant='holdem')
+payment=dict(variant='holdem',nonce=nonce(),fee=1000,stake=10000)
 with ThreadPoolExecutor(6) as pool:
-    list(pool.map(lambda p:act(p,'join'),users[1:]))
+    room,duplicate=pool.map(lambda i:play(a,'create',**payment),range(2))
+    assert room['code']==duplicate['code']
+    assert wallet(a)['balance']==start['balance']-1000
+    code=room['code']
+    def act(u,action,status=200,**q):return play(u,action,status,code=code,**q)
+    act(b,'join')
+    def ready(user,t,status=200):
+        return act(user,'deal',status,tourney=True,unit='chips',variant=t['variant'],stake=t['stake'],ready=True,commission=5,hand=t['hand'])
+    gift=buy(a)
+    another=buy(b)
+    key=gift['key']
+    t=ready(b,play(b))
+    act(b,'gifts',409,items=[gift],hand=t['hand'])
+    act(a,'gifts',400,items=[gift,gift],hand=t['hand'])
+    t=act(a,'gifts',items=[gift],hand=t['hand'])
+    assert not any(p['ready'] for p in t['players'])
+    assert t['gifts'][0]['mine'] and t['prize']==19000
+    ready(a,t)
+    market(a,'list',nonce=nonce(),key=key,rev=gift['rev'],cost=1000)
+    ready(b,t,409)
+    assert wallet(a)['chips']==wallet(b)['chips']==30000
+    market(a,'remove',nonce=nonce(),key=key,rev=item(a,key)['rev'],cost=0)
+    gift['rev']=item(a,key)['rev']
+    t=act(a,'gifts',items=[gift],hand=play(a)['hand'])
+    t=act(b,'gifts',items=[another],hand=t['hand'])
+    ready(a,t)
+    t=ready(b,t)
+    assert t['phase']=='bet' and t['blind']==200 and t['pot']==300
+    assert not item(a,key)['mine'] and item(a,key)['price']==0
+    market(a,'list',409,nonce=nonce(),key=key,rev=item(a,key)['rev'],cost=1000)
+    act(a,'gifts',409,items=[],hand=t['hand'])
+    act(c,'join',409)
+    act(b,'leave',409)
+    def move(t,move,to=0,status=200):
+        return act(users[t['next']],'act',status,hand=t['hand'],turn=t['turn'],move=move,to=to)
+    first=t
+    t=move(t,'fold')
+    assert t['phase']=='result' and t['pot']==200
+    assert [p['stack'] for p in t['players']]==[9900,10100]
+    assert wallet(a)['chips']==wallet(b)['chips']==20000
+    move(first,'fold',status=409)
+    act(c,'join',409)
+    print('PASS prize consent, unlisted ownership, atomic entry, stack carry and frozen seats')
+    for i in range(10):
+        time.sleep(7.1)
+        list(pool.map(play,[a,b]))
+        t=play(a)
+        assert t['phase']=='bet' and t['round']==i+2
+        if not i:
+            assert t['dealer']==1 and [p['stack'] for p in t['players']]==[9700,10000]
+        t=move(t,'raise',t['limits']['max']) if t.get('limits') else move(t,'raise',play(b)['limits']['max'])
+        def call(_):
+            try:return move(t,'call')['phase']
+            except AssertionError as e:
+                assert e.args[0][0]==409,e
+                return 'stale'
+        assert 'stale' in pool.map(call,range(2))
+        t=play(a)
+        if t['phase']=='complete':break
+    assert t['phase']=='complete'
+    for seat in (0,1):
+        won=t['champion']==seat
+        assert wallet(users[seat])['chips']==20000+19000*won
+        for gft in (gift,another):assert bool(item(users[seat],gft['key'])['mine'])==won
+    assert len(t['gifts'])==2
+    t=act(a,'reset',hand=t['hand'])
+    assert not t['gifts'] and t['phase']=='waiting'
+    act(a,'leave')
+    act(b,'leave')
+    print('PASS single payout across racing calls, gift transfers and reset')
+    code=play(a,'create',nonce=nonce(),fee=1000,variant='omaha',stake=10000)['code']
+    list(pool.map(lambda p:act(p,'join'),users[1:6]))
     act(g,'join',409)
-    waiting=play(a)
-    assert len(waiting['players'])==6
-    version=waiting['hand']
-    act(a,'deal',409,hand=version,stake=0,commission=5,ready=True)
-    act(a,'deal',409,hand=version,stake=500,commission=0,ready=True)
-    act(a,'deal',409,hand=version,stake=500,commission=5,ready=True)
-    ready(b,version)
-    ready(b,version,False)
-    before=total()
-    list(pool.map(lambda p:ready(p,version),users[:-1]))
-    assert total()==before and play(b)['phase']=='waiting'
-    t=ready(f,version)
-
-    assert t['pot']==15 and t['phase']=='bet' and t['variant']=='omaha'
-    assert total()==before-3000
-    ready(f,version,status=409)
-    act(a,'leave',409)
-    views=[play(x) for x in users]
-    assert all(sum('cards' in p for p in v['players'])==1 for v in views)
+    t=play(a)
+    list(pool.map(lambda u:ready(u,t),users[:6]))
+    t=play(a)
+    assert t['phase']=='bet' and t['variant']=='omaha' and t['blind']==200
+    views=[play(x) for x in users[:6]]
     initial=[next(p['cards'] for p in v['players'] if p['mine']) for v in views]
     assert len(set(sum(initial,[])))==24
-    byseat={next(p['seat'] for p in v['players'] if p['mine']):u for v,u in zip(views,users)}
-    def move(t,action,to=0,status=200,who=None):
-        return act(who or byseat[t['next']],'act',status,hand=t['hand'],turn=t['turn'],move=action,to=to)
-    move(t,'raise',36,400)
-    move(t,'raise',19,400)
-    move(t,'check',status=400)
-    move(t,'call',status=409,who=byseat[0])
-    first=t
-    t=move(first,'raise',35)
-    move(first,'raise',35,409)
-    t=move(t,'fold')
-    for _ in range(4):t=move(t,'call')
-    assert len(t['board'])==3 and t['pot']==175
-    for street in ['Flop','Turn','River']:
-        assert t['street']==street
-        for _ in range(5):t=move(t,'check')
-    assert t['phase']=='result' and t['cut']==8 and len(t['board'])==5
-    assert len(set(sum(initial,[])+t['board']))==29
-    assert sum(p['payout'] for p in t['players'])==167
-    assert all('cards' not in p for p in t['players'] if p['folded'])
-    assert total()==before-8
-    for u in users:
-        assert wallet(u)['turnover']==0
-        ready(u,t['hand'])
-    rematch=play(a)
-    assert rematch['dealer']==1 and rematch['hand']!=t['hand']
-    for _ in range(5):rematch=move(rematch,'fold')
-    assert rematch['phase']=='result' and rematch['pot']==10
-    for user in users:act(user,'leave')
-    act(g,'join',404)
-    play(g,'join',code='garnet')
-    assert play(b)['tables'][1]['count']==1
-    play(b,'join',code='garnet')
-    for u in [g,b]:
-        t=play(u,'deal',code='garnet',variant='holdem',unit='chips',commission=5,stake=500,ready=True,hand=play(u)['hand'])
-    assert t['variant']=='holdem'
-    first=play(g)
-    assert first['limits']['max']==500
-    play(g,'act',code='garnet',hand=t['hand'],turn=t['turn'],move='raise',to=500)
-    def call(_):
-        try:return play(b,'act',code='garnet',hand=t['hand'],turn=2,move='call')['phase']
-        except AssertionError as e:
-            assert e.args[0][0]==409
-            return 'stale'
-    assert sorted(pool.map(call,range(2)))==['result','stale']
-    result=play(b)
-    assert len(result['board'])==5 and result['cut']==50
-    assert all(len(p['cards'])==2 for p in result['players'])
-    assert wallet(g)['chips']+total()==before-8+2500-50
-    for u in [g,b]:play(u,'leave',code='garnet')
-play(a,'create',409,**payment)
-verify_fee()
-print('PASS six-player PLO, NLHE all-in, duplicate actions, privacy, balances and fees')
+    assert all(sum('cards' in p for p in v['players'])==1 for v in views)
+    print('PASS six-seat PLO and card privacy')
