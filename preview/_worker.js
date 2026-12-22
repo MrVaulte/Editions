@@ -305,11 +305,17 @@ async function marketAPI(request,db){
 // Each public buy-in has independent Hold'em and Omaha seats.
 import './poker-rules.js';
 const rules=globalThis.EditionRules;
-const publicTables=['emerald','garnet','amethyst','omaha-emerald','omaha-garnet','omaha-amethyst'];
+const formats=new Map(['','omaha-'].flatMap(prefix=>rules.tournaments.map(t=>[prefix+t.id,t])));
+const publicTables=[...formats.keys()];
 const modeOf=code=>code.startsWith('omaha-')?'omaha':'holdem';
 const inviteChars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const seatLife=90;
-const stakes=[10000,20000,50000]; // chips
+const stakes=rules.tournaments.map(t=>t.stake);
+const validGifts=items=>Array.isArray(items)&&items.length<=3&&items.every(quote)&&
+  new Set(items.map(g=>g.key)).size===items.length;
+const giftQuotes=items=>items.map(({key,rev})=>({key,rev}));
+const giftCountSQL=`(SELECT count(*) FROM json_each(?) j JOIN ed_gift g
+  ON g.id=j.value->>'key' AND g.rev=j.value->>'rev' WHERE g.owner=? AND g.price=0)`;
 const commission=5;
 const tableFee=1000; // 10 GRAM in hundredths, charged once per private table
 // Settle a pre-upgrade draw at its original deadline. Never start another one.
@@ -420,6 +426,10 @@ async function pokerAPI(request,db){
   const creating=q.action==='create',joining=creating||q.action==='join';
   if(creating && (!['holdem','omaha'].includes(q.variant)||!stakes.includes(q.stake) || q.fee!==tableFee || typeof q.nonce!=='string' || !/^[a-f0-9]{32}$/.test(q.nonce)))
     return problem('Reopen Poker to review the table fee.',400);
+  const name=q.name??'',prizes=q.items??[];
+  if(creating&&(typeof name!=='string'||name.length>24||/[<>\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name)))
+    return problem('Use up to 24 characters for the tournament name.',400);
+  if(creating&&!validGifts(prizes))return problem('Choose up to three different gifts.',400);
   const code=creating?Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>inviteChars[n%32]).join(''):q.code;
   const isPublic=publicTables.includes(code);
   if(q.action!=='sync' && !isPublic && !(typeof code==='string' && /^[A-HJ-NP-Z2-9]{8}$/.test(code)))return problem('Enter an 8-character table code.',400);
@@ -431,12 +441,15 @@ async function pokerAPI(request,db){
       (SELECT 1 FROM json_each(data,'$.players') WHERE value->>'actor'=? AND (value->>'seen'>? OR data->>'deadline'>0)) LIMIT 1`,time,actor,time-seatLife).first();
     if(!mine && !joining){
       if(q.action!=='sync')return problem('Your seat expired. Join again.',409);
-      const rows=await sql("SELECT data FROM ed_poker WHERE code IN (?,?,?,?,?,?) AND (expires>? OR data->>'deadline'>0)",...publicTables,time).all();
+      const rows=await sql("SELECT data FROM ed_poker WHERE code IN (SELECT value FROM json_each(?)) AND (expires>? OR data->>'deadline'>0)",JSON.stringify(publicTables),time).all();
       const rooms=rows.results.map(r=>JSON.parse(r.data));
       return response({tables:publicTables.map(id=>{
         const t=rooms.find(t=>t.code===id);
-        const count=t?.deadline?t.players.filter(p=>!p.out).length:t?.players.filter(p=>p.seen>time-seatLife).length||0;
-        return {code:id,variant:modeOf(id),count,stake:stakes[publicTables.indexOf(id)%3],playing:!!t?.deadline};
+        const {name,stake}=formats.get(id);
+        const seats=t?.players.filter(p=>t.deadline?!p.out:p.seen>time-seatLife)||[];
+        const gifts=t?.deadline?t.gifts:t?.phase==='waiting'?seats.flatMap(p=>p.gifts||[]):[];
+        return {code:id,variant:modeOf(id),name,count:seats.length,stake,playing:!!t?.deadline,
+          gifts:(gifts||[]).map(g=>g.key)};
       })});
     }
     if(creating && mine){
@@ -452,7 +465,8 @@ async function pokerAPI(request,db){
     if(t.phase==='draw')return problem('Your previous hand is settling. Reopen Poker in a minute.',409);
     if(!t.tourney&&!t.deadline){
       t.variant=creating?q.variant:t.variant||modeOf(code);
-      t.stake=isPublic?stakes[publicTables.indexOf(code)%3]:creating?q.stake:stakes[0];
+      t.stake=isPublic?formats.get(code).stake:creating?q.stake:10000;
+      if(creating)t.name=name.trim()||rules.tournaments.find(x=>x.stake===q.stake).name;
       resetBoard(t);
     }
     legacy(t);
@@ -469,6 +483,7 @@ async function pokerAPI(request,db){
       if(t.players.length>=6)return problem('This table is full.',409);
       const seat=[0,1,2,3,4,5].find(i=>!t.players.some(p=>p.seat===i));
       me={actor,seat,seen:time,wins:0,done:false,winner:false,cards:[]};
+      if(creating)me.gifts=giftQuotes(prizes);
       t.players.push(me);resetReady();
     }
     if(time-me.seen>=25 || q.action!=='sync')me.seen=time;
@@ -481,11 +496,9 @@ async function pokerAPI(request,db){
       resetBoard(t);
     }else if(q.action==='gifts'){
       if(t.phase!=='waiting'||q.hand!==t.hand)return problem('Review the current prize pool.',409);
-      if(!Array.isArray(q.items)||q.items.length>3||!q.items.every(quote)||
-         new Set(q.items.map(g=>g.key)).size!==q.items.length)return problem('Choose up to three different gifts.',400);
-      const items=q.items.map(({key,rev})=>({key,rev}));
-      const valid=await sql(`SELECT count(*) n FROM json_each(?) j JOIN ed_gift g
-        ON g.id=j.value->>'key' AND g.rev=j.value->>'rev' WHERE g.owner=? AND g.price=0`,JSON.stringify(items),actor).first();
+      if(!validGifts(q.items))return problem('Choose up to three different gifts.',400);
+      const items=giftQuotes(q.items);
+      const valid=await sql('SELECT '+giftCountSQL+' AS n',JSON.stringify(items),actor).first();
       if(valid.n!==items.length)return problem('Only your current unlisted gifts can be added.',409);
       me.gifts=items;resetReady();
     }else if(q.action==='deal'){
@@ -533,8 +546,8 @@ async function pokerAPI(request,db){
         try{
           await db.batch([
             sql(`INSERT INTO ed_request(actor,nonce,fingerprint,valid)
-              VALUES (?,?,?,EXISTS(SELECT 1 FROM ed_wallet WHERE id=? AND expires>? AND balance>=?) AND ${free})`,
-              actor,q.nonce,'table:'+code,actor,time,tableFee,...args),
+              VALUES (?,?,?,EXISTS(SELECT 1 FROM ed_wallet WHERE id=? AND expires>? AND balance>=?) AND ${free} AND ${giftCountSQL}=?)`,
+              actor,q.nonce,'table:'+code,actor,time,tableFee,...args,JSON.stringify(me.gifts),actor,me.gifts.length),
             sql('INSERT INTO ed_poker(code,rev,data,expires) VALUES (?,?,?,?)',code,rev,data,expires),
             sql('UPDATE ed_wallet SET balance=balance-? WHERE id=?',tableFee,actor),
             sql("INSERT INTO ed_event(actor,kind,cost,time) VALUES (?,'table',?,?)",actor,tableFee,Date.now())
@@ -546,7 +559,7 @@ async function pokerAPI(request,db){
           const receipt=await sql('SELECT fingerprint FROM ed_request WHERE actor=? AND nonce=?',actor,q.nonce).first();
           if(receipt && retry===0)continue;
           const message=receipt?'This request has already been processed.':
-            snapshot.balance<tableFee?'Your balance is too low for the table fee.':'Table unavailable. Try again.';
+            snapshot.balance<tableFee?'Your balance is too low for the table fee.':prizes.length?'Review your table and unlisted gifts. No fee taken.':'Table unavailable. Try again.';
           return response({error:message,snapshot},409);
         }
         return response({table:pokerView(t,actor,time),snapshot:await state(db,actor)});

@@ -44,6 +44,34 @@ def buy(user):
     key=gift['key']
     market(user,'buy',nonce=nonce(),items=[dict(key=key,rev=gift['rev'],cost=gift['price'])])
     return dict(key=key,rev=item(user,key)['rev'])
+lobby=play(a)['tables']
+for variant in ['holdem','omaha']:
+    group=[r for r in lobby if r['variant']==variant]
+    assert [r['stake'] for r in group]==[1000,5000,10000,20000,50000],group
+    assert len({r['name'] for r in group})==5
+    for r in group[:2]:
+        room=play(a,'join',code=r['code'])
+        assert room['name']==r['name'] and room['stake']==r['stake'] and room['blind']==200
+        play(a,'leave',code=r['code'])
+gift0=buy(c)
+opts=dict(fee=1000,stake=1000,variant='holdem')
+before=wallet(a)['balance']
+play(a,'create',400,nonce=nonce(),name='X'*25,**opts)
+play(a,'create',409,nonce=nonce(),items=[gift0],**opts)
+assert wallet(a)['balance']==before
+room=play(c,'create',nonce=nonce(),stake=5000,variant='omaha',fee=1000,name='Wolves & Roses',items=[gift0])
+assert room['name']=='Wolves & Roses' and room['gifts'][0]['mine']
+peer=play(d,'join',code=room['code'])
+assert peer['name']==room['name'] and peer['prize']==9500 and peer['gifts'][0]['key']==gift0['key']
+for u in [c,d]:play(u,'leave',code=room['code'])
+assert item(c,gift0['key'])['mine']
+room=play(c,'join',code='amber')
+play(c,'gifts',code='amber',hand=room['hand'],items=[gift0])
+def preview():return next(r for r in play(d)['tables'] if r['code']=='amber')
+assert preview()['gifts']==[gift0['key']]
+play(c,'leave',code='amber')
+assert not preview()['gifts']
+print('PASS named tournaments, smaller entries, gift previews and private prizes')
 start=wallet(a)
 play(a,'create',400,nonce=nonce(),stake=100,fee=1000,variant='holdem')
 payment=dict(variant='holdem',nonce=nonce(),fee=1000,stake=10000)

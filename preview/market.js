@@ -472,7 +472,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     const list=gifts.map(([key])=>`<button class="chipGift pkPick" data-gift="${key}" aria-pressed="${chosen.has(key)}">
       ${prizeArt(key)}<span><b>${titleOf(feed.get(key))}</b><small>${esc(feed.get(key).sample.model)}</small></span><i aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 8.5 6 12 13.5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>`).join('');
     const payout=t.phase==='complete'?'Winner receives':'First prize';
-    panel('prizes','Prize pool',`<div class="receipt">${line('Entries',chipAmount(t.prize+t.fee))}${line('Commission · 5%',chipAmount(t.fee))}${line(payout,chipAmount(t.prize))}</div>
+    panel('prizes','Prize pool',`<div class="pkEventName">${esc(t.name||'Tournament')}</div><div class="receipt">${line('Entries',chipAmount(t.prize+t.fee))}${line('Commission · 5%',chipAmount(t.fee))}${line(payout,chipAmount(t.prize))}</div>
       ${rows?`<div class="chipGifts">${rows}</div>`:''}
       ${editable?`<h3 class="featuresTitle">Your gifts</h3><p class="tradeNote">Add up to three unlisted gifts. You can change them until the tournament starts. The winner gets every gift.</p>
       <div class="chipGifts">${list||'<p class="tradeNote">Your unlisted gifts will appear here.</p>'}</div>
@@ -504,16 +504,48 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     if(receipt)return paymentStatus();
     if(!shared){panel('table','Private table','<p class="tradeNote">Reopen Editions to connect to multiplayer.</p>');return}
     const left=balance-fee;
-    panel('table','Private table',`<div class="receipt">
-      ${line('Game',variant==='omaha'?'Pot-limit Omaha':'No-limit Hold’em')}${line('Creation fee',unit(fee))}${line('Available',privateView?'••••••':unit(balance))}
-      ${line(left>=0?'Balance after creation':'Additional funds needed',privateView?'••••••':unit(Math.abs(left)))}</div>
-      <fieldset class="pkStakes"><legend>Entry and starting stack · chips</legend>
-        ${[10000,20000,50000].map(v=>`<label><input type="radio" name="stake" value="${v}" ${v===10000?'checked':''}><span>${chipText(v)}</span></label>`).join('')}
+    const options=globalThis.EditionRules.tournaments;
+    const gifts=[...owned].filter(([,g])=>!g.listing).map(([key])=>({key,rev:versions.get(key)}));
+    const pick=gifts.map(({key})=>`<button type="button" class="pkOffer" aria-pressed="false" aria-label="${titleOf(feed.get(key))}">${prizeArt(key)}<span>#${feed.get(key).sample.serial}</span></button>`).join('');
+    panel('table','Private tournament',`
+      <label class="pkName">Tournament name<input name="tournament" maxlength="24" autocomplete="off" placeholder="Emerald Open"></label>
+      <fieldset class="pkStakes"><legend>Buy-in · chips</legend>
+        ${options.map(({stake:v})=>`<label><input type="radio" name="stake" value="${v}" ${v===10000?'checked':''}><span>${chipText(v)}</span></label>`).join('')}
       </fieldset>
-      <p class="tradeNote">Blinds start at 100/200 and rise every five hands. Add gifts before play. The last player with chips wins all gifts and 95% of the entries. Play chips only.</p>
+      <div class="pkForecast"></div>
+      <div class="pkOfferTitle">Gift prizes <small>Optional · <b>0</b> / 3</small></div>
+      ${pick?`<div class="pkOffers">${pick}</div>`:'<div class="pkNone">Unlisted gifts from your profile will appear here.</div>'}
+      <div class="receipt">
+      ${line('Game',variant==='omaha'?'Pot-limit Omaha':'No-limit Hold’em')}${line('Creation fee',unit(fee))}
+      ${line(left>=0?'Balance after creation':'Additional funds needed',privateView?'••••••':unit(Math.abs(left)))}</div>
+      <p class="tradeNote">Blinds start at 100/200 and rise every five hands. The winner gets all gifts and 95% of entries. Gifts lock when everyone enters. Play chips only.</p>
       ${left<0?action('credit','Add funds'):action('createTable','Create Table '+unit(fee))}`);
+    const name=sheet.querySelector('[name=tournament]');
+    const selected=()=>Number(sheet.querySelector('[name=stake]:checked').value);
+    const forecast=()=>{
+      const stake=selected();
+      name.placeholder=options.find(t=>t.stake===stake).name;
+      sheet.querySelector('.pkForecast').textContent=(stake/200)+' big blinds · '+chipAmount(stake*6*95/100)+' prize at 6 seats';
+    };
+    sheet.querySelector('.pkStakes').onchange=forecast;
+    forecast();
+    const chosen=new Set(),buttons=sheet.querySelectorAll('.pkOffer');
+    buttons.forEach((b,i)=>b.onclick=()=>{
+      if(chosen.has(i))chosen.delete(i);else if(chosen.size<3)chosen.add(i);
+      sheet.querySelector('.pkOfferTitle b').textContent=chosen.size;
+      for(const [j,btn] of buttons.entries()){
+        btn.setAttribute('aria-pressed',String(chosen.has(j)));
+        btn.disabled=chosen.size===3&&!chosen.has(j);
+      }
+    });
     const create=sheet.querySelector('[data-market=createTable]');
-    if(create)create.onclick=()=>{create.disabled=true;const stake=Number(sheet.querySelector('[name=stake]:checked').value);sheet.close();confirm(stake)};
+    if(create)create.onclick=()=>{
+      if(/[<>]/.test(name.value)){sheet.querySelector('.tradeError').textContent='Remove angle brackets from the name.';name.focus();return}
+      create.disabled=true;
+      const stake=selected(),title=name.value.trim();
+      sheet.close();
+      confirm(stake,title,[...chosen].map(i=>gifts[i]));
+    };
   }
   function tableSnapshot(data){
     if(busy||data.cursor<cursor)return;

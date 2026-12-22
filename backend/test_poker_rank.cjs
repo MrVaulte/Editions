@@ -22,8 +22,8 @@ const royal=[8,9,10,11,12];
 assert.equal(best([13,15],royal,'holdem').name,'Royal flush');
 assert.equal(best([13,15,27,42],royal,'omaha').name,'High card');
 assert.equal(best([8,12,25,26],[9,10,11,15,40],'omaha').name,'Royal flush');
-function make(n,variant='holdem'){
-  const t={variant,stake:10000,round:0,players:Array.from({length:n},(_,seat)=>({seat,actor:seat,wins:0}))};
+function make(n,variant='holdem',stake=10000){
+  const t={variant,stake,round:0,players:Array.from({length:n},(_,seat)=>({seat,actor:seat,wins:0}))};
   begin(t,0);
   return t;
 }
@@ -84,11 +84,12 @@ assert(act(refund,refund.players[1],'call',0,2));
 assert.equal(refund.pot,1000);
 assert(refund.players[0].stack>=9500);
 for(const variant of ['holdem','omaha'])for(let n=2;n<=6;n++)for(let i=0;i<20;i++){
-  const t=make(n,variant);
+  const stake=[1000,5000,10000,20000,50000][i%5];
+  const t=make(n,variant,stake);
   let seed=1+i*1723;
   while(t.phase!=='complete'){
     if(t.phase==='result'){
-      assert.equal(t.players.reduce((sum,p)=>sum+p.stack,0),n*t.stake);
+      assert.equal(t.players.reduce((sum,p)=>sum+p.stack,0),n*stake);
       assert.equal(t.result.reduce((sum,p)=>sum+p.delta,0),0);
       if(t.round===5)assert.equal(t.blind,200);
       expire(t,t.deadline);
@@ -105,7 +106,7 @@ for(const variant of ['holdem','omaha'])for(let n=2;n<=6;n++)for(let i=0;i<20;i+
     const cards=t.players.flatMap(p=>p.cards).concat(t.board);
     assert.equal(new Set(cards).size,cards.length);
   }
-  assert.equal(t.players[t.champion].stack,n*t.stake);
-  assert.equal(view(t,t.champion,1).prize,n*9500);
+  assert.equal(t.players[t.champion].stack,n*stake);
+  assert.equal(view(t,t.champion,1).prize,n*stake*.95);
 }
 console.log('PASS all hand ranks, 200 tournaments, short raises, side pots, refunds and eliminations');

@@ -2,7 +2,7 @@
 function createPoker(market){
   const fee=1000;
   const gramSign='<svg width="16" height="16" aria-hidden="true"><use href="#gramMark"/></svg>';
-  const tables={emerald:'Emerald',garnet:'Garnet',amethyst:'Amethyst'};
+  const tables=Object.fromEntries(globalThis.EditionRules.tournaments.map(x=>[x.id,x.name]));
   const suits=['Spade','Heart','Diamond','Club','Star','Moon'];
   const num=n=>n.toLocaleString('en-US').replaceAll(',',"'");
   const glyphs='♠♥♦♣';
@@ -126,39 +126,11 @@ function createPoker(market){
   const button=(act,text,cls='pkGlass',extra='')=>`<button type="button" class="${cls}" data-pk="${act}" ${extra}>${text}</button>`;
   // Vector artwork stays sharp at Telegram's different display scales.
   const spade='M0-29 C-7-18-27-10-27 4C-27 20-10 23-3 13Q-3 22-10 28H10Q3 22 3 13C10 23 27 20 27 4C27-10 7-18 0-29Z';
-  const flash='M0-9Q.6-.6 8 0Q.6.6 0 9Q-.6.6-8 0Q-.6-.6 0-9Z';
-  // Each room has a distinct cut, with a crown of triangular facets around the center.
-  function gem(code){
-    const cuts={
-      emerald:[-16,[[28,9],[72,9],[84,21],[84,79],[72,91],[28,91],[16,79],[16,21]],['04271f','027c5a','08bd83','4defb0','caffed']],
-      garnet:[12,[[50,9],[76,17],[91,41],[86,69],[64,89],[36,89],[14,69],[9,41],[24,17]],['3b0318','9f0738','ee264d','ff7884','ffdee4']],
-      amethyst:[17,[[50,3],[81,26],[86,59],[66,85],[50,96],[34,85],[14,59],[19,26]],['26074a','6322b4','9955ec','cd99ff','f3e5ff']]
-    };
-    const [angle,outer,palette]=cuts[code];
-    const inside=([x,y],s)=>[50+(x-50)*s,50+(y-50)*s];
-    const inner=outer.map(p=>inside(p,.55));
-    const facets=outer.map((p,i)=>{
-      const j=(i+1)%outer.length,q=outer[j],a=inner[i],b=inner[j];
-      const m=inside([(p[0]+q[0])/2,(p[1]+q[1])/2],.80);
-      return [[p,q,m],[p,m,a],[q,b,m],[a,m,b]].map((points,k)=>{
-        const shade=[3,1,4,0,2,3,1,0,4,1,2][(i*5+k*3)%11];
-        return `<polygon points="${points.join(' ')}" fill="#${palette[shade]}" opacity="${k===0 ? .85 : .7}"/>`;
-      }).join('');
-    }).join('');
-    return `<svg class="pkGem" viewBox="-4 -4 108 108" aria-hidden="true"><defs>
-      <linearGradient id="cut-${code}" x2=".45" y2="1">
-        ${[4,2,1,0,2,3].map((n,i)=>`<stop offset="${i/5}" stop-color="#${palette[n]}"/>`).join('')}
-      </linearGradient></defs>
-      <g transform="rotate(${angle} 50 50)" stroke-linejoin="round">
-        <polygon points="${outer.join(' ')}" fill="#${palette[0]}" transform="translate(0 4)" stroke="#${palette[1]}" stroke-width="2"/>
-        <polygon points="${outer.join(' ')}" fill="url(#cut-${code})" stroke="#${palette[4]}" stroke-width="1.4"/>
-        <g stroke="white" stroke-opacity=".27" stroke-width=".6">${facets}</g>
-        <polygon points="${inner.join(' ')}" fill="url(#cut-${code})" stroke="#${palette[4]}" stroke-opacity=".62"/>
-        <path d="M21 25L71 22 45 68Z" fill="#fff" opacity=".12"/>
-        <path d="${flash}" fill="#fff" transform="translate(${outer[0]}) scale(1.3)"/>
-      </g></svg>`;
+  function previewGifts(keys=[]){
+    if(!keys.length)return '';
+    return keys.slice(0,2).map(key=>market.prizeArt(key)).join('')+
+      (keys.length>2?'<b>+'+(keys.length-2)+'</b>':'')+'<span class="pkSr">'+keys.length+' gift prizes</span>';
   }
-  const stones=Object.fromEntries(Object.keys(tables).map(code=>[code,gem(code)]));
   const roomState=t=>t.playing?'In play':t.count===6?'Full':t.count+' / 6';
   const people='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="6.3" r="3.15"/><path d="M1.5 16v-.8c0-5.8 11-5.8 11 0v.8zM13 3.5a3 3 0 0 1 0 5.7M15 11.6q3.5.8 3.5 4.4"/></svg>';
   function roomArt(name){
@@ -168,7 +140,7 @@ function createPoker(market){
     return list?.map(t=>{
       const room=stone(t.code);
       return `<button type="button" class="pkTile pkRow" data-pk="join" data-room="${room}" data-code="${t.code}" ${t.playing||t.count===6?'disabled':''}>
-        <span class="pkRoomName">${tables[room]}</span>${roomArt(room)}
+        <span class="pkRoomName">${tables[room]}</span>${roomArt(room)}<span class="pkPreview" data-keys="${(t.gifts||[]).join()}">${previewGifts(t.gifts)}</span>
         <span class="pkStats"><span class="pkStatus"><i class="pkToken"></i>${num(t.stake)}<span class="pkSr"> chips</span></span>
         <span class="pkCount">${people}<small>${roomState(t)}</small><span class="pkSr"> seated</span></span></span></button>`;
     }).join('');
@@ -211,8 +183,9 @@ function createPoker(market){
     const playing=t.phase==='bet',turn=playing&&p.seat===t.next;
     const label=playing?(p.out?'Out':p.folded?'Fold':!p.stack?'All in':p.label):'';
     const detail=playing?[label,p.bet?num(p.bet):''].filter(Boolean).join(' '):'';
+    const marks=[...pips,'M0 -29L8 -10 29 -9 13 5 18 27 0 15 -18 27 -13 5 -29 -9 -8 -10Z','M14 -26A28 28 0 1 0 24 18A26 26 0 0 1 14 -26Z'];
     return `<div class="pkSeat pos${pos} ${p.mine?'mySeat':''} ${turn?'acting':''} ${p.folded||p.out?'mucked':''} ${p.ready?'isReady':''}">
-      <div class="pkCoin suit${p.seat}">${['♠','♥','♦','♣','★','☾'][p.seat]}${p.ready?icon('check',16):''}
+      <div class="pkCoin suit${p.seat}"><svg class="pkSuit" viewBox="-34 -34 68 68" aria-hidden="true"><path fill="currentColor" d="${marks[p.seat]}"/></svg>${p.ready?icon('check',16):''}
         ${playing&&p.seat===t.dealer?'<b class="pkDealer" aria-label="Dealer">D</b>':''}</div>
       <div class="pkTag">${p.mine?'You':suits[p.seat]}${playing?' · '+num(p.stack):''}</div>
       ${detail?`<small>${detail}</small>`:''}</div>`;
@@ -261,6 +234,8 @@ function createPoker(market){
   }
   function game(t){
     const me=t.players.find(p=>p.mine),n=t.players.length,room=stone(t.code);
+    const theme=practice?'solo':rules.tournaments.find(x=>x.stake===t.stake)?.id||'emerald';
+    const name=practice?'Solo practice':t.name||tables[room]||tables[theme];
     const playing=t.phase==='bet',waiting=t.phase==='waiting',complete=t.phase==='complete';
     const done=!playing&&!waiting,stillIn=t.players.filter(p=>!p.out);
     const results=t.results||[],winner=results.find(p=>p.winner);
@@ -284,27 +259,27 @@ function createPoker(market){
       ${practice?'':prize(t,false)}
       ${button(practice?'again':'reset','New tournament','pkPrimary')}`:
       `<div class="pkPause">${me.out?'Eliminated · ':''}Next hand in <b class="pkClock"></b> · ${stillIn.length} left</div>`;
-    return `<div class="pkGame" data-phase="${done?'result':t.phase}" data-room="${room}">
-      <div class="pkHeading"><h1>${practice?'Solo practice':tables[room]||'Private table'}</h1>
+    return `<div class="pkGame" data-phase="${done?'result':t.phase}" data-room="${theme}">
+      <div class="pkHeading"><h1>${esc(name)}</h1>
         ${practice?button('exit','Tables','pkLeave'):waiting?
         button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',15),'pkBank','aria-label="Add chips"'):''}
         ${waiting?'':`<span class="pkRound">Hand ${t.round} · L${t.level}</span>`}
         ${!practice&&(waiting||complete||me.out)?button('leave','Leave','pkLeave'):''}</div>
       <div class="pkMeta">${practice||tables[room]?mode:button('copy',t.code+' '+icon('copy',15),'pkCopy')}
       <span>${practice||tables[room]?'Blinds':mode} · ${num(blind/2)}/${num(blind)}</span></div>
-      <div class="pkArena"><div class="pkFelt"></div>
+      <div class="pkArena"><div class="pkFelt" aria-hidden="true"><div class="pkTrim"></div></div>
         ${[2,1,3,5,4].map(pos=>seat(rotated[slots.indexOf(pos)],pos,t)).join('')}${seat(me,0,t)}
         <div class="pkCenter">
-          ${playing?`<div class="pkPot"><i></i>Pot ${num(t.pot)}</div>${mini(t.board,5)}<strong>${t.street}</strong>`:
+          ${playing?`<div class="pkPot"><span class="pkPile" aria-hidden="true"><i></i><i></i><i></i></span>Pot ${num(t.pot)}</div>${mini(t.board,5)}<strong>${t.street}</strong>`:
           done?`<strong>${outcome}</strong>${t.board.length?mini(t.board,t.board.length,winner?.best):''}`:
-          `<div class="pkEmblem" aria-hidden="true">${stones[room]||staticMark.outerHTML}</div>
-          <strong>${n>=2?'Ready to play':'Waiting for players'}</strong><span>${n} / 6 seated</span>`}
+          `<div class="pkEmblem" aria-hidden="true">${roomArt(theme)}</div>
+          <strong>${n>=2?'Ready to play':'Open seats'}</strong><span>${n} / 6 seated</span>`}
         </div>
       </div>
       ${playing?`${me.cards?.length?`<div class="pkCards">${me.cards.map((id,i)=>`<div class="pkHole" aria-label="${face(id)} of ${suits[Math.floor(id/13)]}s" style="--i:${i}">${cardFace(id)}</div>`).join('')}</div>`:''}
         <div class="pkTurn" role="status">${me.out?'Eliminated':me.folded?'Folded':me.rank||mode} · <strong>${turn}</strong>${timer}</div>
         ${controls(t)}
-        ${practice?'':button('pool',`Prize pool · ${num(t.prize)} chips${t.gifts.length?' + '+t.gifts.length+(t.gifts.length===1?' gift':' gifts'):''}`,'pkPoolLink')}`:
+        ${practice?'':button('pool',`<span class="pkLiveGifts">${t.gifts.slice(0,3).map(g=>market.prizeArt(g.key)).join('')}</span>Prize pool · ${num(t.prize)} chips${t.gifts.length?' + '+t.gifts.length+(t.gifts.length===1?' gift':' gifts'):''}`,'pkPoolLink')}`:
       waiting?`${prize(t,true)}
         <p class="pkRules">Blinds rise every 5 hands · 5% entry fee</p>
         <p class="pkHint">${hint}</p>
@@ -361,7 +336,12 @@ function createPoker(market){
         grid.innerHTML=rooms(data.tables);
       }else{
         data.tables.forEach((room,i)=>{
-          const row=rows[i],label=row.querySelector('small');
+          const row=rows[i],label=row.querySelector('.pkCount small');
+          const preview=row.querySelector('.pkPreview'),keys=(room.gifts||[]).join();
+          if(preview.dataset.keys!==keys){
+            preview.innerHTML=previewGifts(room.gifts);
+            preview.dataset.keys=keys;
+          }
           row.disabled=room.playing||room.count===6;
           if(label.textContent!==roomState(room))label.textContent=roomState(room);
         });
@@ -402,10 +382,10 @@ function createPoker(market){
       return;
     }
     if(action==='create'){
-      market.reviewTable(fee,variant,stake=>{
+      market.reviewTable(fee,variant,(stake,name,items)=>{
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
         if(!root||busy||failures||table){note('Review the table before creating it.');return}
-        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake,variant});
+        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake,variant,name,items});
       });
       return;
     }

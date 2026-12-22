@@ -2,6 +2,13 @@
 globalThis.EditionRules=(()=>{
 'use strict';
 const commission=5,seconds=45;
+const tournaments=[
+  {id:'amber',name:'Amber Rush',stake:1000},
+  {id:'rose',name:'Rose Cup',stake:5000},
+  {id:'emerald',name:'Emerald Open',stake:10000},
+  {id:'garnet',name:'Garnet Classic',stake:20000},
+  {id:'amethyst',name:'Amethyst Crown',stake:50000}
+];
 const handNames=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
 function pokerRank(cards){
   const count=Array(13).fill(0);
@@ -188,7 +195,7 @@ function view(t,actor,time){
   const gifts=(t.gifts||t.players.flatMap(p=>(p.gifts||[]).map(g=>({...g,seat:p.seat}))))
     .map(g=>({key:g.key,seat:g.seat,mine:g.seat===mine?.seat}));
   const pool=t.pool??t.stake*t.players.length,fee=t.fee??Math.floor(pool*commission/100);
-  return {code:t.code,variant:t.variant,stake:t.stake,commission,pot:t.pot||0,
+  return {code:t.code,name:t.name||tournaments.find(x=>x.stake===t.stake)?.name,variant:t.variant,stake:t.stake,commission,pot:t.pot||0,
     phase:t.phase,round:t.round,hand:t.hand,deadline:t.deadline,time,turn:t.turn,next:t.next,
     results,board:t.board||[],street:t.street,dealer:t.dealer,gifts,fee,prize:pool-fee,
     blind:t.blind||bigBlind(1),level:level(t.round)+1,champion:t.champion,pots:done?t.pots:undefined,
@@ -201,5 +208,5 @@ function view(t,actor,time){
         ...(show?{cards:p.cards,rank:rank?.name,best:rank?.cards}:{})};
     })};
 }
-return {begin,act,expire,view,best,pokerRank,handNames,bigBlind,seconds};
+return {tournaments,begin,act,expire,view,best,pokerRank,handNames,bigBlind,seconds};
 })();

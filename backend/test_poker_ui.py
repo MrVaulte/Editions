@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=79',wait_until='load')
+  t.goto(base+'?v=80',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -35,7 +35,7 @@ with sync_playwright() as p:
 
  a=player(390,844)
  shot(a,'lobby')
- a.wait_for_function("document.querySelectorAll('.pkArt').length===4&&[...document.querySelectorAll('.pkArt')].every(i=>i.naturalWidth)")
+ a.wait_for_function("document.querySelectorAll('.pkArt').length===6&&[...document.querySelectorAll('.pkArt')].every(i=>i.naturalWidth)")
  assert a.locator('.pkTile').evaluate_all("tiles=>tiles.every(t=>t.offsetWidth===t.offsetHeight)")
  for variant,count in [('holdem',2),('omaha',4)]:
   click(a,variant)
@@ -54,7 +54,7 @@ with sync_playwright() as p:
  click(a,'holdem')
  b2=player(320,568)
  shot(b2,'lobbysmall')
- assert b2.locator('.pkTile').evaluate_all("tiles=>new Set(tiles.map(r=>r.offsetTop)).size===2")
+ assert b2.locator('.pkTile').evaluate_all("tiles=>new Set(tiles.map(r=>r.offsetTop)).size===3")
  b2.set_viewport_size(dict(width=320,height=455))
  before=b2.locator('.pkPair').bounding_box()
  b2.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
@@ -70,7 +70,7 @@ with sync_playwright() as p:
  b2.set_viewport_size(dict(width=320,height=568))
  b2.evaluate('window.scrollTo(0,0)')
  a.focus('[data-room=emerald]')
- a.evaluate("window.initialTile=document.querySelector('.pkRow')")
+ a.evaluate("window.initialTile=document.querySelector('[data-room=emerald]')")
  b2.click('[data-room=emerald]')
  b2.wait_for_selector('.pkGame')
  a.evaluate("window.dispatchEvent(new Event('online'))")
@@ -115,6 +115,7 @@ with sync_playwright() as p:
  assert 'GRAM' not in a.inner_text('#marketSheet')
  a.click('#marketSheet [data-market=close]')
  click(a,'create')
+ a.fill('[name=tournament]','Wolves & Roses')
  a.locator('input[name=stake][value="20000"]').check()
  shot(a,'fee')
  shot(a,'confirmation')
@@ -144,6 +145,7 @@ with sync_playwright() as p:
  shot(a,'seats')
  for t in group:
   assert 'Pot-limit Omaha' in t.inner_text('.pkMeta')
+  assert t.inner_text('.pkHeading h1')=='Wolves & Roses'
   click(t,'deal')
  a.wait_for_selector('.pkCards')
  assert a.locator('.pkHole').count()==4

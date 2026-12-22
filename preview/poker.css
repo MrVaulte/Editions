@@ -48,7 +48,7 @@
 .pkSeat.pos0 { left:50%; top:calc(100% - 25px) }
 .pkSeat.pos1 { left:50%; top:25px }
 .pkCoin,.pkSeat.pkEmpty { display:grid; place-items:center; width:43px; height:43px; border-radius:50%; background:linear-gradient(160deg,#42474b,#0d0e12); border:2px solid #64696b; box-shadow:0 3px 9px #0007,inset 0 2px 3px #ffffff20; font:25px Georgia,serif }
-.pkCoin svg { position:absolute; top:0; right:1px; border-radius:99px; background:#aff7d2; color:#002f1e; padding:2px; stroke-width:3 }
+.pkCoin svg:not(.pkSuit) { position:absolute; top:0; right:1px; border-radius:99px; background:#aff7d2; color:#002f1e; padding:2px; stroke-width:3 }
 .pkSeat.pkEmpty { width:34px; height:34px; border:1px dashed #ffffff47; color:#ffffff6b; font:20px sans-serif; background:#111416dc }
 .pkTag { margin-top:-4px; border-radius:15px; padding:3px 8px; background:#232629; box-shadow:var(--rim); font-size:11px; white-space:nowrap; font-weight:600 }
 .mySeat .pkTag { background:white;color:#101212 }
@@ -124,7 +124,7 @@
 .pkCoin { width:46px; height:46px; background:radial-gradient(circle at 50% 10%,#34363c,#0f1014 80%) padding-box,conic-gradient(#f5f5f8,#696971,#f1f1f4,#515157,#f5f5f8) border-box; border:2px solid transparent; box-shadow:inset 0 0 0 3px #0e0e0c,inset 0 0 0 4px #ffffff30,0 4px 11px #0008 }
 .pkCoin.suit4 { color:#f8d68e }
 .pkCoin.suit5 { color:#cebffc }
-.pkCoin svg { z-index:1; right:0; top:-2px; box-shadow:0 0 0 2px #141518 }
+.pkCoin svg:not(.pkSuit) { z-index:1; right:0; top:-2px; box-shadow:0 0 0 2px #141518 }
 .pkTag { margin-top:-6px; background:linear-gradient(180deg,#313234,#18191b); padding:3px 10px; font-size:11px; box-shadow:var(--rim),0 3px 5px #0005 }
 .pkSeat.mySeat .pkTag { background:linear-gradient(#fff,#e8e4de) }
 .pkSeat.isReady .pkCoin { box-shadow:0 0 16px #91ffd080,inset 0 0 0 3px #101214 }
@@ -180,7 +180,6 @@
 }
 .pkHeading small { font-size:13px; color:#b9bac1 }
 .pkBank { display:inline-flex; align-items:center; justify-content:center; gap:5px; background:linear-gradient(150deg,#ffffff33,#ffffff0d); border-radius:90px; color:white; box-shadow:var(--rim),inset 0 1px .5px #fff5; height:38px; padding:0 15px; font-size:14px; letter-spacing:-.02em; font-weight:600 }
-.pkGem { height:clamp(64px,min(22vw,11dvh),108px); max-width:100%; overflow:visible; filter:drop-shadow(0 5px 5px #0006) }
 .pkSr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 .pkToken,.pkPot i { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:100%; background:repeating-conic-gradient(#f9f9fa 0 22.5deg,#4c4c51 22.5deg 45deg); box-shadow:0 0 0 .7px #e0e0e5,0 2px 3px #0009; flex:none }
 .pkToken::after,.pkPot i::after { content:''; border-radius:50%; width:8px; height:8px; background:linear-gradient(135deg,#65656c,#19191b); border:1px solid #fff }
@@ -206,7 +205,7 @@ button[data-market=createTable] {
 .pkGame .pkHeading { gap:6px }
 .pkGame .pkHeading b { overflow-wrap:anywhere }
 .pkGame .pkLeave { padding-inline:11px }
-.pkGame .pkFelt { background:radial-gradient(ellipse at 50% 42%,var(--tone),var(--deep) 78%) padding-box,linear-gradient(155deg,#fafafa,#595960 15%,#202025 35%,#8c8c92 73%,#171719) border-box }
+.pkGame[data-phase=result] .pkFelt { background:radial-gradient(ellipse at 50% 42%,var(--tone),var(--deep) 78%) padding-box,linear-gradient(155deg,#fafafa,#595960 15%,#202025 35%,#8c8c92 73%,#171719) border-box }
 .chipTabs { display:grid; grid-template-columns:1fr 1fr; border-radius:50px; background:#0304055c; box-shadow:var(--rim); padding:4px; margin:2px 0 20px }
 .chipTabs button { height:38px; border-radius:99px; font-weight:550; color:#b1b2b6; font-size:15px }
 .chipTabs [aria-pressed=true] { color:#fff; box-shadow:var(--rim); background:linear-gradient(150deg,#ffffff32,#ffffff14) }
@@ -262,9 +261,7 @@ button[data-market=createTable] {
 }
 
 /* Table and practice share a deck. */
-.pkEmblem { display:grid; place-items:center; margin:0 auto 10px; height:clamp(35px,8dvh,74px) }
-.pkEmblem .pkGem { height:100%; width:auto; max-width:76px }
-.pkEmblem .epsilon { display:block; height:75%; width:48px; color:#fff; opacity:.87 }
+.pkEmblem { margin:0 auto }
 .pkCards .playingCard,.practice .playingCard {
   position:relative; display:grid; place-items:center; padding:0;
   background:linear-gradient(145deg,#fff 20%,#f3f3f6 60%,#d1d1d6);
@@ -279,7 +276,6 @@ button[data-market=createTable] {
   .pokerRoot .pkHeading:has(h2) { margin:clamp(22px,3.3dvh,36px) 2px 14px }
 }
 @media(max-height:700px){
-  .pkEmblem { height:34px; margin-bottom:5px }
   .practice .pkStudio { padding-block:17px 14px }
 }
 @media(max-width:350px){
@@ -480,7 +476,7 @@ body.hasSections #app[data-section=poker]:has(.pkLobby) {
   position:absolute; width:74%; height:auto; top:18.5%; user-select:none; pointer-events:none;
   filter:drop-shadow(0 6px 6px #0006);
 }
-.pkRoomName { position:absolute; top:7%; font:bold clamp(16px,4.7vw,22px)/1.1 var(--mono); letter-spacing:-.055em }
+.pkRoomName { position:absolute; top:7%; font:bold clamp(14px,min(4.1vw,1.9dvh),21px)/1.1 var(--mono); letter-spacing:-.055em; white-space:nowrap }
 .pkStats,.pkStatus,.pkCount { display:flex; align-items:center; gap:6px; white-space:nowrap; font-variant-numeric:tabular-nums }
 .pkStats { position:absolute; bottom:7%; inset-inline:8%; justify-content:space-between; font-size:clamp(13px,3.8vw,18px); font-weight:600; letter-spacing:-.035em }
 .pkCount { color:#ffffffca; gap:4px }
@@ -524,4 +520,110 @@ body.hasSections #app[data-section=poker]:has(.pkLobby) {
 }
 @media(prefers-reduced-transparency:reduce){
   .pkHomeTitle::before { background:#060608; backdrop-filter:none; -webkit-backdrop-filter:none }
+}
+
+/* Tournament artwork, seats and prize previews */
+.pokerRoot [data-room=amber] { --tone:#a06a26; --deep:#39220e; --edge:#ffd994 }
+.pokerRoot [data-room=rose] { --tone:#a44975; --deep:#41152b; --edge:#ffbddb }
+.pkGame[data-room=solo] { --tone:#316e5f; --deep:#08271e; --edge:#a8f4da }
+.pkPreview,.pkLiveGifts { display:inline-flex; align-items:center }
+.pkPreview { position:absolute; right:6%; bottom:22%; gap:0; filter:drop-shadow(0 3px 4px #0007) }
+.pkPreview .dealArt,.pkPreview b,.pkLiveGifts .dealArt {
+  display:grid; place-items:center; width:clamp(26px,8.5vw,36px); aspect-ratio:1; height:auto; border-radius:50%;
+  box-shadow:inset 0 0 0 1px #ffffff57,0 0 0 1px #101016a6; margin-left:-9px; padding:3px
+}
+.pkPreview b { font-size:12px; background:#28282e }
+.pkPreview .miniArt,.pkLiveGifts .miniArt,.pkOffer .miniArt { font-size:12px; width:100%; height:100%; object-fit:contain }
+.pkLiveGifts .dealArt { width:23px }
+.pkLiveGifts:not(:empty) { margin:0 6px; vertical-align:middle }
+.pkGame .pkHeading h1 { min-width:0; overflow-wrap:anywhere; line-height:1.04 }
+.pkGame .pkHeading :is(.pkLeave,.pkBank) { flex-shrink:0 }
+.pkGame .pkHeading .pkBank .long { font-size:10px }
+.pkGame[data-phase=waiting] .pkEmblem .pkArt { position:static; width:auto; height:100%; min-height:0 }
+.pkGame[data-phase=waiting] .pkEmblem { display:flex; justify-content:center; height:clamp(37px,8dvh,72px); margin-bottom:5px }
+.pkGame .pkArena { isolation:isolate }
+.pkGame:not([data-phase=result]) .pkFelt {
+  inset:10% 3%; border-radius:44% / 50%; border:0;
+  background:linear-gradient(170deg,#777578 0%,#343335 14%,#131315 50%,#38383a 90%,#141416);
+  box-shadow:0 0 0 1px #ffffff50,0 3px 0 #161619,0 5px 0 #555056,0 9px 0 #0b0b0e,0 16px 27px #000d,0 5px 38px -15px var(--tone),inset 0 2px 3px #ffffff38,inset 0 -3px 4px #000a
+}
+.pkGame:not([data-phase=result]) .pkFelt::before {
+  inset:4px; z-index:0; border:1px dashed #fff3; background:none
+}
+.pkGame:not([data-phase=result]) .pkFelt::after {
+  inset:10px; border:2px solid transparent;
+  background:radial-gradient(ellipse at 48% 42%,var(--tone) 0%,var(--deep) 100%) padding-box,
+    conic-gradient(from 25deg,#f3d9a1,#895937 18%,#f8eaca 32%,#8d622d 50%,#e0b56d 65%,#ffedcb 75%,#866037 87%,#f3d9a1) border-box;
+  box-shadow:inset 0 2px 10px #000b,inset 0 0 20px #0004,0 2px 2px #ffffff2e,0 -2px 2px #0007
+}
+.pkGame:not([data-phase=result]) .pkTrim {
+  position:absolute; inset:13px; z-index:1; border-radius:inherit;
+  background:repeating-linear-gradient(45deg,#fff1,transparent 1px,transparent 3px),repeating-linear-gradient(135deg,#0001,transparent 1px,transparent 3px);
+}
+.pkTrim::before { content:""; position:absolute; inset:9%; border-radius:inherit; border:1px solid #fff3; box-shadow:0 0 0 3px #0001 }
+.pkGame .pkSeat .pkCoin {
+  position:relative; border:none;
+  background:radial-gradient(circle,#26262d 45%,#111114 47% 54%,#fff5 55% 56%,transparent 57%),
+    repeating-conic-gradient(from -10deg,#f0e2c7 0 20deg,#4c4741 21deg 44deg,#cfad6f 45deg);
+  box-shadow:0 3px 0 #151313,0 5px 9px #000a,inset 0 1px 2px #fff9,inset 0 -2px 3px #08080bbd
+}
+.pkSeat .pkCoin .pkSuit { width:50%; height:50%; filter:drop-shadow(0 1px 2px #0007); color:#fffbef }
+.pkSeat .pkCoin:is(.suit1,.suit2) .pkSuit { color:#ff787d }
+.pkSeat .pkCoin.suit4 .pkSuit { color:#ffdb8d }
+.pkSeat .pkCoin.suit5 .pkSuit { color:#cbbaff }
+.pkGame .pkSeat.acting .pkCoin { box-shadow:0 0 0 2px #fff6cf,0 0 16px #fbc66f,0 4px 8px #0008 }
+.pkGame .pkSeat.isReady .pkCoin { box-shadow:0 0 0 2px #91ffd0,0 0 18px #65ffb674 }
+.pkSeat .pkTag { position:relative; z-index:1; padding-inline:9px; background:linear-gradient(#2b2b30,#111115); font-variant-numeric:tabular-nums }
+.pkSeat .pkDealer { right:-8px; top:-2px; z-index:2 }
+.pkSeat small { text-shadow:0 1px 3px #000,0 2px 5px #000; font-weight:550 }
+.pkGame[data-phase=bet] .pkEmpty { display:none }
+.pkGame .pkSeat.pkEmpty { background:#151518d9; box-shadow:inset 0 1px #fff2,0 4px 7px #0007; border:1px dashed #fff5; color:#fffd }
+.pkGame .pkPot { background:#09090988; margin-bottom:1px; font-variant-numeric:tabular-nums }
+.pkCenter .pkPile { margin:0; display:flex; width:23px; height:15px; position:relative }
+.pkPile i { position:absolute; bottom:0; width:13px; height:10px; box-shadow:0 2px 0 #cf9a43,0 3px 0 #141318 }
+.pkPile i:nth-child(2) { bottom:4px }
+.pkPile i:nth-child(3) { left:10px; bottom:1px }
+.pkPile i::after { width:6px; height:5px }
+.pkGame .pkCenter strong { text-shadow:0 1px 3px #0008 }
+.pkGame[data-phase=bet] .pkCenter .pkBlank { background:#0808081c; box-shadow:inset 0 0 0 1px #fff3 }
+.pkGame[data-phase=bet] .pkCenter .pkFive { margin-block:6px }
+@media (max-height:740px),(max-width:370px) {
+  .pkGame .pkCenter .pkEmblem { height:33px; margin-bottom:2px }
+  .pkGame[data-phase=bet] .pkCenter .pkFive { margin-block:3px }
+  .pkGame:not([data-phase=result]) .pkFelt::after { inset:8px }
+  .pkGame:not([data-phase=result]) .pkTrim { inset:10px }
+  .pkGame .pkSeat .pkDealer { font-size:9px; width:15px; line-height:15px }
+  .pkGame[data-phase=waiting] .pkCenter span { margin-top:1px }
+}
+.pkName,.pkOfferTitle { display:block; font-size:14px; color:#cbccd3 }
+.pkName input { margin-top:7px; padding:0 15px; display:block; width:100%; border:0; height:43px; font:bold 17px var(--mono); letter-spacing:-.04em; border-radius:20px; box-shadow:var(--rim); background:#101115a6 }
+.pkName input::placeholder { color:#bbbcc2 }
+.pkStakes { gap:5px; margin-top:14px }
+.pkStakes label { min-width:0 }
+.pkStakes span { font-size:clamp(12px,3.55vw,16px); letter-spacing:-.04em; font-variant-numeric:tabular-nums; white-space:nowrap }
+.pkForecast,.pkNone { font-size:13px; color:#c2c3ca; letter-spacing:-.02em; margin-top:8px }
+.pkForecast { color:#ebd2a6 }
+.pkOfferTitle { display:flex; justify-content:space-between; align-items:center; margin-top:18px }
+.pkOfferTitle small { color:#bcbdc6; font-size:13px }
+.pkOffers { display:flex; gap:9px; padding:10px 3px 6px; overflow-x:auto }
+.pkOffer { position:relative; display:grid; justify-items:center; font-size:12px; gap:4px; color:#cdced3; flex:none }
+.pkOffer .dealArt { width:57px; height:57px; display:grid; place-items:center }
+.pkOffer[aria-pressed=true] .dealArt { box-shadow:0 0 0 2px #fff }
+.pkOffer[aria-pressed=true]::after { content:'✓'; position:absolute; top:-4px; right:-3px; width:18px; line-height:18px; border-radius:50%; background:#fff; color:#161616; font-weight:700 }
+.pkOffer:disabled { opacity:.5 }
+.pkEventName { text-align:center; font:bold 18px var(--mono); letter-spacing:-.04em; color:#ffe3b5; overflow-wrap:anywhere; margin-bottom:9px }
+#marketSheet[data-mode=table] .receipt { margin:14px 0 0 }
+#marketSheet[data-mode=table] .receiptLine { padding-block:6px }
+/* Fit all three rows above the pinned dock on tall phones. */
+@media(min-height:780px) {
+  #app[data-section=poker]:has(.pkLobby) .sectionHead { height:39px }
+  .tg-fullscreen #app[data-section=poker]:has(.pkLobby) .sectionHead { height:0 }
+  .pokerRoot:has(.pkLobby) { margin-top:3px }
+  .pkLobby .pkModes { margin-top:7px }
+  .pkLobby .pkHeading:has(h2) { margin:13px 1px 9px }
+  .pkLobby .pkGrid { gap:10px; max-width:clamp(312px,calc((100dvh - var(--top) - var(--bottom) - 345px)*2/3 + 10px),100%); margin:auto }
+}
+@media(max-width:350px) {
+  .pkGame .pkPoolLink { font-size:11px }
+  .pkLiveGifts .dealArt { width:20px }
 }
