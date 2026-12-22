@@ -17,7 +17,7 @@ function createSections(){
   const tabs=names.map(n=>n.toLowerCase());
   nav.innerHTML=names.map((name,i)=>`<button data-section="${tabs[i]}" aria-label="${name}">${icon(tabs[i],tabs[i]==='concierge'?20:23)}</button>`).join('');
   let active='',homeSearch='',onlySaved=false,answer='',hold,originY=0;
-  let hand=[],deck=[],drawn=false,held=new Set();
+
   // Collection preferences from the guide rank the feed. A heart belongs to one serial only.
   const local=new Set('nekohelmet electricskull lovepotion plushpepe durovscap jellybunny preciouspeach tophat lootbag swisswatch starnotepad tamagadget signetring santahat'.split(' '));
   const locket=collectionBySlug.get('heartlocket');
@@ -147,7 +147,7 @@ function createSections(){
     },
     applyFilters(){home();scrollTo(0,0)}
   });
-  const pokerTables=createPoker(practice,market);
+  const pokerTables=createPoker(market);
   function gift(){
     const x=selectedGift, t=x.sample;
     app.innerHTML=`
@@ -471,46 +471,7 @@ function createSections(){
     showAvatar(user?.photo_url);
     watchArt();
   }
-  // Five-card draw practice. A single exchange, no chips or balances.
-  function deal(){
-    deck=Array.from({length:52},(_,i)=>i);
-    for(let i=51;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [deck[i],deck[j]]=[deck[j],deck[i]];
-    }
-    held.clear();drawn=false;hand=deck.splice(0,5);
-  }
-  function poker(){
-    pokerTables.open();
-  }
-  const examples=['AJ752','KKJ75','AA883','777K2','87654','AQ942','QQQ88','9999J','98765','AKQJT'];
-  function practice(){
-    if(!hand.length)deal();
-    const currentRank=handName(hand);
-    const ranks=hands.map((name,i)=>{
-      const suits=[5,8,9].includes(i)?'00000':'01230';
-      const cards=[...examples[i]].map((r,j)=>`<b>${r==='T'?'10':r}<i class="suit${suits[j]}">${'♠♥♦♣'[suits[j]]}</i></b>`).join('');
-      return `<li class="pkScore ${currentRank===name?'won':''}">${name}<div class="pkFive">${cards}</div></li>`;
-    }).reverse().join('');
-    app.innerHTML=`<header class="sectionHead">${logo}</header><section class="practice">
-       <div class="pkHeading"><h1>Solo practice</h1><button class="pkGlass" data-home="tables">Tables</button></div>
-       <div class="pkStudio">
-        <div class="practiceLabel">${drawn?'Final hand':'Five-card draw'}</div>
-        <h2>${currentRank}</h2>
-        <div class="cards">${hand.map((id,i)=>{
-          const rank='23456789TJQKA'[id%13].replace('T','10'),suit=Math.floor(id/13);
-          return `<button data-card="${i}" style="--i:${i}" aria-label="${rank} of ${['spades','hearts','diamonds','clubs'][suit]}" aria-pressed="${held.has(i)}" ${drawn?'disabled':''}>${pokerTables.cardFace(id)}</button>`;
-        }).join('')}</div>
-        <p>${drawn?'Practice hands use no chips.':'Tap the cards you want to keep.'}</p>
-       </div>
-       <button class="deskAction" data-home="draw"></button>
-       <details><summary>Hand rankings</summary><ol>${ranks}</ol></details>
-    </section>`;
-    updateDraw();
-  }
-  function updateDraw(){
-    app.querySelector('[data-home="draw"]').textContent=drawn?'Deal again':held.size===5?'Keep all five':'Draw '+(5-held.size);
-  }
+  function poker(){pokerTables.open()}
   function resetHome(){
     market.reset();onlySaved=false;homeSearch='';originY=0;
     if(active!=='home')go('#/home');else {home();scrollTo(0,0)}
@@ -523,11 +484,6 @@ function createSections(){
     if(b.dataset.save){toggleSaved(b.previousElementSibling);return}
     if(b.dataset.open){go('#/gift/'+b.dataset.open);return}
     if(b.dataset.ask){answer=b.dataset.ask;concierge();return}
-    if(b.dataset.card!==undefined && !drawn){
-      const i=Number(b.dataset.card);
-      if(held.has(i))held.delete(i);else held.add(i);
-      b.setAttribute('aria-pressed',held.has(i));updateDraw();return;
-    }
     switch(b.dataset.home){
       case 'tables':poker();break;
       case 'favorite':
@@ -537,10 +493,6 @@ function createSections(){
       case 'collection':
         query='';searching=false;
         go('#/'+selectedGift.slug);break;
-      case 'draw':
-        if(drawn)deal();
-        else {hand=hand.map((card,i)=>held.has(i)?card:deck.pop());drawn=true;held.clear()}
-        practice();break;
       case 'saved':onlySaved=!onlySaved;homeSearch='';home();scrollTo(0,0);break;
       case 'all':resetHome();break;
       case 'gallery':
@@ -558,18 +510,4 @@ function createSections(){
       else if(active && active!=='home')go('#/home');
       return Boolean(active);
     }};
-}
-
-const hands=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
-function handName(cards){
-  const values=cards.map(n=>n%13).sort((a,b)=>a-b);
-  const counts=[...new Set(values)].map(n=>values.filter(x=>x===n).length).sort((a,b)=>b-a);
-  const flush=cards.every(n=>Math.floor(n/13)===Math.floor(cards[0]/13));
-  const straight=counts.length===5 && (values[4]-values[0]===4 || values.join()==='0,1,2,3,12');
-  if(flush && straight)return hands[values[0]===8?9:8];
-  if(counts[0]===4)return hands[7];
-  if(counts[0]===3 && counts[1]===2)return hands[6];
-  if(flush)return hands[5];
-  if(straight)return hands[4];
-  return hands[counts[0]===3?3:counts[1]===2?2:counts[0]===2?1:0];
 }

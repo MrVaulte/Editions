@@ -40,11 +40,11 @@ start=wallet(a)
 play(a,'create',400)
 play(a,'create',400,nonce=secrets.token_hex(16),fee=0)
 assert wallet(a)['balance']==start['balance']
-payment={'nonce':secrets.token_hex(16),'fee':1000,'stake':500}
+payment={'variant':'omaha','nonce':secrets.token_hex(16),'fee':1000,'stake':500}
 with ThreadPoolExecutor(2) as pool:
     room,duplicate=pool.map(lambda i:play(a,'create',**payment),range(2))
 assert room['code']==duplicate['code']
-play(a,'create',409,stake=500,fee=1000,nonce=secrets.token_hex(16))
+play(a,'create',409,variant='omaha',stake=500,fee=1000,nonce=secrets.token_hex(16))
 def verify_fee():
     after=wallet(a)
     assert after['balance']==start['balance']-1000
@@ -58,7 +58,7 @@ def act(user,action,status=200,**args):return play(user,action,status,code=code,
 play(a,'join',409,code='emerald')
 users=[a,b,c,d,e,f]
 def total():return sum(wallet(p)['chips'] for p in users)
-def ready(p,hand,flag=True,status=200):return act(p,'deal',status,hand=hand,stake=500,commission=5,ready=flag,unit='chips')
+def ready(p,hand,flag=True,status=200):return act(p,'deal',status,variant='omaha',hand=hand,stake=500,commission=5,ready=flag,unit='chips')
 with ThreadPoolExecutor(6) as pool:
     list(pool.map(lambda p:act(p,'join'),users[1:]))
     act(g,'join',409)
@@ -74,52 +74,65 @@ with ThreadPoolExecutor(6) as pool:
     list(pool.map(lambda p:ready(p,version),users[:-1]))
     assert total()==before and play(b)['phase']=='waiting'
     t=ready(f,version)
-    assert t['pot']==3000 and t['cut']==150 and t['phase']=='draw'
+
+    assert t['pot']==15 and t['phase']=='bet' and t['variant']=='omaha'
     assert total()==before-3000
     ready(f,version,status=409)
-    hand=t['hand']
     act(a,'leave',409)
     views=[play(x) for x in users]
-    assert all(v['hand']==hand and sum('cards' in p for p in v['players'])==1 for v in views)
+    assert all(sum('cards' in p for p in v['players'])==1 for v in views)
     initial=[next(p['cards'] for p in v['players'] if p['mine']) for v in views]
-    assert len(set(sum(initial,[])))==30
-    for invalid in [32,0,1,-1]:act(b,'draw',400,hand=hand,hold=invalid)
-    act(g,'draw',409,hand=hand,hold=31)
-    act(a,'draw',hand=hand,hold=3)
-    act(a,'draw',409,hand=hand,hold=31)
-    assert 'cards' not in play(b)['players'][0]
-    list(pool.map(lambda p:act(p,'draw',hand=hand,hold=3),users[1:]))
-    result=play(a)
-    assert result['phase']=='result' and any(p['winner'] for p in result['players'])
-    assert sum(p['payout'] for p in result['players'])==2850
-    final=[p['cards'] for p in result['players']]
-    assert len(set(sum(final,[])))==30
-    assert len(set(sum(initial+final,[])))==48
-    assert total()==before-150
+    assert len(set(sum(initial,[])))==24
+    byseat={next(p['seat'] for p in v['players'] if p['mine']):u for v,u in zip(views,users)}
+    def move(t,action,to=0,status=200,who=None):
+        return act(who or byseat[t['next']],'act',status,hand=t['hand'],turn=t['turn'],move=action,to=to)
+    move(t,'raise',36,400)
+    move(t,'raise',19,400)
+    move(t,'check',status=400)
+    move(t,'call',status=409,who=byseat[0])
+    first=t
+    t=move(first,'raise',35)
+    move(first,'raise',35,409)
+    t=move(t,'fold')
+    for _ in range(4):t=move(t,'call')
+    assert len(t['board'])==3 and t['pot']==175
+    for street in ['Flop','Turn','River']:
+        assert t['street']==street
+        for _ in range(5):t=move(t,'check')
+    assert t['phase']=='result' and t['cut']==8 and len(t['board'])==5
+    assert len(set(sum(initial,[])+t['board']))==29
+    assert sum(p['payout'] for p in t['players'])==167
+    assert all('cards' not in p for p in t['players'] if p['folded'])
+    assert total()==before-8
     for u in users:
-        w=wallet(u)
-        assert w['turnover']==0
-        assert [x['cost'] for x in w['events'] if x['kind']=='chipstake']==[500]
-        assert sum(x['cost'] for x in w['events'] if x['kind']=='chipwin')==next(p['payout'] for p in play(u)['players'] if p['mine'])
-    assert ready(a,hand)['phase']=='result'
-    list(pool.map(lambda p:ready(p,hand),users[1:]))
-    hand2=play(b)['hand']
-    assert hand2!=hand
-    act(a,'draw',409,hand=hand,hold=3)
-    list(pool.map(lambda p:act(p,'draw',hand=hand2,hold=31),users))
-    assert total()==before-300
+        assert wallet(u)['turnover']==0
+        ready(u,t['hand'])
+    rematch=play(a)
+    assert rematch['dealer']==1 and rematch['hand']!=t['hand']
+    for _ in range(5):rematch=move(rematch,'fold')
+    assert rematch['phase']=='result' and rematch['pot']==10
     for user in users:act(user,'leave')
     act(g,'join',404)
     play(g,'join',code='garnet')
     assert play(b)['tables'][1]['count']==1
     play(b,'join',code='garnet')
-    play(g,'leave',code='garnet')
-    assert play(b)['players'][0]['mine']
-    play(b,'leave',code='garnet')
+    for u in [g,b]:
+        t=play(u,'deal',code='garnet',variant='holdem',unit='chips',commission=5,stake=500,ready=True,hand=play(u)['hand'])
+    assert t['variant']=='holdem'
+    first=play(g)
+    assert first['limits']['max']==500
+    play(g,'act',code='garnet',hand=t['hand'],turn=t['turn'],move='raise',to=500)
+    def call(_):
+        try:return play(b,'act',code='garnet',hand=t['hand'],turn=2,move='call')['phase']
+        except AssertionError as e:
+            assert e.args[0][0]==409
+            return 'stale'
+    assert sorted(pool.map(call,range(2)))==['result','stale']
+    result=play(b)
+    assert len(result['board'])==5 and result['cut']==50
+    assert all(len(p['cards'])==2 for p in result['players'])
+    assert wallet(g)['chips']+total()==before-8+2500-50
+    for u in [g,b]:play(u,'leave',code='garnet')
 play(a,'create',409,**payment)
-assert total()==before-300 and wallet(g)['balance']==start['balance']
-print('PASS six seats, fee, replay, privacy, simultaneous draws, 48 unique cards, commission and rematch')
-
 verify_fee()
-assert wallet(a)['chips']>=1500
-print('PASS separate chip balance, idempotent funding, rejects insufficient and legacy GRAM deals')
+print('PASS six-player PLO, NLHE all-in, duplicate actions, privacy, balances and fees')

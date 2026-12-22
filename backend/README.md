@@ -26,21 +26,23 @@ Turnover totals completed purchases and sales for the current market account ove
 
 ## Multiplayer poker
 
-Public stakes are 100, 500 and 1,000 play chips. A private host chooses the same stakes and pays 10 simulated GRAM once for an eight-character invite code. Joining and solo practice are free. The interface displays the outlined GRAM mark before the creation fee. The simulation has no cash value, real payments, blockchain transfers or prizes.
+Select no-limit Texas Hold’em or four-card pot-limit Omaha High before joining a public table, starting practice or creating a private game. Each game has its own public tables with starting stacks of 100, 500 and 1,000 play chips. A private host chooses from those stacks and pays 10 simulated GRAM once for an eight-character invite code. Joining and solo practice are free. The interface displays the outlined GRAM mark before the creation fee. The simulation has no cash value, real payments, blockchain transfers or prizes.
 
 Each account starts with zero chips. Add chips converts 1 simulated GRAM into 100 chips, so one hundredth buys one chip. The server sums signed chip events separately from the GRAM balance. Conversion is one-way. An unlisted gift can be exchanged for chips at the lowest positive Editions listing for its collection, excluding the account’s own listings. With no other listing, the sheet identifies the fallback as the catalog floor, the lowest starting price in that collection. This is an internal price. The server rechecks ownership, revision, listing status and price in the same transaction that credits chips and returns the gift to the market at the quote. Each submission has a unique receipt.
 
-Tables seat two to six people. Each player confirms the stake each hand. Any change in seats resets confirmations. The last confirmation debits all seats and starts a 45-second draw. Players tap cards to hold, then draw once. At six seats they must hold at least two cards so a single deck always suffices. At timeout the original cards stand for players who did not draw. A hand in progress cannot be abandoned by leaving the tab.
+Tables seat two to six people. Each player confirms a fresh 50-big-blind stack for each hand. A change in seats resets confirmations. The last confirmation reserves equal stacks, rotates the dealer and posts the blinds. Heads-up, the dealer posts the small blind and acts first before the flop. Omaha uses exactly two hole cards and three board cards. Hold’em uses the best five out of seven. Practice runs the same rules against one local computer opponent without a wallet or time limit.
 
-At showdown the best hand wins the pot less 5% commission. Winners split ties, with any remaining chips awarded in seating order. Fees, stakes and net payouts appear in Activity and do not count as gift turnover. The browser shows actual participant hands only at showdown. The Worker shuffles using Web Crypto and scores hands, with D1 storing a versioned snapshot in ed_poker. Charges for table creation use a unique receipt. Posting all stakes or paying the winners requires swapping the matching revision in a D1 transaction. Hands already in progress at the chip upgrade settle in their original currency. New hands require explicit chip confirmation. No timed-out pot depends on a specific browser remaining open. The next poker request, market sync or login resolves due hands.
+Players can fold, check, call or raise. Raises specify the total bet on that street. Omaha limits raises to the pot after calling. Each turn allows 45 seconds. At timeout the server checks when possible and otherwise folds. All-ins run out the board when no decisions remain. Equal starting stacks mean a caller always covers the entire bet.
 
-Seats use the browser session. The lobby polls every 5.5 seconds and an open table every 1.8 seconds while visible. A seat expires 90 seconds after its last server heartbeat, which updates about every 25 seconds while active. Returning to Poker with the same browser session restores an active seat. Empty rooms close on leave. Expired rooms are removed on later joins.
+The server returns uncalled bets and unspent chips. It deducts 5% of the contested pot rounded down to whole chips. Winners split ties, with odd chips awarded clockwise from the dealer’s left. Activity shows buy-ins and total returns separately from gift turnover. Opponents’ folded cards and uncontested winners’ cards stay private. Participants retain their last result when someone leaves. The Worker shuffles using Web Crypto and scores hands with poker-rules.js. D1 stores versioned snapshots in ed_poker. Only the transaction that changes a matching revision can reserve or return chips. Private table fees have unique receipts.
+
+The lobby polls every 5.5 seconds, a waiting table every 1.8 seconds and an active hand every 1.1 seconds while visible. A waiting seat expires after 90 seconds without a heartbeat. Live hands stay reserved until settlement. The next poker request, market sync or login resolves overdue turns. Empty rooms close on leave.
 
 ### Connection recovery
 
 An interrupted chip conversion or private table fee leaves an account-scoped receipt reference in session storage. The status check sends only its nonce. A D1 batch reads the existing receipt or marks the nonce canceled before returning a negative answer. A delayed original request cannot charge after cancellation. The check never resubmits an order. If session storage is unavailable, the reference lasts only until the document closes.
 
-Poker backs off on connection errors and checks again when the network returns. The server clock continues during outages. The client remembers the selected card positions for the current hand in session storage. It applies the selection only to the same open draw and clears it after submission. Reconnection cannot extend the 45-second deadline.
+Poker backs off on connection errors and checks again when the network returns. The server clock continues during outages. Returning to Poker with the same browser session restores the hand and its current turn. Every betting action includes a hand ID and turn number, so duplicate actions cannot advance the game twice.
 
 ## Local verification
 
@@ -57,7 +59,7 @@ cd preview
 python3 ../backend/test_ledger.py
 python3 ../backend/test_ui.py
 python3 ../backend/test_poker.py
-node ../backend/test_poker_rank.cjs _worker.js
+node ../backend/test_poker_rank.cjs
 python3 ../backend/test_poker_ui.py
 python3 ../backend/test_poker_receipts.py
 python3 ../backend/test_reconnect_ui.py

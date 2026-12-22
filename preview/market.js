@@ -458,17 +458,17 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       <div class="receipt">${line('Added','+'+chipAmount(order.cost)) }${line('Chip balance',chipValue())}</div>${action('close','Done')}`);
   }
 
-  function reviewTable(fee,confirm){
+  function reviewTable(fee,variant,confirm){
     if(receipt)return paymentStatus();
     if(!shared){panel('table','Private table','<p class="tradeNote">Reopen Editions to connect to multiplayer.</p>');return}
     const left=balance-fee;
     panel('table','Private table',`<div class="receipt">
-      ${line('Creation fee',unit(fee))}${line('Available',privateView?'••••••':unit(balance))}
+      ${line('Game',variant==='omaha'?'Pot-limit Omaha':'No-limit Hold’em')}${line('Creation fee',unit(fee))}${line('Available',privateView?'••••••':unit(balance))}
       ${line(left>=0?'Balance after creation':'Additional funds needed',privateView?'••••••':unit(Math.abs(left)))}</div>
-      <fieldset class="pkStakes"><legend>Stake per player · chips</legend>
+      <fieldset class="pkStakes"><legend>Starting stack · chips per player</legend>
         ${[100,500,1000].map(v=>`<label><input type="radio" name="stake" value="${v}" ${v===100?'checked':''}><span>${chipText(v)}</span></label>`).join('')}
       </fieldset>
-      <p class="tradeNote">The host pays once to create the table. Everyone confirms the stake each hand. A 5% commission comes out of the pot. Play only.</p>
+      <p class="tradeNote">Pay once to create the table. Each hand starts with equal stacks. Unused chips return to your balance. The pot carries a 5% fee. Play chips only.</p>
       ${left<0?action('credit','Add funds'):action('createTable','Create Table '+unit(fee))}`);
     const create=sheet.querySelector('[data-market=createTable]');
     if(create)create.onclick=()=>{create.disabled=true;const stake=Number(sheet.querySelector('[name=stake]:checked').value);sheet.close();confirm(stake)};
@@ -481,7 +481,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   function activity(){
     const transactions=entries.slice().reverse().map(e=>{
       const x=feed.get(e.key);
-      const note=({chipload:'GRAM to chips',chipgift:'Gift to chips',chipstake:'Poker stake',chipwin:'Poker payout',ante:'Poker stake',payout:'Poker payout',table:'Private poker table',credit:'Added GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
+      const note=({chipload:'GRAM to chips',chipgift:'Gift to chips',chipstake:'Poker buy-in',chipwin:'Poker return',ante:'Poker stake',payout:'Poker payout',table:'Private poker table',credit:'Added GRAM',buy:'Purchased',sell:'Sold',list:'Listed',remove:'Unlisted'})[e.kind];
       const when=new Date(e.time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
       const symbol=['table','ante','payout','chipload','chipstake','chipwin'].includes(e.kind)?icon('poker',22):e.kind==='credit'?icon('add',22):art(x);
       const value=e.kind.startsWith('chip')&&e.kind!=='chipload'?

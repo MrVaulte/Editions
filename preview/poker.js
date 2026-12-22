@@ -1,5 +1,5 @@
 'use strict';
-function createPoker(solo,market){
+function createPoker(market){
   const fee=1000;
   const gramSign='<svg width="16" height="16" aria-hidden="true"><use href="#gramMark"/></svg>';
   const tables={emerald:'Emerald',garnet:'Garnet',amethyst:'Amethyst'};
@@ -7,25 +7,15 @@ function createPoker(solo,market){
   const num=n=>n.toLocaleString('en-US').replaceAll(',',"'");
   const glyphs='♠♥♦♣';
   const face=n=>'23456789TJQKA'[n%13].replace('T','10');
-  let root,timer,ticker,sequence=0,table=null,last='',hold=0,hand='',busy=false,deadline=0;
+  let root,timer,ticker,sequence=0,table=null,last='',busy=false,deadline=0;
   let failures=0;
-  const selectionKey='editions.poker.selection.v1';
-  function remember(){
-    try{sessionStorage.setItem(selectionKey,JSON.stringify({hand,hold}))}catch{}
-  }
-  function restore(t){
-    hand=t?.hand||'';hold=0;
-    try{
-      const saved=JSON.parse(sessionStorage.getItem(selectionKey));
-      if(t?.phase==='draw'&&!t.players.find(p=>p.mine).done){
-        if(saved?.hand===hand&&Number.isInteger(saved.hold)&&saved.hold>=0&&saved.hold<=31)hold=saved.hold;
-      }else sessionStorage.removeItem(selectionKey);
-    }catch{}
-  }
+  const rules=globalThis.EditionRules;
+  const stone=code=>code.replace(/^omaha-/,'');
+  let variant='holdem',practice=null,roomsData=[];
   let joinOpen=false,notice;
   function stop(){
     ++sequence;clearTimeout(timer);clearInterval(ticker);clearTimeout(notice);
-    root=null;busy=false;
+    root=null;busy=false;practice=null;
   }
   function open(){
     stop();
@@ -37,7 +27,7 @@ function createPoker(solo,market){
       if(failures){request();return}
       request('join',{code:e.target.elements.code.value.trim().toUpperCase()});
     };
-    failures=0;joinOpen=false;last='';table=null;hand='';hold=0;
+    failures=0;joinOpen=false;last='';table=null;roomsData=[];
     render({});
     ticker=setInterval(countdown,500);
     request();
@@ -56,11 +46,7 @@ function createPoker(solo,market){
     clock.textContent=label;
     clock.classList.toggle('urgent',left<=10);
     root.querySelector('.pkTime i').style.transform='scaleX('+Math.min(1,left/45)+')';
-    const draw=root.querySelector('[data-pk=draw]');
-    if(!table.players.find(p=>p.mine).done){
-      draw.disabled=!left||(table.players.length===6&&drawCount()>3);
-      draw.textContent=!left?'Waiting for results…':drawLabel(table.players.length===6);
-    }
+    if(!left)for(const b of root.querySelectorAll('.pkActions button'))b.disabled=true;
   }
   function connection(message=''){
     if(!message&&!failures)return;
@@ -70,13 +56,13 @@ function createPoker(solo,market){
     if(label.textContent!==message)label.textContent=message;
     root.toggleAttribute('data-offline',!!message);
     if(!message)failures=0;
-    for(const node of root.querySelectorAll('[data-pk=create],[data-pk=fund],[data-pk=deal],[data-pk=draw],[data-pk=join],[data-pk=leave]')){
+    for(const node of root.querySelectorAll('[data-pk=create],[data-pk=fund],[data-pk=deal],.pkActions button,[data-pk=join],[data-pk=leave]')){
       if(message)node.setAttribute('aria-disabled','true');
       else node.removeAttribute('aria-disabled');
     }
   }
   async function request(action='sync',params={}){
-    if(!root||busy)return;
+    if(!root||busy||practice)return;
     const seq=++sequence,write=action!=='sync',creating=action==='create';
     clearTimeout(timer);
     if(write){busy=true;root.setAttribute('aria-busy','true');note('')}
@@ -123,13 +109,13 @@ function createPoker(solo,market){
         busy=false;root.removeAttribute('aria-busy');
         if(retry.disabled){retry.disabled=false;retry.textContent='Retry'}
         const wait=failures?Math.min(12000,1000*2**Math.min(4,failures-1)):
-          action==='leave'||(write&&!table)?100:table?1800:5500;
+          action==='leave'||(write&&!table)?100:table?.phase==='bet'?1100:table?1800:5500;
         if(!document.hidden&&(!joinOpen||failures))timer=setTimeout(()=>request(),wait);
       }
     }
   }
   function resume(){
-    if(!root)return;
+    if(!root||practice)return;
     clearTimeout(timer);
     if(!document.hidden&&(!joinOpen||failures)){countdown();request()}
   }
@@ -216,8 +202,8 @@ function createPoker(solo,market){
   const roomState=t=>t.playing?'In play':t.count===6?'Full':t.count+' / 6 seated';
   function rooms(list){
     return list?.map(t=>{
-      return `<button type="button" class="pkRow" data-pk="join" data-room="${t.code}" ${t.playing||t.count===6?'disabled':''}>
-        ${stones[t.code]}<span class="pkRoomName">${tables[t.code]}<small>${roomState(t)}</small></span>
+      return `<button type="button" class="pkRow" data-pk="join" data-room="${stone(t.code)}" data-code="${t.code}" ${t.playing||t.count===6?'disabled':''}>
+        ${stones[stone(t.code)]}<span class="pkRoomName">${tables[stone(t.code)]}<small>${roomState(t)}</small></span>
         <span class="pkStatus"><i class="pkToken"></i>${num(t.stake)}<span class="pkSr"> chips</span></span></button>`;
     }).join('');
   }
@@ -226,23 +212,20 @@ function createPoker(solo,market){
       <div class="pkHero">${walletArt}<div class="pkBankTitle">Chip balance</div>
       <strong data-chips>${market.chipValue()}</strong>
       ${button('fund',icon('add',18)+' Add chips','pkAdd')}</div>
-      <div class="pkHeading"><h2>Public tables</h2><small>5% commission</small></div>
+      <div class="pkModes" role="group" aria-label="Game">
+        ${button('holdem','Texas Hold’em','',`aria-pressed="${variant==='holdem'}"`)}
+        ${button('omaha','Omaha','',`aria-pressed="${variant==='omaha'}"`)}
+      </div>
+      <div class="pkHeading"><h2>Public tables</h2><small class="pkLimit">${variant==='omaha'?'Pot-limit':'No-limit'} · 5% fee</small></div>
       <div class="pkRooms">${rooms(list)||'<div class="pkLoading">Finding tables…</div>'}</div>
       <div class="pkHeading"><h2>Private table</h2></div>
       <div class="pkPair">${button('create','Create Table <span class="pkPrice">'+gramSign+' 10</span>','pkPrimary','aria-label="Create Table for 10 GRAM"')}${button('code','Join by code')}</div>
       <form class="pkJoin" hidden>
         <input name="code" placeholder="Table code" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" minlength="8" required>
         <button class="pkPrimary">Join</button>${button('cancel',icon('close',18),'pkCancel','aria-label="Cancel"')}
-      </form><p class="pkFoot">Five-card draw · <span class="pkRate" aria-label="1 GRAM equals 100 chips">${gramSign} 1 = 100 chips</span> · Play only</p>`;
+      </form><p class="pkFoot"><span class="pkRate" aria-label="1 GRAM equals 100 chips">${gramSign} 1 = 100 chips</span> · Play only</p>`;
   }
 
-  function seat(p,pos,phase){
-    if(!p)return `<span class="pkSeat pos${pos} pkEmpty" aria-label="Open seat">+</span>`;
-    const checked=phase==='draw'?p.done:p.ready;
-    return `<div class="pkSeat pos${pos} ${p.mine?'mySeat':''} ${checked?'isReady':''}">
-      <div class="pkCoin suit${p.seat}">${['♠','♥','♦','♣','★','☾'][p.seat]}${checked?icon('check',16):''}</div>
-      <div class="pkTag">${p.mine?'You':suits[p.seat]} · ${p.wins}</div></div>`;
-  }
   const pips=[spade,'M0 26L-21 5C-40-14-17-40 0-19C17-40 40-14 21 5Z',
     'M0-30L22 0 0 30-22 0Z',
     'M-4 14C-24 34-41-6-13-7C-27-36 27-36 13-7C41-6 24 34 4 14Q4 22 11 28H-11Q-4 22-4 14Z'];
@@ -252,62 +235,123 @@ function createPoker(solo,market){
       <b>${face(n)}</b><svg viewBox="-32 -32 64 64"><path fill="currentColor" d="${pips[suit]}"/></svg>
       <b>${face(n)}</b></span><small></small>`;
   }
-  function card(n,i,locked){
-    const suit=Math.floor(n/13);
-    return button('hold',cardFace(n),'',`data-index="${i}" style="--i:${i}" aria-label="${face(n)} of ${suits[suit]}s" aria-pressed="${!locked&&!!(hold&(1<<i))}" ${locked?'disabled':''}`);
+  function seat(p,pos,t){
+    if(!p)return `<span class="pkSeat pos${pos} pkEmpty" aria-label="Open seat">+</span>`;
+    const playing=t.phase==='bet',turn=playing&&p.seat===t.next;
+    const label=playing?(p.folded?'Fold':!p.stack?'All in':p.label):'';
+    const detail=playing?[label,p.bet?num(p.bet):''].filter(Boolean).join(' '):'';
+    return `<div class="pkSeat pos${pos} ${p.mine?'mySeat':''} ${turn?'acting':''} ${p.folded?'mucked':''} ${p.ready?'isReady':''}">
+      <div class="pkCoin suit${p.seat}">${['♠','♥','♦','♣','★','☾'][p.seat]}${p.ready?icon('check',16):''}
+        ${playing&&p.seat===t.dealer?'<b class="pkDealer" aria-label="Dealer">D</b>':''}</div>
+      <div class="pkTag">${p.mine?'You':suits[p.seat]}${playing?' · '+num(p.stack):''}</div>
+      ${detail?`<small>${detail}</small>`:''}</div>`;
   }
-  function drawCount(){return [1,2,4,8,16].filter(bit=>!(hold&bit)).length}
-  function drawLabel(six){
-    const count=drawCount();
-    if(six && count>3)return 'Hold at least two';
-    return count?'Draw '+count:'Keep all five';
+  function mini(cards,slots=cards.length,best=[]){
+    return `<div class="pkFive">${Array.from({length:slots},(_,i)=>{
+      const c=cards[i];
+      if(c===undefined)return '<b class="pkBlank"></b>';
+      return `<b class="${best.includes(c)?'best':''}">${face(c)}<i class="suit${Math.floor(c/13)}">${glyphs[Math.floor(c/13)]}</i></b>`;
+    }).join('')}</div>`;
+  }
+  function controls(t){
+    const l=t.limits;
+    if(!l)return '';
+    const bet=l.high?'Raise':'Bet',me=t.players.find(p=>p.mine);
+    return `<div class="pkActions">
+      ${button('fold','Fold','pkFold')}
+      ${l.call?button('call','Call '+num(l.call),'pkCall'):button('check','Check','pkCall')}
+      ${l.canRaise?button('size',bet,'pkRaise'):''}
+      </div>
+      ${l.canRaise?`<div class="pkSizing" hidden>
+        <div class="pkScale">${button('min','Min','')}<input type="range" min="${l.min}" max="${l.max}" value="${l.min}" aria-label="${bet} to">
+        ${button('max',l.max===me.stack+me.bet?'All in':'Pot','')}</div>
+        <div class="pkActions">${button('back','Cancel','pkFold')}${button('raise',bet+' to '+num(l.min),'pkCall')}</div>
+      </div>`:''}`;
+  }
+  function rankings(current){
+    const examples=['AJ752','KKJ75','AA883','777K2','87654','AQ942','QQQ88','9999J','98765','AKQJT'];
+    return `<details class="pkRanks"><summary>Hand rankings</summary>${rules.handNames.map((name,i)=>{
+      const cards=[...examples[i]].map((r,j)=>'23456789TJQKA'.indexOf(r)+([5,8,9].includes(i)?0:13*(j%4)));
+      return `<div class="pkScore ${current===name?'won':''}">${name}${mini(cards)}</div>`;
+    }).reverse().join('')}</details>`;
   }
   function game(t){
     const me=t.players.find(p=>p.mine),n=t.players.length;
-    const others=t.players.filter(p=>!p.mine);
-    const drawing=t.phase==='draw',done=t.phase==='result'&&!!me.cards,privateRoom=!tables[t.code];
-    const canDraw=drawing&&!me.done,six=n===6;
-    const winners=t.players.filter(p=>p.winner);
-    const outcome=winners.length>1?'Split win':!winners.length?'Hand over':winners[0].mine?'You win':suits[winners[0].seat]+' wins';
-    const title=drawing?(me.done?'Draw locked':'Your draw'):done?outcome:n>=2?'Ready to play':'Waiting for players';
-    const pot=drawing||done?t.pot:t.stake*n;
-    const cut=drawing||done?t.cut:pot*t.commission/100;
-    const sub=drawing?`${t.players.filter(p=>p.done).length} / ${n} drawn · <b class="pkClock"></b><i class="pkTime" aria-hidden="true"><i></i></i>`:
-      done?winners[0]?.rank||'Showdown':`${n} / 6 seated`;
-    const result=done?`<div class="pkResults">${t.players.filter(p=>p.cards).sort((a,b)=>Number(b.winner)-Number(a.winner)).map(p=>`
-      <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}${p.winner?' +'+num(p.payout):''}<small>${p.rank}</small></div>
-      <div class="pkFive">${p.cards.map(c=>`<b>${face(c)}<i class="suit${Math.floor(c/13)}">${glyphs[Math.floor(c/13)]}</i></b>`).join('')}</div></div>`).join('')}</div>`:'';
-    const hint=n<2?(privateRoom?'Tap the code to share it with friends.':'At least two players must be ready to start.'):
+    const playing=t.phase==='bet',done=t.phase==='result'&&!!me.cards,room=stone(t.code);
+    const results=t.results||[],winner=results.find(p=>p.winner);
+    const outcome=!winner?'Hand over':results.filter(p=>p.winner).length>1?'Split pot':winner.mine?'You win':suits[winner?.seat]+' wins';
+    const blind=rules.bigBlind(t.stake);
+    const mode=t.variant==='omaha'?'Pot-limit Omaha':'No-limit Hold’em';
+    const label=t.variant==='omaha'?'Use exactly 2 hole cards and 3 board cards.':'Use the best 5 of your 7 cards.';
+    const result=done?`<div class="pkResults">${results.slice().sort((a,b)=>Number(b.winner)-Number(a.winner)).map(p=>`
+      <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}${p.winner?' +'+num(p.payout):''}<small>${p.folded?'Folded':t.street==='Uncontested'?'Uncontested':p.rank}</small></div>
+      ${p.cards?mini(p.cards,p.cards.length,p.best):p.mine&&me.cards?mini(me.cards):''}</div>`).join('')}</div>
+      <div class="pkMoney"><span>Pot<b>${num(t.pot)}</b></span><span>Commission<b>${num(t.cut)}</b></span><span>Payout<b>${num(t.pot-t.cut)}</b></span></div>`:'';
+    const hint=n<2?(done?'Waiting for another player.':tables[room]?'At least two players must be ready to start.':'Tap the code to share it with friends.'):
       t.players.filter(p=>p.ready).length+' / '+n+' ready · All players must confirm';
-    const blocks=six && drawCount()>3;
-    return `<div class="pkGame" data-phase="${done?'result':drawing?'draw':'waiting'}" data-room="${t.code}">
-      <div class="pkHeading"><h1>${tables[t.code]||'Private table'}</h1>
-        ${button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',15),'pkBank','aria-label="Add chips"')}${drawing?`<span class="pkRound">Hand ${t.round}</span>`:button('leave','Leave','pkLeave')}</div>
-      <div class="pkMeta">${privateRoom?button('copy',t.code+' '+icon('copy',15),'pkCopy'):'Five-card draw'}<span>${num(t.stake)} chips · ${t.commission}% fee</span></div>
+    const order=[2,1,3,5,4];
+    const slots={2:[1],3:[2,3],4:[2,1,3],5:[4,2,3,5],6:[4,2,1,3,5]}[n]||[];
+    const rotated=[...t.players].sort((a,b)=>(a.seat-me.seat+6)%6-(b.seat-me.seat+6)%6).slice(1);
+    const timer=practice?'':' · <b class="pkClock"></b><i class="pkTime" aria-hidden="true"><i></i></i>';
+    const turn=t.limits?'Your turn':suits[t.next]+' to act';
+    return `<div class="pkGame" data-phase="${done?'result':playing?'bet':'waiting'}" data-room="${room}">
+      <div class="pkHeading"><h1>${practice?'Solo practice':tables[room]||'Private table'}</h1>
+        ${practice?button('exit','Tables','pkLeave'):playing?`<span class="pkRound">Hand ${t.round}</span>`:
+        button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',15),'pkBank','aria-label="Add chips"')+button('leave','Leave','pkLeave')}</div>
+      <div class="pkMeta">${practice||tables[room]?mode:button('copy',t.code+' '+icon('copy',15),'pkCopy')}
+      <span>${practice||tables[room]?'Blinds':mode} · ${blind/2}/${blind}</span></div>
       <div class="pkArena"><div class="pkFelt"></div>
-        ${[1,2,3,4,5].map((pos,i)=>seat(others[i],pos,t.phase)).join('')}${seat(me,0,t.phase)}
+        ${order.map(pos=>seat(rotated[slots.indexOf(pos)],pos,t)).join('')}${seat(me,0,t)}
         <div class="pkCenter">
-          ${n===1?`<div class="pkEmblem" aria-hidden="true">${stones[t.code]||staticMark.outerHTML}</div>`:''}
-          ${n>1?`<div class="pkPot"><i aria-hidden="true"></i>Pot ${num(pot)}</div>`:''}
-          <strong>${title}</strong><span>${sub}</span></div>
+          ${playing?`<div class="pkPot"><i></i>Pot ${num(t.pot)}</div>${mini(t.board,5)}<strong>${t.street}</strong>`:
+          done?`<strong>${outcome}</strong>${t.board.length?mini(t.board,t.board.length,winner?.best):''}`:
+          `<div class="pkEmblem" aria-hidden="true">${stones[room]||staticMark.outerHTML}</div>
+          <strong>${n>=2?'Ready to play':'Waiting for players'}</strong><span>${n} / 6 seated</span>`}
+        </div>
       </div>
-      ${drawing?`<div class="cards pkCards">${me.cards.map((n,i)=>card(n,i,!canDraw)).join('')}</div>
-        <div class="pkHand">${me.rank}</div>
-        <p class="pkHint">${canDraw?'Tap to hold. At zero, you keep all five.':'Waiting for the other players.'}</p>
-        ${button('draw',canDraw?drawLabel(six):'Draw locked','pkPrimary',canDraw&&!blocks?'':'disabled')}`:
+      ${playing?`<div class="pkCards">${me.cards.map((id,i)=>`<div class="pkHole" aria-label="${face(id)} of ${suits[Math.floor(id/13)]}s" style="--i:${i}">${cardFace(id)}</div>`).join('')}</div>
+        <div class="pkTurn" role="status">${me.folded?'Folded':me.rank||mode} · <strong>${turn}</strong>${timer}</div>
+        ${controls(t)}`:
         `${result}
-        ${n>1?`<div class="pkMoney"><span>Pot<b>${num(pot)}</b></span><span>Commission<b>${num(cut)}</b></span><span>Payout<b>${num(pot-cut)}</b></span></div>`:''}
-        <p class="pkHint">${hint}</p>
-        ${button('deal',me.ready?'Cancel ready':(done?'Play again':'Play')+' · '+num(t.stake)+' chips',me.ready?'pkGlass':'pkPrimary',n>=2?'':'disabled')}`}
-      <p class="pkFoot">Play chips · No cash value</p>
+        ${!done?`<div class="pkMoney"><span>Stack<b>${num(t.stake)}</b></span><span>Blinds<b>${blind/2} / ${blind}</b></span><span>Commission<b>${t.commission}%</b></span></div>`:''}
+        ${practice?button('again','Deal again','pkPrimary'):`<p class="pkHint">${hint}</p>
+        ${button('deal',me.ready?'Cancel ready':'Play','pkPrimary',n>=2?'':'disabled')}`}`}
+      <p class="pkFoot">${label} ${practice?'Practice only.':'Play chips only.'}</p>
+      ${practice?rankings(me.rank):''}
     </div>`;
   }
-
+  // Local practice uses the same betting and hand rules, without a wallet.
+  function practiceTurn(){
+    const t=practice;
+    render({table:rules.view(t,0,0)});
+    if(t.phase!=='bet'||!t.next)return;
+    timer=setTimeout(()=>{
+      if(practice!==t)return;
+      const bot=t.players[1],v=rules.view(t,1,0),l=v.limits;
+      const rank=v.players[1].rank;
+      const bold=rank&&rank!=='High card';
+      const raise=!bot.acted&&l.canRaise&&Math.random()<(bold ? .5 : .2);
+      const fold=l.call>t.pot*.3&&!bold&&Math.random()<.5;
+      const move=fold?'fold':raise?'raise':l.call?'call':'check';
+      rules.act(t,bot,move,Math.min(l.max,l.min+Math.floor(t.pot/3)),0);
+      practiceTurn();
+    },720);
+  }
+  function dealPractice(){
+    practice??={variant,stake:500,code:'solo',round:0,players:[0,1].map(seat=>({seat,actor:seat,wins:0}))};
+    rules.begin(practice,0);
+    practiceTurn();
+  }
   function render(data){
     const t=data.table;
+    if(data.tables){
+      roomsData=data.tables;
+      data={tables:roomsData.filter(r=>r.variant===variant)};
+    }
     if(t){
+      variant=t.variant;
       const updated=Date.now()+(t.deadline-t.time)*1000;
-      deadline=table?.phase==='draw'&&table.hand===t.hand?Math.min(deadline,updated):updated;
+      deadline=table?.phase==='bet'&&table.hand===t.hand&&table.turn===t.turn?Math.min(deadline,updated):updated;
     }
     const key=JSON.stringify(t?{...t,time:0}:data);
     if(key===last){countdown();return}
@@ -315,7 +359,7 @@ function createPoker(solo,market){
       // Keep the balance artwork and focused controls in place during polling.
       const grid=root.querySelector('.pkRooms');
       const rows=grid.querySelectorAll('.pkRow');
-      if(rows.length!==data.tables.length||data.tables.some((r,i)=>rows[i].dataset.room!==r.code)){
+      if(rows.length!==data.tables.length||data.tables.some((r,i)=>rows[i].dataset.code!==r.code)){
         grid.innerHTML=rooms(data.tables);
       }else{
         data.tables.forEach((room,i)=>{
@@ -326,19 +370,12 @@ function createPoker(solo,market){
       }
       last=key;return;
     }
-    if(t&&(t.hand!==hand||t.phase!=='draw'||t.players.find(p=>p.mine).done))restore(t);
-    if(!t&&data.tables&&hand)restore(null);
     if(Boolean(table)!==Boolean(t)||table?.phase!==t?.phase)scrollTo(0,0);
-    if(t?.phase==='draw' && table?.phase==='draw' && t.hand===table.hand &&
-        t.players.find(p=>p.mine).done===table.players.find(p=>p.mine).done){
-      // Another seat changed. Keep the current hand in place, including keyboard focus.
-      const frame=document.createElement('div');
-      frame.innerHTML=game(t);
-      root.querySelector('.pkArena').replaceWith(frame.querySelector('.pkArena'));
-      last=key;table=t;countdown();return;
-    }
+    const keepCards=t?.phase==='bet'&&table?.phase==='bet'&&table.hand===t.hand;
+    const cards=keepCards&&root.querySelector('.pkCards');
     table=t;last=key;
     root.querySelector('.pkBody').innerHTML=t?game(t):lobby(data.tables);
+    if(cards)root.querySelector('.pkCards').replaceWith(cards);
     refresh();countdown();
   }
   async function click(e){
@@ -346,18 +383,28 @@ function createPoker(solo,market){
     if(!b||busy)return;
     const action=b.dataset.pk;
     if(action==='retry'){if(!b.disabled)request();return}
-    if(failures&&!['hold','copy','cancel','solo'].includes(action)){request();return}
-    if((action==='hold'||action==='draw')&&Date.now()>=deadline){countdown();return}
+    if(failures&&!['copy','cancel','solo','exit','again'].includes(action)){request();return}
+    if(action==='holdem'||action==='omaha'){
+      variant=action;
+      root.querySelectorAll('.pkModes button').forEach(el=>el.setAttribute('aria-pressed',el===b));
+      root.querySelector('.pkLimit').textContent=(variant==='omaha'?'Pot-limit':'No-limit')+' · 5% fee';
+      if(roomsData.length)render({tables:roomsData});
+      return;
+    }
+    if(action==='exit'){open();return}
+    if(action==='again'){dealPractice();return}
     if(action==='fund'){market.addChips();return}
     if(action==='create'){
-      market.reviewTable(fee,stake=>{
+      market.reviewTable(fee,variant,stake=>{
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
         if(!root||busy||failures||table){note('Review the table before creating it.');return}
-        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake});
+        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake,variant});
       });
       return;
     }
-    if(action==='solo'){stop();solo();return}
+    if(action==='solo'){
+      ++sequence;clearTimeout(timer);joinOpen=false;note('');connection();dealPractice();return;
+    }
     if(action==='code'||action==='cancel'){
       joinOpen=action==='code';
       root.querySelector('.pkPair').hidden=joinOpen;
@@ -367,12 +414,21 @@ function createPoker(solo,market){
       else request();
       return;
     }
-    if(action==='hold'){
-      hold^=1<<Number(b.dataset.index);remember();
-      b.setAttribute('aria-pressed',String(!!(hold&(1<<Number(b.dataset.index)))));
-      const draw=root.querySelector('[data-pk="draw"]'),six=table.players.length===6;
-      draw.textContent=drawLabel(six);
-      draw.disabled=six&&drawCount()>3;
+    if(['size','back','min','max'].includes(action)){
+      const range=root.querySelector('.pkScale input');
+      root.querySelector('.pkSizing').hidden=action==='back';
+      root.querySelector('.pkActions').hidden=action!=='back';
+      range.oninput=()=>root.querySelector('[data-pk=raise]').textContent=(table.limits.high?'Raise':'Bet')+' to '+num(+range.value);
+      if(action==='min'||action==='max'){range.value=range[action];range.oninput()}
+      return;
+    }
+    if(['check','call','fold','raise'].includes(action)){
+      if(!table?.limits)return;
+      const to=action==='raise'?Number(root.querySelector('.pkScale input').value):0;
+      if(practice){
+        if(rules.act(practice,practice.players[0],action,to,0))practiceTurn();
+      }else if(Date.now()>=deadline)request();
+      else request('act',{code:table.code,hand:table.hand,turn:table.turn,move:action,to});
       return;
     }
     if(action==='copy'){
@@ -383,9 +439,9 @@ function createPoker(solo,market){
     if(action==='deal'){
       if(!table.players.find(p=>p.mine).ready&&market.chips<table.stake){market.addChips();return}
       request(action,{unit:'chips',code:table.code,hand:table.hand,ready:!table.players.find(p=>p.mine).ready,
-        stake:table.stake,commission:table.commission});return;
+        variant:table.variant,stake:table.stake,commission:table.commission});return;
     }
-    request(action,{code:b.dataset.room||table?.code,hand:table?.hand,hold});
+    request(action,{code:b.dataset.code||table?.code,hand:table?.hand});
   }
   icons.copy='<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-2 0-2-3V5q0-3 3-3h8q3 0 3 2"/>';
   function refresh(){

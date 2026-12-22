@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=75',wait_until='load')
+  t.goto(base+'?v=77',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -34,7 +34,7 @@ with sync_playwright() as p:
  def click(t,act): t.click('[data-pk='+act+']')
 
  def reopen(t):
-  t.goto(base+'?v=75')
+  t.goto(base+'?v=77')
   t.fill('#code',os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -104,35 +104,36 @@ with sync_playwright() as p:
   t.wait_for_selector('.pkCenter:has-text("2 / 6")')
   click(t,'deal')
  a.wait_for_selector('.pkCards')
- a.click('[data-index="1"]')
- a.click('[data-index="4"]')
+ assert a.locator('.pkHole').count()==2
+ cards=a.inner_text('.pkCards')
  reopen(a)
  a.wait_for_selector('.pkCards')
- assert a.inner_text('[data-pk=draw]')=='Draw 3'
- assert a.locator('.pkCards [aria-pressed=true]').count()==2
+ assert a.inner_text('.pkCards')==cards
  assert a.locator('.pkTime i').bounding_box()['width']>0
- b2.context.set_offline(True)
- b2.wait_for_selector('.pkConnection:visible')
- assert b2.get_attribute('[data-pk=draw]','aria-disabled')=='true'
- shot(b2,'offline')
- band=b2.locator('.pkConnection').bounding_box()
- assert band['y']+band['height']<=b2.locator('#sections').bounding_box()['y']
- assert band['y']>=b2.locator('.pkCards').bounding_box()['y']+b2.locator('.pkCards').bounding_box()['height']
- b2.context.set_offline(False)
- b2.wait_for_selector('.pkConnection',state='hidden')
- assert b2.get_attribute('[data-pk=draw]','aria-disabled') is None
- for t in (a,b2):click(t,'draw')
+ a.context.set_offline(True)
+ a.wait_for_selector('.pkConnection:visible')
+ assert a.get_attribute('[data-pk=call]','aria-disabled')=='true'
+ shot(a,'offline')
+ a.context.set_offline(False)
+ a.wait_for_selector('.pkConnection',state='hidden')
+ assert a.get_attribute('[data-pk=call]','aria-disabled') is None
+ fault(a,'act',True)
+ click(a,'call')
+ a.wait_for_selector('.pkConnection:visible')
+ a.wait_for_selector('.pkConnection',state='hidden')
+ b2.wait_for_selector('[data-pk=check]')
+ click(b2,'check')
+ b2.wait_for_selector('.pkCenter strong:text-is("Flop")')
+ click(b2,'size')
+ click(b2,'max')
+ click(b2,'raise')
+ a.wait_for_selector('[data-pk=call]')
+ click(a,'call')
  for t in (a,b2):
   t.wait_for_selector('.pkResults')
-  click(t,'deal')
- for t in (a,b2):
-  t.wait_for_selector('.pkCards')
-  assert t.locator('.pkCards [aria-pressed=true]').count()==0
-  click(t,'draw')
- for t in (a,b2):
-  t.wait_for_selector('.pkResults')
+  assert t.locator('.pkMoney b').all_inner_texts()==['200','10','190']
   click(t,'leave')
   t.wait_for_selector('.pkRow')
  assert not errors,errors
- print('PASS offline recovery, held cards survive reload and reset on rematch')
+ print('PASS offline recovery, Hold’em cards across reload and lost call response')
  b.close()

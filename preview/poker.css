@@ -1,4 +1,4 @@
-/* Five-card draw */
+/* Community poker */
 .pokerRoot { margin:10px auto 0; --tone:#4d4d56; --deep:#18181d; --edge:#efeff5; font-size:15px }
 .pokerRoot [hidden] { display:none }
 .pokerRoot [data-room=emerald] { --tone:#297962; --deep:#0e2820; --edge:#9eedcf }
@@ -304,11 +304,11 @@
 @keyframes pkReconnect { from { opacity:0; transform:translateY(-3px) } }
 @media(max-height:760px) {
   /* Use the unavailable action's space so the hand doesn't move under a finger. */
-  .pokerRoot[data-offline]:has(.pkGame[data-phase=draw]) { position:relative }
-  .pokerRoot[data-offline]:has(.pkGame[data-phase=draw]) .pkConnection {
+  .pokerRoot[data-offline]:has(.pkGame[data-phase=bet]) { position:relative }
+  .pokerRoot[data-offline]:has(.pkGame[data-phase=bet]) .pkConnection {
     position:absolute; inset:auto 0 0; z-index:2; margin:0; padding-block:4px;
   }
-  .pokerRoot[data-offline]:has(.pkGame[data-phase=draw]) [data-pk=draw] { visibility:hidden }
+  .pokerRoot[data-offline]:has(.pkGame[data-phase=bet]) .pkActions { visibility:hidden }
 }
 
 /* Table and practice share a deck. */
@@ -325,29 +325,6 @@
 .playingCard svg { width:52%; height:auto }
 .playingCard b { position:absolute; left:9%; top:6% }
 .playingCard b:last-child { transform:rotate(180deg); inset:auto 9% 6% auto }
-.cards button[aria-pressed=true] .playingCard { box-shadow:0 0 0 2px var(--edge,#fff),0 0 16px #fff2 }
-.pkCards button[aria-pressed=true] small,.practice .cards button[aria-pressed=true] small {
-  position:relative; top:-8px; color:var(--edge,#fff); font-size:11px; font-weight:600;
-}
-.cards button[aria-pressed=true] small::before { content:"✓ Held" }
-.practice .pkHeading { margin:12px 0 16px }
-.practice .pkHeading .pkGlass { margin:0; min-height:36px; font-size:14px }
-.practice .pkStudio {
-  border-radius:30px; padding:28px 14px 20px; box-shadow:var(--rim),inset 0 1px 1px #fff4;
-  background:radial-gradient(ellipse at 50% 30%,#3e3e4799,transparent 70%),repeating-linear-gradient(45deg,#ffffff06 0 1px,transparent 1px 4px),linear-gradient(150deg,#24242a,#101013 78%);
-}
-.practice .pkStudio h2 { margin:6px 0 0; letter-spacing:-.04em }
-.practice .pkStudio p { color:#cbccd1; font-size:14px; margin:0 }
-.practice .cards { margin:clamp(27px,5dvh,52px) auto 4px }
-.practice .deskAction { margin:16px 0 20px }
-.practice details { border-radius:23px; background:#ffffff0b; box-shadow:var(--rim); overflow:hidden }
-.practice summary { position:relative; padding:16px 18px; text-align:left; list-style:none; color:#fff; font:700 17px var(--mono); letter-spacing:-.04em }
-.practice summary::-webkit-details-marker { display:none }
-.practice summary::after { content:''; position:absolute; top:40%; right:20px; width:8px; height:8px; border:solid #ccc; border-width:0 2px 2px 0; transform:rotate(45deg) }
-.practice details[open] summary::after { transform:rotate(225deg); top:45% }
-.practice ol { width:100%; margin:0; padding:0; line-height:1 }
-.practice .pkScore { padding:8px 12px; font-size:13px }
-.practice .pkScore.won { color:white; background:#ffffff1a }
 @media(min-height:800px){
   .pkHomeTitle { margin:10px 1px 18px }
   .pokerRoot .pkHeading:has(h2) { margin:clamp(22px,3.3dvh,36px) 2px 14px }
@@ -368,4 +345,92 @@
 }
 @media(prefers-reduced-motion:reduce){
   .practice .playingCard,.pkCards .playingCard { animation:none; transition:none }
+}
+.pkModes,.pkActions,.pkScale { display:flex; align-items:center; gap:7px }
+.pkModes { margin:14px 0 0; background:#ffffff0b; padding:4px; box-shadow:var(--rim); border-radius:50px; gap:0 }
+.pkModes button { flex:1; min-height:36px; border-radius:40px; font-size:15px; font-weight:550; letter-spacing:-.03em; color:#b9b9be }
+.pkModes button[aria-pressed=true] { color:white; background:linear-gradient(170deg,#505158,#292a2e); box-shadow:var(--rim),0 3px 8px #0005,inset 0 1px 1px #fff4 }
+.pokerRoot .pkHeading:has(h2) { margin:clamp(12px,2.1dvh,22px) 2px 11px }
+.pkGame .pkRound { margin-left:auto }
+.pkGame[data-phase=bet] .pkArena { margin:9px auto 16px; height:clamp(201px,36dvh,335px) }
+.pkGame[data-phase=bet] .pkCenter { width:54% }
+.pkGame .pkCenter .pkFive { justify-content:center; gap:3px; margin:7px 0 }
+.pkCenter .pkFive b { display:grid; align-content:center; width:clamp(24px,8.2vw,39px); aspect-ratio:.69; font: bold clamp(14px,4.4vw,20px)/1.07 var(--mono); letter-spacing:-.06em; text-shadow:none; box-shadow:0 2px 5px #0004 }
+.pkCenter .pkFive i { font:18px/1 Georgia,serif }
+.pkCenter .pkFive .pkBlank { background:#0002; box-shadow:inset 0 0 0 1px #fff3 }
+.pkCenter .pkFive .best { box-shadow:0 0 0 1.5px #ffe2a5 }
+.pkGame[data-phase=bet] .pkCenter strong { font-size:16px }
+.pkGame[data-phase=bet] .pkSeat:is(.pos2,.pos4) { left:9% }
+.pkGame[data-phase=bet] .pkSeat:is(.pos3,.pos5) { left:91% }
+.pkGame[data-phase=bet] .pkTag { padding-inline:6px; font-size:clamp(10px,2.7vw,12px); letter-spacing:-.025em }
+.pkSeat small { position:absolute; top:calc(100% + 1px); font-size:11px; white-space:nowrap; color:#fff }
+.pkSeat.pos0 small { top:auto; bottom:calc(100% + 1px) }
+.pkDealer { position:absolute; right:-1px; top:0; color:#201e14; background:#ffdf99; border-radius:50%; font:700 10px/17px Arial; width:17px; box-shadow:0 1px 5px #0009 }
+.pkSeat.acting .pkCoin { box-shadow:0 0 0 2px #fff,0 0 18px #fffd,inset 0 0 0 3px #18181c }
+.pkSeat.mucked { opacity:.55 }
+.pkGame .pkCards { display:flex; justify-content:center; gap:9px; margin:18px auto 4px }
+.pkHole { width:clamp(48px,min(16vw,8.5dvh),78px) }
+.pkHole .playingCard { width:100% }
+.pkTurn { text-align:center; font-size:14px; color:#bbbcc2; margin:12px 0; font-variant-numeric:tabular-nums }
+.pkTurn strong,.pkTurn b { color:#fff }
+.pkActions button,.pkScale button { min-height:46px; flex:1; border-radius:32px; box-shadow:var(--rim),inset 0 1px 1px #fff5; background:linear-gradient(150deg,#ffffff32,#ffffff10); font-weight:600; font-size:15px }
+.pkActions .pkCall { flex:1.55; color:#111; background:linear-gradient(165deg,white,#dddde2) }
+.pkActions .pkFold { color:#ffc0bf }
+.pkScale input { width:50%; flex:3; accent-color:white; min-height:36px; touch-action:pan-y }
+.pkScale { margin:0 0 8px }
+.pkScale button { min-height:34px; font-size:13px }
+.pkGame[data-phase=result] .pkArena { height:92px }
+.pkGame[data-phase=result] .pkCenter { width:95%; display:flex; gap:12px; align-items:center; justify-content:center }
+.pkGame[data-phase=result] .pkCenter strong { font-size:clamp(14px,4vw,18px) }
+.pkGame[data-phase=result] .pkCenter b { width:clamp(23px,7vw,34px) }
+.pkRanks { background:#ffffff0b; border-radius:20px; box-shadow:var(--rim); margin-top:14px; overflow:hidden }
+.pkRanks summary { padding:14px; font-weight:550; font-size:14px; cursor:pointer }
+.pkRanks .pkScore { padding:7px 10px; font-size:13px }
+.pkRanks .pkFive b { width:clamp(20px,6.6vw,32px); font-size:13px }
+@media(max-height:740px){
+ .pkModes { margin-top:9px }
+ .pkModes button { min-height:32px; font-size:14px }
+ .pokerRoot .pkHeading:has(h2) { margin:10px 1px 8px }
+ .pkGame .pkArena { margin:6px auto 12px }
+ .pkGame[data-phase=bet] .pkArena { height:clamp(204px,33dvh,244px); margin:7px auto 12px }
+ .pkGame[data-phase=bet] .pkArena .pkCoin { width:33px; height:33px; font-size:18px }
+ .pkGame[data-phase=bet] .pkSeat.pos1 { top:19px }
+ .pkGame[data-phase=bet] .pkSeat.pos0 { top:calc(100% - 19px) }
+ .pkGame[data-phase=bet] .pkCenter strong { font-size:13px }
+ .pkGame .pkCenter .pkFive { gap:2px; margin:4px 0 }
+ .pkCenter .pkFive b { width:clamp(23px,7vw,28px); font-size:14px }
+ .pkCenter .pkFive i { font-size:15px }
+ .pkGame .pkCards { margin:12px auto 3px }
+ .pkTurn { font-size:13px; margin:7px 0 }
+ .pkActions button { min-height:42px; font-size:14px }
+ .pkGame[data-phase=result] .pkArena { height:55px }
+ .pkGame .pkMeta { font-size:12px }
+ .pkSeat small { font-size:10px }
+ .pkHole { width:min(8.4dvh,55px) }
+ .pkGame .pkMoney { margin:10px 0; padding-block:8px }
+}
+@media(max-height:610px){
+ .pkModes { margin-top:6px; padding:3px }
+ .pokerRoot .pkHeading:has(h2) { margin:7px 1px }
+ .pkGame[data-phase=bet] .pkArena { height:194px }
+ .pkGame .pkMeta { height:29px }
+ .pkGame .pkCopy { font-size:13px }
+ .pkGame[data-phase=bet] .pkSeat .pkTag { font-size:9px; padding-inline:4px }
+ .pkGame[data-phase=bet] .pkArena .pkCoin { width:30px; height:30px }
+ .pkScale { margin-bottom:4px }
+ .pkGame .pkMoney { padding:0; margin:5px 0 }
+ .pkGame[data-phase=result] .pkCenter { gap:5px }
+ .pkGame[data-phase=result] .pkScore { padding-block:1px }
+ .pkGame[data-phase=result] .pkArena { height:48px }
+}
+@media(max-height:610px){
+ .pkHero { padding-block:8px }
+ .pkRoomName { margin:2px 0 6px }
+ .pkRow { padding-block:5px 7px }
+ .pkModes button { min-height:30px }
+ .pkModes { margin-top:5px }
+ .pkGame[data-phase=bet] .pkArena { margin-top:2px }
+ .pkGame .pkCards { margin-top:10px }
+ .pkScale { margin-block:-4px 2px }
+ .pkTurn { margin:5px 0 }
 }

@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=76',wait_until='load')
+  t.goto(base+'?v=77',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -36,16 +36,21 @@ with sync_playwright() as p:
  a=player(390,844)
  shot(a,'lobby')
  assert a.locator('.pkRow .pkGem').count()==3
- click(a,'solo')
- a.click('[data-card="1"]')
- assert a.inner_text('[data-home=draw]')=='Draw 4'
- a.click('.practice summary')
- assert a.locator('.practice .pkFive b').count()==50
- assert a.inner_text('.practice h2') in a.inner_text('.practice .pkScore.won')
- a.click('.practice summary')
- a.click('[data-home=draw]')
- a.click('[data-home=tables]')
- a.wait_for_selector('.pkRow')
+ for variant,count in [('holdem',2),('omaha',4)]:
+  click(a,variant)
+  click(a,'solo')
+  assert a.locator('.pkHole').count()==count
+  a.click('.pkRanks summary')
+  assert a.locator('.pkRanks .pkFive b').count()==50
+  click(a,'size')
+  click(a,'max')
+  assert a.inner_text('[data-pk=raise]')==('Raise to 500' if count==2 else 'Raise to 30')
+  click(a,'back')
+  click(a,'fold')
+  a.wait_for_selector('.pkResults')
+  click(a,'exit')
+  a.wait_for_selector('.pkRow')
+ click(a,'holdem')
  b2=player(320,568)
  shot(b2,'lobbysmall')
  assert b2.locator('.pkRow').evaluate_all("rows=>new Set(rows.map(r=>r.offsetTop)).size===1")
@@ -85,6 +90,7 @@ with sync_playwright() as p:
   t.click('#marketSheet .actionSolid')
   assert t.inner_text('[data-chips]')=="5'000"
  print('funded')
+ click(a,'omaha')
  assert a.inner_text('[data-pk=create] .pkPrice').strip()=='10'
  assert a.locator('[data-pk=create] use').get_attribute('href')=='#gramMark'
  assert 'GRAM' not in a.inner_text('.pokerRoot')
@@ -121,44 +127,47 @@ with sync_playwright() as p:
   assert '500 chips' in t.inner_text('[data-pk=deal]')
  print('joined')
  shot(a,'seats')
- for t in group:click(t,'deal')
+ for t in group:
+  assert 'Pot-limit Omaha' in t.inner_text('.pkMeta')
+  click(t,'deal')
  a.wait_for_selector('.pkCards')
- a.click('[data-index="1"]')
- a.click('[data-index="3"]')
- assert a.inner_text('[data-pk=draw]')=='Draw 3'
- shot(a,'hand')
- b2.wait_for_selector('.pkCards')
- shot(b2,'handsmall')
+ assert a.locator('.pkHole').count()==4
+ shot(a,'cards')
+ shot(b2,'cardssmall')
  b2.click('#sections [data-section=profile]')
  b2.click('#sections [data-section=poker]')
  b2.wait_for_selector('.pkCards')
- print('restored')
- def draw(t):
-  t.click('[data-index="0"]')
-  t.click('[data-index="4"]')
-  click(t,'draw')
- for t in group[1:]:draw(t)
- a.wait_for_selector('.pkCoin svg')
- assert a.inner_text('[data-pk=draw]')=='Draw 3'
- click(a,'draw')
- a.wait_for_selector('.pkResults')
- b2.wait_for_selector('.pkResults')
+ def move(i,action):
+  t=group[i]
+  t.wait_for_selector('.pkActions:visible')
+  if action=='raise':
+   click(t,'size')
+   click(t,'max')
+   assert t.inner_text('[data-pk=raise]')=='Raise to 35'
+   shot(t,'sizing')
+  click(t,action)
+  t.wait_for_selector('.pkBody [data-pk=fold]',state='hidden')
+ move(3,'raise')
+ move(4,'fold')
+ for i in [5,0,1,2]:move(i,'call')
+ for street in ['Flop','Turn','River']:
+  b2.wait_for_selector('.pkCenter strong:text-is("'+street+'")')
+  shot(b2,street+'small')
+  shot(a,street)
+  for i in [1,2,3,5,0]:move(i,'check')
+  print(street)
+ for t in group:t.wait_for_selector('.pkResults')
  shot(a,'result')
  shot(b2,'resultsmall')
- assert a.locator('.pkScore').count()==n
- assert a.locator('.pkMoney b').all_inner_texts()==["3'000",'150',"2'850"]
- print('results',a.inner_text('.pkResults').splitlines()[:3])
+ assert a.locator('.pkScore').count()==6
+ assert a.locator('.pkMoney b').all_inner_texts()==['175','8','167']
+ for t in group:click(t,'deal')
+ for t in group:t.wait_for_selector('.pkCards')
+ for i in [4,5,0,1,2]:move(i,'fold')
  for t in group:
   t.wait_for_selector('.pkResults')
-  click(t,'deal')
- a.wait_for_selector('.pkCards')
- assert 'Hand 2' in a.inner_text('.pkRound')
- for t in group:draw(t)
- a.wait_for_selector('.pkResults')
- print('rematch ok')
- for t in group:
   click(t,'leave')
   t.wait_for_selector('.pkRow')
  assert not errors,errors
- print('PASS seats, draw selection, return to game, showdown, leave')
+ print('PASS six-seat Omaha showdown, pot size, rematch, both practice modes')
  b.close()
