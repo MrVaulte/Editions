@@ -584,7 +584,7 @@ export default {
     if (!['GET','HEAD'].includes(request.method)) return new Response(null, {status:405});
     if (url.pathname.startsWith('/_beta_attempts/') || url.pathname === '/_worker.js')
       return new Response(null, {status:404});
-    if (/\.(css|js|json|png|txt)$/i.test(url.pathname)) {
+    if (/\.(css|js|json|png|webp|txt)$/i.test(url.pathname)) {
       const file = await env.ASSETS.fetch(request);
       if (!file.headers.get('Content-Type')?.includes('text/html')) return file;
     }

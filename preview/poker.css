@@ -4,26 +4,25 @@
 .pokerRoot [data-room=emerald] { --tone:#297962; --deep:#0e2820; --edge:#9eedcf }
 .pokerRoot [data-room=garnet] { --tone:#8d3e50; --deep:#3c1722; --edge:#ffa3b2 }
 .pokerRoot [data-room=amethyst] { --tone:#62578e; --deep:#24203f; --edge:#d0bbff }
-.pkHero,.pkFelt {
+.pkFelt {
   position:relative; isolation:isolate;
   background:radial-gradient(ellipse at 50% 40%,var(--tone),var(--deep) 80%);
   box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 1px #ffffff10,0 8px 18px #0005;
 }
-.pkHero::before,.pkFelt::before {
+.pkFelt::before {
   content:""; position:absolute; inset:0; border-radius:inherit; z-index:-1;
   background:repeating-linear-gradient(45deg,#ffffff06 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,#00000008 0 1px,transparent 1px 4px)
 }
-.pkHero h1,.pkHeading h1,.pkHeading h2,.pkCenter strong,.pkHand { font:bold clamp(28px,8.5vw,36px)/1.1 var(--mono); letter-spacing:-.06em }
-.pkHeading,.pkMeta,.pkScore,.pkRow,.pkStatus,.pkCopy { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.pkHeading h1,.pkHeading h2,.pkCenter strong,.pkHand { font:bold clamp(28px,8.5vw,36px)/1.1 var(--mono); letter-spacing:-.06em }
+.pkHeading,.pkMeta,.pkScore,.pkCopy { display:flex; align-items:center; justify-content:space-between; gap:8px }
 .pkHeading { margin:20px 2px 12px }
 .pkHeading h2,.pkHand { font-size:20px }
-.pkSolo,.pkLeave,.pkCopy,.pkCancel,.pkGlass,.pkPrimary { border-radius:99px; display:inline-flex; justify-content:center; align-items:center; font-weight:550; box-shadow:var(--rim); background:linear-gradient(145deg,#ffffff2b,#ffffff0e); letter-spacing:-.02em }
-.pkSolo,.pkLeave,.pkCopy { padding:8px 14px; font-size:13px }
+.pkLeave,.pkCopy,.pkCancel,.pkGlass,.pkPrimary { border-radius:99px; display:inline-flex; justify-content:center; align-items:center; font-weight:550; box-shadow:var(--rim); background:linear-gradient(145deg,#ffffff2b,#ffffff0e); letter-spacing:-.02em }
+.pkLeave,.pkCopy { padding:8px 14px; font-size:13px }
 .pkResults { overflow:hidden; border-radius:26px; background:linear-gradient(130deg,#232528d9,#141517e0); box-shadow:var(--rim) }
 .pkScore + .pkScore { border-top:1px solid #ffffff12 }
-.pkRoomName small,.pkScore small { display:block; color:#b5b6be; margin-top:3px; font:400 12px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif; letter-spacing:0 }
-.pkPair,.pkJoin { display:flex; gap:10px }
-.pkPair button { flex:1 }
+.pkScore small { display:block; color:#b5b6be; margin-top:3px; font:400 12px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif; letter-spacing:0 }
+.pkPair,.pkJoin { display:flex }
 .pkPrimary,.pkGlass,.pkJoin input,.pkCancel { min-height:46px; padding:0 14px }
 .pkPrimary { background:linear-gradient(170deg,#fff,#dbdedd); color:#111314; font-weight:650 }
 .pkPrimary:disabled { background:#ffffff12; color:#a3a6aa }
@@ -81,7 +80,6 @@
   .pkSeat.pos2 { left:7% }
   .pkSeat.pos3 { left:93% }
   .pkTag { font-size:10px; padding:3px 6px }
-  .pkPair button { padding:0 7px }
 }
 @media(prefers-reduced-motion:reduce){
   .pkFan i,.pkCards .playingCard { animation:none;transition:none }
@@ -180,47 +178,13 @@
   .pkGame[data-phase=result] .pkFive b { font-size:12px; padding:2px 0 }
   .pkGame[data-phase=result] .pkFelt { box-shadow:inset 0 0 0 1px #ffffff56 }
 }
-/* Editions card wallet */
-.pkHero {
-  overflow:hidden; padding:22px; border-radius:30px;
-  background:radial-gradient(ellipse at 82% 28%,#73747c8c,transparent 58%),linear-gradient(128deg,#303036,#101014 61%,#252529);
-  box-shadow:inset 0 1px 1px #ffffff69,inset 0 0 0 1px #ffffff24,inset 0 -12px 25px #0001,0 12px 20px #0003;
-}
-.pkHero::before { background:repeating-radial-gradient(ellipse at 97% 84%,transparent 0 7px,#ffffff0d 8px,transparent 9px 13px); transform:rotate(-25deg) scale(1.48) }
-.pkStack { position:absolute; width:55%; height:98%; top:1%; right:0%; z-index:-1; color:#fff; filter:drop-shadow(0 8px 7px #0006); pointer-events:none; animation:pkLift .55s cubic-bezier(.15,.83,.3,1) }
-@keyframes pkLift { from { transform:translate(6px,12px) rotate(7deg); opacity:.25 } }
-.pkHomeTitle { margin:5px 1px 16px }
-.pkHomeTitle h1 { font-size:32px }
-.pkHeading small,.pkBankTitle { font-size:13px; color:#b9bac1 }
-.pkBankTitle { color:#d5d5da; font-weight:500; letter-spacing:-.02em; font-size:14px }
-.pkHero strong { display:block; font-size:clamp(34px,10vw,45px); letter-spacing:-.06em; line-height:1.15; margin:4px 0 14px; width:54%; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
-.pkHero strong.long { font-size:clamp(17px,5.1vw,25px); margin:12px 0 22px }
-.pkAdd,.pkBank { display:inline-flex; align-items:center; justify-content:center; gap:5px; background:linear-gradient(150deg,#ffffff33,#ffffff0d); border-radius:90px; color:white; box-shadow:var(--rim),inset 0 1px .5px #fff5; height:38px; padding:0 15px; font-size:14px; letter-spacing:-.02em; font-weight:600 }
-.pkAdd svg { stroke-width:2.4 }
-.pkRooms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(7px,2.4vw,14px); background:none; box-shadow:none; border-radius:0; overflow:visible }
-.pkRooms .pkLoading { grid-column:1/-1 }
-.pkRow {
-  position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:center;
-  min-width:0; gap:0; border-radius:clamp(20px,6.3vw,30px); padding:12px 7px 10px;
-  background:radial-gradient(ellipse 104% 58% at 50% 21%,var(--tone),transparent 90%),linear-gradient(165deg,var(--deep) 10%,#141416 85%);
-  box-shadow:inset 0 1px 1px #ffffff61,inset 0 0 0 1px #ffffff1c,0 4px 12px #0004;
-}
-.pkRow::before {
-  content:''; position:absolute; inset:0; border-radius:inherit; z-index:-1;
-  background:linear-gradient(135deg,#fff1,transparent 36%),linear-gradient(0deg,#0002,transparent 65%);
-}
+.pkHeading small { font-size:13px; color:#b9bac1 }
+.pkBank { display:inline-flex; align-items:center; justify-content:center; gap:5px; background:linear-gradient(150deg,#ffffff33,#ffffff0d); border-radius:90px; color:white; box-shadow:var(--rim),inset 0 1px .5px #fff5; height:38px; padding:0 15px; font-size:14px; letter-spacing:-.02em; font-weight:600 }
 .pkGem { height:clamp(64px,min(22vw,11dvh),108px); max-width:100%; overflow:visible; filter:drop-shadow(0 5px 5px #0006) }
-.pkRoomName { display:block; font:bold clamp(14px,4.4vw,20px)/1.2 var(--mono); letter-spacing:-.065em; margin:6px 0 11px }
-.pkRoomName small { color:#ffffffb8; font-size:clamp(11px,3.2vw,13px); margin-top:5px; letter-spacing:-.02em }
-.pkStatus { font-size:15px; font-weight:600; letter-spacing:-.03em; border-radius:60px; padding:9px 0; width:100%; justify-content:center; color:#fff; background:linear-gradient(146deg,#ffffff20,#ffffff08); box-shadow:var(--rim); gap:6px }
-.pkRow:disabled { opacity:.64 }
 .pkSr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 .pkToken,.pkPot i { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:100%; background:repeating-conic-gradient(#f9f9fa 0 22.5deg,#4c4c51 22.5deg 45deg); box-shadow:0 0 0 .7px #e0e0e5,0 2px 3px #0009; flex:none }
 .pkToken::after,.pkPot i::after { content:''; border-radius:50%; width:8px; height:8px; background:linear-gradient(135deg,#65656c,#19191b); border:1px solid #fff }
-.pkPair { gap:8px }
-.pkPair button { font-size:14px; padding:0 10px; white-space:nowrap; letter-spacing:-.035em }
-.pkPair .pkPrimary { flex:1.32 }
-.pkPair .pkPrimary,button[data-market=createTable] {
+button[data-market=createTable] {
   background:linear-gradient(155deg,#55555b,#303035 65%,#26262b);
   box-shadow:inset 0 1px 1px #ffffff90,inset 0 0 0 1px #ffffff42,0 5px 15px #0003;
   color:#fff; gap:9px;
@@ -255,30 +219,18 @@
 .chipGift small { display:block; color:#b6b8bf; margin-top:4px }
 .chipGift strong { margin-left:auto; font-size:15px }
 @media(max-height:760px){
-  .pkHero { padding:16px 19px }
-  .pkHero strong { margin:2px 0 9px; font-size:32px }
-  .pkHomeTitle { margin-block:0 9px }
-  .pkHeading:not(.pkHomeTitle) { margin-block:12px 9px }
+  .pkHeading { margin-block:12px 9px }
   .pkGame .pkHeading { margin-block:0 4px }
 }
 @media(max-width:355px){
   .pkHeading small { font-size:11px }
-  .pkPair button { font-size:13px; padding-inline:5px }
-  .pkPair .pkPrimary { gap:6px }
-  .pkPrice { padding-left:6px }
   .pkGame .pkBank { padding-inline:8px; gap:4px }
 }
 @media(max-height:630px){
-  .pkRooms { gap:6px }
-  .pkHero { padding-block:11px }
-  .pkHero strong { margin:0 0 6px; font-size:27px }
-  .pkHomeTitle h1 { font-size:25px }
   .pkHeading h2 { font-size:17px }
-  .pkHeading:not(.pkHomeTitle) { margin-block:8px 7px }
+  .pkHeading { margin-block:8px 7px }
   .pkGame .pkHeading { margin-block:0 4px }
-  .pkAdd { height:34px }
 }
-@media(prefers-reduced-motion:reduce){.pkStack{animation:none}}
 
 /* Keep the connection status away from the cards and the primary action. */
 .pkConnection {
@@ -296,8 +248,6 @@
 @media(prefers-reduced-motion:no-preference){
   .pkTime i { transition:transform 1s linear }
   .pkConnection { animation:pkReconnect .18s ease-out }
-  .pkPair button,.pkAdd,.pkRow,.pkBank { transition:transform .16s ease,opacity .18s ease }
-  .pkPair button:active,.pkAdd:active,.pkRow:active,.pkBank:active { transform:scale(.976) }
 }
 @media(max-height:630px){.pkTime { margin-top:4px; height:2px }}
 
@@ -326,12 +276,7 @@
 .playingCard b { position:absolute; left:9%; top:6% }
 .playingCard b:last-child { transform:rotate(180deg); inset:auto 9% 6% auto }
 @media(min-height:800px){
-  .pkHomeTitle { margin:10px 1px 18px }
   .pokerRoot .pkHeading:has(h2) { margin:clamp(22px,3.3dvh,36px) 2px 14px }
-  .pkHero { padding-block:clamp(22px,3.3dvh,32px) }
-  .pkRow { padding-block:17px 12px }
-  .pkRoomName { margin:9px 0 14px }
-  .pkPair button { min-height:49px; font-size:15px }
 }
 @media(max-height:700px){
   .pkEmblem { height:34px; margin-bottom:5px }
@@ -424,9 +369,6 @@
  .pkGame[data-phase=result] .pkArena { height:48px }
 }
 @media(max-height:610px){
- .pkHero { padding-block:8px }
- .pkRoomName { margin:2px 0 6px }
- .pkRow { padding-block:5px 7px }
  .pkModes button { min-height:30px }
  .pkModes { margin-top:5px }
  .pkGame[data-phase=bet] .pkArena { margin-top:2px }
@@ -485,7 +427,6 @@
  .pkResults .pkFive b { width:21px }
  .pkChampion { margin:8px auto }
  .pkGame .pkPrimary { font-size:14px }
- .pkStatus { font-size:13px; gap:4px }
  .pkGame .pkPoolLink { min-height:27px }
 }
 @media(max-width:350px){
@@ -496,4 +437,91 @@
  .pkGame .pkMeta span { font-size:10px }
  .pkGame[data-phase=bet] .pkSeat:is(.pos2,.pos4) { left:10% }
  .pkGame[data-phase=bet] .pkSeat:is(.pos3,.pos5) { left:90% }
+}
+/* The lobby shares Home's wallet and Search geometry. Only the table grid scrolls. */
+body.hasSections #app[data-section=poker]:has(.pkLobby) {
+  --pad:clamp(14px,4vw,20px); padding-bottom:calc(var(--barH) + var(--capsule-height) + 24px);
+}
+#app:has(.pkLobby) + #sections::before {
+  height:calc(100% + 86px);
+  background:linear-gradient(to top,var(--paper) var(--barH),#030304d9 calc(var(--barH) + 28px),transparent);
+}
+.pkHomeTitle {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  position:sticky; top:var(--top); z-index:5; isolation:isolate; padding:5px 0;
+}
+.pkHomeTitle::before {
+  content:""; position:absolute; inset:calc(-1 * var(--top) - 6px) calc(-1 * var(--pad)) -13px;
+  z-index:-1; pointer-events:none; background:linear-gradient(#05050799,transparent);
+  -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+  -webkit-mask-image:linear-gradient(black calc(100% - 19px),transparent);
+  mask-image:linear-gradient(black calc(100% - 19px),transparent);
+}
+.pkHomeTitle h1 { font:bold clamp(26px,8vw,34px)/1 var(--mono); letter-spacing:-.065em }
+.pkWallet svg { opacity:.84; stroke-width:2.25 }
+.pkWallet .long { font-size:14px }
+.pkGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap) }
+.pkRooms { display:contents }
+.pkRooms .pkLoading { grid-column:1/-1 }
+.pkTile {
+  position:relative; isolation:isolate; aspect-ratio:1; width:100%; min-width:0;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:clamp(21px,6.6vw,32px); overflow:hidden; padding:0;
+  scroll-margin-block:calc(var(--top) + 64px) calc(var(--barH) + 64px);
+  background:radial-gradient(ellipse at 50% 40%,var(--tone),var(--deep) 82%);
+  box-shadow:inset 0 1px 1px #ffffff57,inset 0 0 0 1px #ffffff19,0 6px 12px #0002;
+}
+.pkTile::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(148deg,#ffffff1c,transparent 37%),linear-gradient(transparent 62%,#02020870);
+}
+.pkPractice { --tone:#536071; --deep:#181b22 }
+.pkArt {
+  position:absolute; width:74%; height:auto; top:18.5%; user-select:none; pointer-events:none;
+  filter:drop-shadow(0 6px 6px #0006);
+}
+.pkRoomName { position:absolute; top:7%; font:bold clamp(16px,4.7vw,22px)/1.1 var(--mono); letter-spacing:-.055em }
+.pkStats,.pkStatus,.pkCount { display:flex; align-items:center; gap:6px; white-space:nowrap; font-variant-numeric:tabular-nums }
+.pkStats { position:absolute; bottom:7%; inset-inline:8%; justify-content:space-between; font-size:clamp(13px,3.8vw,18px); font-weight:600; letter-spacing:-.035em }
+.pkCount { color:#ffffffca; gap:4px }
+.pkCount small { font-size:clamp(11px,3.2vw,14px); font-weight:500; letter-spacing:-.015em }
+.pkCount svg { width:1em; height:1em }
+.pkStats > svg { width:1.05em; height:1.05em }
+.pkStats .pkToken { width:1em; height:1em }
+.pkStats .pkToken::after { width:.5em; height:.5em }
+.pkTile:disabled { opacity:.65 }
+.pkPair,.pkJoin { width:100%; gap:9px }
+.pkPair button {
+  justify-content:center; flex:1; font-weight:550; color:white; white-space:nowrap; gap:8px;
+  font-size:clamp(14px,4vw,17px); letter-spacing:-.025em; padding-inline:5px;
+}
+.pkPair .pkPrimary { flex:1.35; background:linear-gradient(165deg,#3b3c40ed,#24252ae6 68%,#303035e8); box-shadow:var(--rim),inset 0 1px 1px #ffffff32,0 6px 22px #0006 }
+.pkDock .pkJoin { margin:0; border:0; padding:0; background:none }
+.pkJoin input,.pkJoin button.pkCancel { background:#212226 }
+.pkDock:has(.pkJoin:not([hidden]))::before { content:""; position:absolute; inset:-24px -8px -12px; z-index:-1; pointer-events:none; background:linear-gradient(transparent,#030304da 36%,#030304) }
+.pkJoin input:focus { box-shadow:var(--rim),inset 0 0 0 1px #ffffff42 }
+.pkDock .pkJoin button { height:var(--capsule-height) }
+.pkDock .pkCancel { flex:none }
+@media(prefers-reduced-motion:no-preference) {
+ .pkTile,.pkPair button,.pkWallet,.pkBank { transition:transform .18s ease,opacity .18s ease }
+ .pkTile:active,.pkPair button:active,.pkWallet:active,.pkBank:active { transform:scale(.976) }
+ .pkTile:active .pkArt { transform:translateY(-2px) rotate(3deg) }
+ .pkArt { transition:transform .22s ease }
+}
+.pkBody:has(.pkLobby) + .pkMsg:not(:empty) { bottom:calc(var(--barH) + var(--capsule-height) + 13px) }
+@media(max-height:500px){
+  body:has(.pkJoin:not([hidden])) { --barH:5px }
+  body:has(.pkJoin:not([hidden])) #sections { display:none }
+}
+@media(min-height:780px){
+  .pkLobby .pkFoot { margin-top:20px }
+}
+@media(max-width:355px){
+  .pkStats { inset-inline:7% }
+  .pkPair .pkPrice { padding-left:6px }
+  .pkPair button { gap:5px; font-size:13px }
+  .pkWallet { padding-inline:10px }
+}
+@media(prefers-reduced-transparency:reduce){
+  .pkHomeTitle::before { background:#060608; backdrop-filter:none; -webkit-backdrop-filter:none }
 }

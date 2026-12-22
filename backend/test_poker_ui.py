@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=78',wait_until='load')
+  t.goto(base+'?v=79',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -35,7 +35,8 @@ with sync_playwright() as p:
 
  a=player(390,844)
  shot(a,'lobby')
- assert a.locator('.pkRow .pkGem').count()==3
+ a.wait_for_function("document.querySelectorAll('.pkArt').length===4&&[...document.querySelectorAll('.pkArt')].every(i=>i.naturalWidth)")
+ assert a.locator('.pkTile').evaluate_all("tiles=>tiles.every(t=>t.offsetWidth===t.offsetHeight)")
  for variant,count in [('holdem',2),('omaha',4)]:
   click(a,variant)
   click(a,'solo')
@@ -53,7 +54,21 @@ with sync_playwright() as p:
  click(a,'holdem')
  b2=player(320,568)
  shot(b2,'lobbysmall')
- assert b2.locator('.pkRow').evaluate_all("rows=>new Set(rows.map(r=>r.offsetTop)).size===1")
+ assert b2.locator('.pkTile').evaluate_all("tiles=>new Set(tiles.map(r=>r.offsetTop)).size===2")
+ b2.set_viewport_size(dict(width=320,height=455))
+ before=b2.locator('.pkPair').bounding_box()
+ b2.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
+ assert b2.evaluate('scrollY>0')
+ assert before==b2.locator('.pkPair').bounding_box()
+ assert before['y']+before['height']<=b2.locator('#sections').bounding_box()['y']
+ assert b2.locator('.pkWallet').bounding_box()['y']>=0
+ click(b2,'code')
+ b2.set_viewport_size(dict(width=320,height=300))
+ field=b2.locator('.pkJoin input').bounding_box()
+ assert field['y']+field['height']<=300
+ click(b2,'cancel')
+ b2.set_viewport_size(dict(width=320,height=568))
+ b2.evaluate('window.scrollTo(0,0)')
  a.focus('[data-room=emerald]')
  a.evaluate("window.initialTile=document.querySelector('.pkRow')")
  b2.click('[data-room=emerald]')

@@ -167,7 +167,7 @@ function createSections(){
   // iOS overlays the keyboard on the layout viewport. Keep the active field above it.
   function fitField(){
     const view=window.visualViewport;
-    const inset=view && document.activeElement?.matches('.deskAsk input,.homeSearch input')
+    const inset=view && document.activeElement?.matches('.deskAsk input,.homeSearch input,.pkJoin input')
       ? Math.max(0,innerHeight-view.height-view.offsetTop):0;
     document.body.classList.toggle('editingField',inset>90);
     if(inset>90)document.body.style.setProperty('--keyboard',inset+'px');

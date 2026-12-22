@@ -127,46 +127,6 @@ function createPoker(market){
   // Vector artwork stays sharp at Telegram's different display scales.
   const spade='M0-29 C-7-18-27-10-27 4C-27 20-10 23-3 13Q-3 22-10 28H10Q3 22 3 13C10 23 27 20 27 4C27-10 7-18 0-29Z';
   const flash='M0-9Q.6-.6 8 0Q.6.6 0 9Q-.6.6-8 0Q-.6-.6 0-9Z';
-  function aces(){
-    return `<svg class="pkStack" viewBox="0 0 210 184" aria-hidden="true">
-      <defs>
-        <linearGradient id="pkFoil" x2=".8" y2="1"><stop stop-color="#999da6"/><stop offset=".18" stop-color="#fff"/><stop offset=".44" stop-color="#787980"/><stop offset=".64" stop-color="#f8f8fc"/><stop offset="1" stop-color="#878891"/></linearGradient>
-        <linearGradient id="pkPearl" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset=".46" stop-color="#e6e7ea"/><stop offset="1" stop-color="#a8a9b0"/></linearGradient>
-        <linearGradient id="pkCarbon" x2=".8" y2="1"><stop stop-color="#63646a"/><stop offset=".32" stop-color="#202125"/><stop offset=".7" stop-color="#09090c"/><stop offset="1" stop-color="#36373e"/></linearGradient>
-        <pattern id="pkEtch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M3 0L6 3L3 6L0 3Z" stroke="#fff" opacity=".14" stroke-width=".6" fill="none"/></pattern>
-        <g id="pkAce"><path d="M-6 7L-1-7H1L6 7M-4 2H4" stroke="currentColor" fill="none" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/></g>
-        <g id="pkIndex"><use href="#pkAce"/><path d="${spade}" transform="translate(0 17) scale(.205)" fill="currentColor"/></g>
-      </defs>
-      <g transform="translate(80 89) rotate(-17)">
-        <rect x="-47" y="-66" width="94" height="136" rx="13" fill="#060608" stroke="#686970"/>
-        <rect x="-47" y="-68" width="94" height="136" rx="13" fill="url(#pkCarbon)" stroke="url(#pkFoil)" stroke-width="1.6"/>
-        <rect x="-42" y="-63" width="84" height="126" rx="9" fill="url(#pkEtch)" stroke="#ffffff55"/>
-        <use href="#pkAce" x="-31" y="-50" color="white"/><path d="M-31-40l6 8-6 8-6-8Z" fill="#fff"/>
-        <path d="M0-32L24 0 0 32-24 0Z" fill="url(#pkFoil)"/>
-      </g>
-      <g transform="translate(137 92) rotate(16)">
-        <rect x="-50" y="-65" width="97" height="139" rx="14" fill="#0007"/>
-        <rect x="-48" y="-65" width="96" height="136" rx="13" fill="#73747b"/>
-        <rect x="-48" y="-68" width="96" height="136" rx="13" fill="url(#pkPearl)" stroke="white" stroke-width="1.2"/>
-        <rect x="-43" y="-63" width="86" height="126" rx="9" fill="none" stroke="#282730" stroke-opacity=".22"/>
-        <use href="#pkIndex" transform="translate(-32 -50)" color="#151519"/><use href="#pkIndex" transform="translate(32 50) rotate(180)" color="#151519"/>
-        <path d="${spade}" fill="url(#pkCarbon)"/><path d="${spade}" fill="url(#pkEtch)"/>
-        <path d="${flash}" fill="white" transform="translate(0 -2) scale(.96)"/>
-      </g>
-      <g transform="translate(69 133) rotate(-16) scale(1 .94)">
-        <ellipse cy="9" rx="45" ry="43" fill="#0005"/>
-        <circle cy="6" r="41" fill="#0b0b0e" stroke="url(#pkFoil)" stroke-width="2"/>
-        <circle cy="5" r="37" fill="none" stroke="#777880" stroke-width="9" stroke-dasharray="14 15.06"/>
-        <circle r="41.5" fill="url(#pkCarbon)" stroke="url(#pkFoil)" stroke-width="2"/>
-        <circle r="36" fill="none" stroke="url(#pkFoil)" stroke-width="9.5" stroke-dasharray="13 15.274"/>
-        <circle r="30" fill="#0c0c10" stroke="url(#pkFoil)" stroke-width="2"/>
-        <circle r="26.5" fill="url(#pkCarbon)" stroke="#cccdd4" stroke-dasharray="1 2.2" stroke-width="1.3"/>
-        <svg x="-14" y="-16" width="28" height="32" viewBox="209 -5 826 968" fill="white">${staticMark.innerHTML}</svg>
-      </g>
-      <path d="${flash}" transform="translate(35 108) scale(1.45)" fill="white"/>
-      <path d="${flash}" transform="translate(169 29) scale(.9)" fill="white"/>
-    </svg>`;
-  }
   // Each room has a distinct cut, with a crown of triangular facets around the center.
   function gem(code){
     const cuts={
@@ -198,33 +158,43 @@ function createPoker(market){
         <path d="${flash}" fill="#fff" transform="translate(${outer[0]}) scale(1.3)"/>
       </g></svg>`;
   }
-  const walletArt=aces();
   const stones=Object.fromEntries(Object.keys(tables).map(code=>[code,gem(code)]));
-  const roomState=t=>t.playing?'In play':t.count===6?'Full':t.count+' / 6 seated';
+  const roomState=t=>t.playing?'In play':t.count===6?'Full':t.count+' / 6';
+  const people='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="6.3" r="3.15"/><path d="M1.5 16v-.8c0-5.8 11-5.8 11 0v.8zM13 3.5a3 3 0 0 1 0 5.7M15 11.6q3.5.8 3.5 4.4"/></svg>';
+  function roomArt(name){
+    return `<img class="pkArt" src="poker-art/${name}.webp" width="384" height="322" alt="" draggable="false">`;
+  }
   function rooms(list){
     return list?.map(t=>{
-      return `<button type="button" class="pkRow" data-pk="join" data-room="${stone(t.code)}" data-code="${t.code}" ${t.playing||t.count===6?'disabled':''}>
-        ${stones[stone(t.code)]}<span class="pkRoomName">${tables[stone(t.code)]}<small>${roomState(t)}</small></span>
-        <span class="pkStatus"><i class="pkToken"></i>${num(t.stake)}<span class="pkSr"> chips</span></span></button>`;
+      const room=stone(t.code);
+      return `<button type="button" class="pkTile pkRow" data-pk="join" data-room="${room}" data-code="${t.code}" ${t.playing||t.count===6?'disabled':''}>
+        <span class="pkRoomName">${tables[room]}</span>${roomArt(room)}
+        <span class="pkStats"><span class="pkStatus"><i class="pkToken"></i>${num(t.stake)}<span class="pkSr"> chips</span></span>
+        <span class="pkCount">${people}<small>${roomState(t)}</small><span class="pkSr"> seated</span></span></span></button>`;
     }).join('');
   }
   function lobby(list){
-    return `<div class="pkHeading pkHomeTitle"><h1>Poker</h1>${button('solo','Solo practice','pkSolo')}</div>
-      <div class="pkHero">${walletArt}<div class="pkBankTitle">Chip balance</div>
-      <strong data-chips>${market.chipValue()}</strong>
-      ${button('fund',icon('add',18)+' Add chips','pkAdd')}</div>
+    return `<div class="pkLobby">
+      <div class="pkHomeTitle"><h1>Poker</h1>
+        ${button('fund','<i class="pkToken"></i><b data-chips>'+market.chipValue()+'</b>'+icon('add',16),'vaultPill vaultTotal pkWallet','aria-label="Add chips"')}</div>
       <div class="pkModes" role="group" aria-label="Game">
         ${button('holdem','Texas Hold’em','',`aria-pressed="${variant==='holdem'}"`)}
         ${button('omaha','Omaha','',`aria-pressed="${variant==='omaha'}"`)}
       </div>
       <div class="pkHeading"><h2>Tournaments</h2><small class="pkLimit">${variant==='omaha'?'Pot-limit':'No-limit'} · 100/200</small></div>
-      <div class="pkRooms">${rooms(list)||'<div class="pkLoading">Finding tables…</div>'}</div>
-      <div class="pkHeading"><h2>Private table</h2></div>
-      <div class="pkPair">${button('create','Create Table <span class="pkPrice">'+gramSign+' 10</span>','pkPrimary','aria-label="Create Table for 10 GRAM"')}${button('code','Join by code')}</div>
-      <form class="pkJoin" hidden>
-        <input name="code" placeholder="Table code" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" minlength="8" required>
-        <button class="pkPrimary">Join</button>${button('cancel',icon('close',18),'pkCancel','aria-label="Cancel"')}
-      </form><p class="pkFoot"><span class="pkRate" aria-label="1 GRAM equals 100 chips">${gramSign} 1 = 100 chips</span> · Play only</p>`;
+      <div class="pkGrid">
+        <div class="pkRooms">${rooms(list)||'<div class="pkLoading">Finding tables…</div>'}</div>
+        ${button('solo','<span class="pkRoomName">Practice</span>'+roomArt('solo')+'<span class="pkStats">Solo<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M4 3.7q0-2 2-1l9 5.4q1.5.9 0 1.8l-9 5.4q-2 1-2-1Z"/></svg></span>','pkTile pkPractice','aria-label="Solo practice"')}
+      </div>
+      <p class="pkFoot"><span class="pkRate" aria-label="1 GRAM equals 100 chips">${gramSign} 1 = 100 chips</span> · Play only</p>
+      <div class="homeDock pkDock">
+        <div class="pkPair">${button('code','Join by code','homeSearch')}${button('create','Create Table <span class="pkPrice">'+gramSign+' 10</span>','homeSearch pkPrimary','aria-label="Create Table for 10 GRAM"')}</div>
+        <form class="pkJoin" hidden>
+          <input name="code" placeholder="Table code" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" minlength="8" required>
+          <button class="pkPrimary">Join</button>${button('cancel',icon('close',18),'pkCancel','aria-label="Cancel"')}
+        </form>
+      </div>
+    </div>`;
   }
 
   const pips=[spade,'M0 26L-21 5C-40-14-17-40 0-19C17-40 40-14 21 5Z',
@@ -384,7 +354,7 @@ function createPoker(market){
     const key=JSON.stringify(t?{...t,time:0}:data);
     if(key===last){countdown();return}
     if(!t&&!table&&data.tables&&root.querySelector('.pkRooms')){
-      // Keep the balance artwork and focused controls in place during polling.
+      // Keep the balance, artwork and focused controls in place during polling.
       const grid=root.querySelector('.pkRooms');
       const rows=grid.querySelectorAll('.pkRow');
       if(rows.length!==data.tables.length||data.tables.some((r,i)=>rows[i].dataset.code!==r.code)){
@@ -486,7 +456,7 @@ function createPoker(market){
     for(const node of root.querySelectorAll('[data-chips]')){
       node.textContent=market.chipValue();
       node.classList.toggle('long',node.textContent.length>7);
-      node.closest('.pkBank')?.setAttribute('aria-label',node.textContent+' chips. Add chips');
+      node.closest('.pkBank,.pkWallet')?.setAttribute('aria-label',node.textContent+' chips. Add chips');
     }
     const play=root.querySelector('[data-pk=deal]');
     if(play && table && !play.disabled && !table.players.find(p=>p.mine).ready){
