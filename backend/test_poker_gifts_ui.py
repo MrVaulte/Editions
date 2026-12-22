@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=81',wait_until='load')
+  t.goto(base+'?v=82',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -32,7 +32,9 @@ with sync_playwright() as p:
    for button in t.locator('.pkPrimary:visible').all():
     assert button.bounding_box()['y']+button.bounding_box()['height']<=t.locator('#sections').bounding_box()['y']
   assert t.evaluate('document.documentElement.scrollWidth===innerWidth')
- def click(t,act): t.click('[data-pk='+act+']')
+ def click(t,act):
+  if act=='leave' and t.locator('.pkTools[hidden]').count(): t.click('.pkTitle')
+  t.click('[data-pk='+act+']')
 
  a=player(390,844)
  a.click('#sections [data-section=home]')
@@ -61,11 +63,19 @@ with sync_playwright() as p:
  a.fill('[name=tournament]','Moonlight Club')
  a.locator('input[name=stake][value="1000"]').check()
  a.locator('.pkOffer').first.click()
+ for invalid in ['-1','1.001','999999']:
+  a.fill('[name=bonus]',invalid)
+  assert a.is_disabled('[data-market=createTable]')
+ a.fill('[name=bonus]','12.25')
+ assert '69.25' in a.inner_text('.pkForecast')
  check_layout(a,'host')
 
  a.click('[data-market=createTable]')
+ a.wait_for_selector('.pkTitle')
+ click(a,'tools')
  a.wait_for_selector('.pkCopy')
  code=a.inner_text('.pkCopy').strip()
+ click(a,'tools')
  assert a.locator('.pkPrizes .dealArt').count()==1
  click(b2,'code')
  b2.fill('.pkJoin input',code)
@@ -80,7 +90,9 @@ with sync_playwright() as p:
  a.wait_for_selector('.pkConsent')
  b2.wait_for_selector('.pkPrizes .dealArt:nth-child(3)')
  assert b2.inner_text('.pkHeading h1')=='Moonlight Club'
- assert b2.inner_text('.pkPrize strong').strip()=='19'
+ assert b2.inner_text('.pkPrize strong').strip()=='31.25'
+ assert 'Edit' not in b2.inner_text('.pkPrize') and not b2.is_visible('.pkCopy')
+ assert b2.locator('.pkTitle').bounding_box()['width']>0.88*320
  check_layout(a,'pledged')
  check_layout(b2,'peer')
  a.set_viewport_size(dict(width=320,height=568))
@@ -88,11 +100,15 @@ with sync_playwright() as p:
  click(b2,'pool')
  assert b2.locator('.chipGifts .chipGift:not(.pkPick)').count()==3
  check_layout(b2,'peerpanel')
- b2.click('[data-market=close]')
+ b2.fill('[name=bonus]','2.50')
+ b2.click('[data-market=savePool]')
+ a.wait_for_selector('.pkPrize strong:has-text("33.75")')
  click(a,'pool')
+ a.fill('[name=bonus]','0')
  for row in a.locator('.pkPick').all(): row.click()
  a.click('[data-market=savePool]')
  a.wait_for_selector('.pkConsent',state='hidden')
+ b2.wait_for_selector('.pkPrize strong:text-is("21.5")')
  for u in [a,b2]:click(u,'leave')
  assert not errors,errors
  print('PASS 3 gifts added, shared, removed')

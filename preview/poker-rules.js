@@ -72,6 +72,11 @@ function begin(t,time){
     t.gifts=t.players.flatMap(p=>(p.gifts||[]).map(g=>({...g,seat:p.seat})));
     t.pool=t.players.length*t.stake;
     t.fee=t.practice?0:Math.floor(t.pool*commission/100);
+    // Freeze the award independently of seats. Eliminated players can leave.
+    if(!t.practice){
+      t.bonus=t.players.reduce((total,p)=>total+(p.bonus||0),0);
+      t.gramAward=t.pool-t.fee+t.bonus;
+    }
     for(const p of t.players){p.stack=t.stake;p.out=false;p.seen=time}
   }
   const inGame=after(t,t.dealer??-1).filter(p=>!p.out);
@@ -195,9 +200,11 @@ function view(t,actor,time){
   const gifts=(t.gifts||t.players.flatMap(p=>(p.gifts||[]).map(g=>({...g,seat:p.seat}))))
     .map(g=>({key:g.key,seat:g.seat,mine:g.seat===mine?.seat}));
   const pool=t.pool??t.stake*t.players.length,fee=t.fee??Math.floor(pool*commission/100);
-  return {code:t.code,name:t.name||tournaments.find(x=>x.stake===t.stake)?.name,variant:t.variant,stake:t.stake,commission,pot:t.pot||0,
+  const bonus=t.bonus??t.players.reduce((sum,p)=>sum+(p.bonus||0),0);
+  return {bonus,myBonus:mine?.bonus||0,awardUnit:t.phase==='waiting'||t.gramAward!=null?'gram':'chips',
+    code:t.code,name:t.name||tournaments.find(x=>x.stake===t.stake)?.name,variant:t.variant,stake:t.stake,commission,pot:t.pot||0,
     phase:t.phase,round:t.round,hand:t.hand,deadline:t.deadline,time,turn:t.turn,next:t.next,
-    results,board:t.board||[],street:t.street,dealer:t.dealer,gifts,fee,prize:pool-fee,
+    results,board:t.board||[],street:t.street,dealer:t.dealer,gifts,fee,prize:t.gramAward??(pool-fee+bonus),
     blind:t.blind||bigBlind(1),level:level(t.round)+1,champion:t.champion,pots:done?t.pots:undefined,
     limits:playing&&mine?.seat===t.next?options(t,mine):null,
     players:t.players.map(p=>{

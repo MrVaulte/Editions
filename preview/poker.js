@@ -236,20 +236,12 @@ function createPoker(market){
       return `<div class="pkScore ${current===name?'won':''}">${name}${mini(cards)}</div>`;
     }).reverse().join('')}</details>`;
   }
-  const cup=`<svg class="pkCup" viewBox="0 0 48 48" aria-hidden="true">
-    <defs><linearGradient id="cupMetal"><stop stop-color="#b07c3c"/><stop offset=".24" stop-color="#ffeac1"/><stop offset=".55" stop-color="#f8c56d"/><stop offset=".9" stop-color="#ae712d"/><stop offset="1" stop-color="#ffdc99"/></linearGradient></defs>
-    <path d="M14 11H5q0 15 14 15m15-15h9q0 15-14 15" fill="none" stroke="#f6ce8e" stroke-width="3" stroke-linejoin="round"/>
-    <path fill="url(#cupMetal)" d="M11 6h26q0 20-11 24v5q1 4 9 4v4H13v-4q8 0 9-4v-5Q11 26 11 6Z"/>
-    <path fill="#fff3cd" d="M24 10q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z"/>
-    <path d="M11 6h26M15 39h18" stroke="#ffedc8" stroke-linecap="round" stroke-width="2"/>
-  </svg>`;
   function prize(t,waiting){
-    const gifts=t.gifts.slice(0,3).map(g=>market.prizeArt(g.key)).join('');
+    const gifts=t.gifts.slice(0,5).map(g=>market.prizeArt(g.key)).join('');
     const gram=num(t.prize/100);
-    return button('pool',`${cup}<span>Prize pool</span><strong>${gramSign} ${gram}</strong>
-      ${gifts?`<span class="pkPrizes">${gifts}${t.gifts.length>3?'<i>+'+(t.gifts.length-3)+'</i>':''}</span>`:''}
-      ${waiting?'<b>'+(gifts?'Edit':'+ Gifts')+'</b>':''}`,'pkPrize',
-      `aria-label="Prize pool, ${gram} GRAM, ${t.gifts.length} gifts. ${waiting?'Edit gifts':'View details'}"`);
+    return button('pool',`<strong>${gramSign} ${gram}</strong>${gifts?`
+      <span class="pkDot" aria-hidden="true">·</span><span class="pkPrizes">${gifts}${t.gifts.length>5?'<i>+'+(t.gifts.length-5)+'</i>':''}</span>`:''}`,'pkPrize',
+      `aria-label="Prize pool, ${gram} GRAM, ${t.gifts.length} gifts. ${waiting?'Manage your contribution':'View details'}"`);
   }
   function game(t){
     const me=t.players.find(p=>p.mine),n=t.players.length,room=stone(t.code);
@@ -263,12 +255,13 @@ function createPoker(market){
     const blind=t.blind;
     const mode=t.variant==='omaha'?'Pot-limit Omaha':'No-limit Hold’em';
     const posted=t.gifts.filter(g=>g.mine).length;
+    const contribution=[t.myBonus?gramSign+' '+num(t.myBonus/100):'',posted?posted+(posted===1?' gift':' gifts'):''].filter(Boolean).join(' + ');
     const summary=done?`<div class="pkResults">${results.slice().sort((a,b)=>b.stack-a.stack).map(p=>`
       <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}${p.delta>0?' +'+num(p.delta):p.delta<0?' −'+num(-p.delta):''}<small>${p.folded?'Folded':t.street==='Uncontested'?'Uncontested':p.rank}</small></div>
       ${p.cards?mini(p.cards,p.cards.length,p.best):p.mine&&me.cards?.length?mini(me.cards):''}
       <strong class="pkRemain">${p.out?'Out':num(p.stack)}</strong></div>`).join('')}</div>
       ${t.pots?.length>1?`<p class="pkHint">${t.pots.map((p,i)=>(i?'Side ':'Main ')+num(p.value)).join(' · ')}</p>`:''}`:'';
-    const hint=n<2?(tables[room]?'Waiting for another player':'Tap the code to share it with friends'):
+    const hint=n<2?(tables[room]?'Waiting for another player':'Tap the name for your invite code'):
       t.players.filter(p=>p.ready).length+' / '+n+' ready · Winner takes all';
     const slots={2:[1],3:[2,3],4:[2,1,3],5:[4,2,3,5],6:[4,2,1,3,5]}[n]||[];
     const rotated=[...t.players].sort((a,b)=>(a.seat-me.seat+6)%6-(b.seat-me.seat+6)%6).slice(1);
@@ -286,11 +279,11 @@ function createPoker(market){
     const hand=`<span class="pkRound">Hand ${t.round} · L${t.level}</span>`;
     const title=playing?(me.cards?.length?handPill(me.cards):'Spectating'):esc(name);
     return `<div class="pkGame" data-phase="${done?'result':t.phase}" data-room="${theme}">
-      ${waiting?`<div class="pkTools">${leave}${tables[room]?'':code}${bank}</div>`:''}
       <div class="pkHeading">
-        <h1>${title}</h1>
+        <h1>${waiting?button('tools',title,'pkTitle','aria-controls="tableTools" aria-expanded="false"'):title}</h1>
         ${done?hand+(practice?button('exit','Tables','pkLeave'):complete||me.out?leave:''):''}
       </div>
+      ${waiting?`<div class="pkTools" id="tableTools" hidden>${leave}${tables[room]?'':code}${bank}</div>`:''}
       ${!done&&!practice?prize(t,waiting):''}
       <div class="pkMeta">
         ${playing?hand:waiting||practice||tables[room]?mode:code}
@@ -315,7 +308,7 @@ function createPoker(market){
         <p class="pkRules">Blinds rise every 5 hands · 5% entry fee</p>
         <p class="pkHint">${hint}</p>
         ${button('deal',me.ready?'Cancel ready':'Enter · '+num(t.stake),'pkPrimary',n>=2?'':'disabled')}
-        ${posted?`<p class="pkConsent">Entering commits your ${posted} ${posted===1?'gift':'gifts'} to the winner.</p>`:''}`:
+        ${contribution?`<p class="pkConsent">Your extra prize &nbsp;${contribution}</p>`:''}`:
       summary+ending}
       ${practice&&done?rankings(me.rank):''}
     </div>`;
@@ -381,11 +374,13 @@ function createPoker(market){
     }
     if(Boolean(table)!==Boolean(t)||table?.phase!==t?.phase)scrollTo(0,0);
     if(table?.hand&&table.hand!==t?.hand)market.closePrizes();
+    const toolsOpen=t?.phase==='waiting'&&table?.code===t.code&&root.querySelector('.pkTools:not([hidden])');
     const rankScroll=practice?root.querySelector('.pkRanks[open]')?.scrollTop:null;
     const keepCards=t?.phase==='bet'&&table?.phase==='bet'&&table.hand===t.hand;
     const cards=keepCards&&root.querySelector('.pkCards');
     table=t;last=key;
     root.querySelector('.pkBody').innerHTML=t?game(t):lobby(data.tables);
+    if(toolsOpen)showTools(true);
     if(rankScroll!=null){
       const ranks=root.querySelector('.pkRanks');
       if(ranks){ranks.open=true;ranks.scrollTop=rankScroll}
@@ -393,7 +388,13 @@ function createPoker(market){
     if(cards)root.querySelector('.pkCards')?.replaceWith(cards);
     refresh();countdown();
   }
+  function showTools(open){
+    root.querySelector('.pkTools').hidden=!open;
+    root.querySelector('.pkTitle').setAttribute('aria-expanded',String(open));
+  }
   async function click(e){
+    const tools=root.querySelector('.pkTools:not([hidden])');
+    if(tools&&!e.target.closest('.pkTitle,.pkTools'))showTools(false);
     const b=e.target.closest('[data-pk]');
     if(!b||busy)return;
     const action=b.dataset.pk;
@@ -408,20 +409,21 @@ function createPoker(market){
     }
     if(action==='exit'){open();return}
     if(action==='again'){dealPractice();return}
+    if(action==='tools'){showTools(!tools);return}
     if(action==='fund'){market.addChips();return}
     if(action==='pool'){
       const {code,hand}=table;
-      market.prizePanel(table,items=>{
+      market.prizePanel(table,(items,bonus)=>{
         if(!root||table?.hand!==hand||busy){note('The table changed. Review gifts again.');return}
-        request('gifts',{code,hand,items});
+        request('gifts',{code,hand,items,bonus});
       });
       return;
     }
     if(action==='create'){
-      market.reviewTable(fee,variant,(stake,name,items)=>{
+      market.reviewTable(fee,variant,(stake,name,items,bonus)=>{
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
         if(!root||busy||failures||table){note('Review the table before creating it.');return}
-        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake,variant,name,items});
+        if(market.beginPayment('table',nonce))request('create',{fee,nonce,stake,variant,name,items,bonus});
       });
       return;
     }
@@ -458,7 +460,7 @@ function createPoker(market){
     }
     if(action==='deal'){
       if(!table.players.find(p=>p.mine).ready&&market.chips<table.stake){market.addChips('gram',table.stake-market.chips);return}
-      request(action,{tourney:true,unit:'chips',code:table.code,hand:table.hand,ready:!table.players.find(p=>p.mine).ready,
+      request(action,{tourney:true,unit:'chips',bonus:table.myBonus||0,code:table.code,hand:table.hand,ready:!table.players.find(p=>p.mine).ready,
         variant:table.variant,stake:table.stake,commission:table.commission});return;
     }
     request(action,{code:b.dataset.code||table?.code,hand:table?.hand});

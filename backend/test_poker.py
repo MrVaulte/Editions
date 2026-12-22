@@ -59,10 +59,14 @@ before=wallet(a)['balance']
 play(a,'create',400,nonce=nonce(),name='X'*25,**opts)
 play(a,'create',409,nonce=nonce(),items=[gift0],**opts)
 assert wallet(a)['balance']==before
-room=play(c,'create',nonce=nonce(),stake=5000,variant='omaha',fee=1000,name='Wolves & Roses',items=[gift0])
+for bad in [-1,1.5,'100',None,100000000]:
+    play(a,'create',400,nonce=nonce(),bonus=bad,**opts)
+play(a,'create',409,nonce=nonce(),bonus=before,**opts)
+assert wallet(a)['balance']==before
+room=play(c,'create',bonus=1234,nonce=nonce(),stake=5000,variant='omaha',fee=1000,name='Wolves & Roses',items=[gift0])
 assert room['name']=='Wolves & Roses' and room['gifts'][0]['mine']
 peer=play(d,'join',code=room['code'])
-assert peer['name']==room['name'] and peer['prize']==9500 and peer['gifts'][0]['key']==gift0['key']
+assert peer['name']==room['name'] and peer['myBonus']==0 and peer['prize']==10734 and peer['gifts'][0]['key']==gift0['key']
 for u in [c,d]:play(u,'leave',code=room['code'])
 assert item(c,gift0['key'])['mine']
 room=play(c,'join',code='amber')
@@ -83,7 +87,7 @@ with ThreadPoolExecutor(6) as pool:
     def act(u,action,status=200,**q):return play(u,action,status,code=code,**q)
     act(b,'join')
     def ready(user,t,status=200):
-        return act(user,'deal',status,tourney=True,unit='chips',variant=t['variant'],stake=t['stake'],ready=True,commission=5,hand=t['hand'])
+        return act(user,'deal',status,tourney=True,unit='chips',variant=t['variant'],stake=t['stake'],ready=True,commission=5,hand=t['hand'],bonus=play(user)['myBonus'] if t['bonus'] and status==200 else 0)
     gift=buy(a)
     another=buy(b)
     key=gift['key']
@@ -100,7 +104,12 @@ with ThreadPoolExecutor(6) as pool:
     market(a,'remove',nonce=nonce(),key=key,rev=item(a,key)['rev'],cost=0)
     gift['rev']=item(a,key)['rev']
     t=act(a,'gifts',items=[gift],hand=play(a)['hand'])
-    t=act(b,'gifts',items=[another],hand=t['hand'])
+    t=act(b,'gifts',items=[],bonus=50,hand=t['hand'])
+    assert t['myBonus']==50 and t['bonus']==50 and t['prize']==19050
+    ready(b,t,409)
+    t=act(b,'gifts',items=[another],bonus=1234,hand=t['hand'])
+    assert t['prize']==20234
+    starting=[wallet(u)['balance'] for u in (a,b)]
     ready(a,t)
     t=ready(b,t)
     assert t['phase']=='bet' and t['blind']==200 and t['pot']==300
@@ -126,7 +135,11 @@ with ThreadPoolExecutor(6) as pool:
         assert t['phase']=='bet' and t['round']==i+2
         if not i:
             assert t['dealer']==1 and [p['stack'] for p in t['players']]==[9700,10000]
-        t=move(t,'raise',t['limits']['max']) if t.get('limits') else move(t,'raise',play(b)['limits']['max'])
+        limits=t.get('limits') or play(b)['limits']
+        if limits['canRaise']:
+            t=move(t,'raise',limits['max'])
+        else:
+            assert limits['call']>0
         def call(_):
             try:return move(t,'call')['phase']
             except AssertionError as e:
@@ -138,11 +151,12 @@ with ThreadPoolExecutor(6) as pool:
     assert t['phase']=='complete'
     for seat in (0,1):
         won=t['champion']==seat
-        assert wallet(users[seat])['chips']==20000+19000*won
+        assert wallet(users[seat])['chips']==20000
+        assert wallet(users[seat])['balance']==starting[seat]-1234*seat+20234*won
         for gft in (gift,another):assert bool(item(users[seat],gft['key'])['mine'])==won
     assert len(t['gifts'])==2
     t=act(a,'reset',hand=t['hand'])
-    assert not t['gifts'] and t['phase']=='waiting'
+    assert t['bonus']==0 and not t['gifts'] and t['phase']=='waiting'
     act(a,'leave')
     act(b,'leave')
     print('PASS single payout across racing calls, gift transfers and reset')

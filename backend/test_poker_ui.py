@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=81',wait_until='load')
+  t.goto(base+'?v=82',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -34,7 +34,9 @@ with sync_playwright() as p:
    for button in t.locator('.pkPrimary:visible').all():
     assert button.bounding_box()['y']+button.bounding_box()['height']<=t.locator('#sections').bounding_box()['y']
   assert t.evaluate('document.documentElement.scrollWidth===innerWidth')
- def click(t,act): t.click('[data-pk='+act+']')
+ def click(t,act):
+  if act=='leave' and t.locator('.pkTools[hidden]').count(): t.click('.pkTitle')
+  t.click('[data-pk='+act+']')
 
  a=player(390,844)
  shot(a,'lobby')
@@ -129,6 +131,8 @@ with sync_playwright() as p:
  shot(a,'fee')
  shot(a,'confirmation')
  a.click('[data-market=createTable]')
+ a.wait_for_selector('.pkTitle')
+ click(a,'tools')
  a.wait_for_selector('.pkCopy')
  a.click('#sections [data-section=profile]')
  assert a.inner_text('.vaultTotal b')=="12'290"
@@ -137,9 +141,12 @@ with sync_playwright() as p:
  assert 'Private poker table' in a.inner_text('.eventRow:first-child')
  a.click('#marketSheet [data-market=close]')
  a.click('#sections [data-section=poker]')
+ a.wait_for_selector('.pkTitle')
+ click(a,'tools')
  a.wait_for_selector('.pkCopy')
  print('fee confirmed')
  code=a.inner_text('.pkCopy').strip()
+ click(a,'tools')
  shot(a,'waiting')
  for user in group[1:]:
   click(user,'code')
