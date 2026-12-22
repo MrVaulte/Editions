@@ -17,7 +17,7 @@ with sync_playwright() as p:
    return r.continue_()
   t.route('**/*',route)
   t.add_init_script("localStorage.setItem('editions.welcome.v1', JSON.stringify({revision:6,complete:true,likes:[]}))")
-  t.goto(base+'?v=75',wait_until='load')
+  t.goto(base+'?v=76',wait_until='load')
   t.locator('#code').fill(os.environ['DEMO_CODE'])
   with t.expect_navigation(wait_until='domcontentloaded'):t.click('button[type=submit]')
   t.wait_for_function('typeof window.finishIntro==="function"')
@@ -35,12 +35,35 @@ with sync_playwright() as p:
 
  a=player(390,844)
  shot(a,'lobby')
+ assert a.locator('.pkRow .pkGem').count()==3
  click(a,'solo')
+ a.click('[data-card="1"]')
+ assert a.inner_text('[data-home=draw]')=='Draw 4'
+ a.click('.practice summary')
+ assert a.locator('.practice .pkFive b').count()==50
+ assert a.inner_text('.practice h2') in a.inner_text('.practice .pkScore.won')
+ a.click('.practice summary')
  a.click('[data-home=draw]')
  a.click('[data-home=tables]')
  a.wait_for_selector('.pkRow')
  b2=player(320,568)
  shot(b2,'lobbysmall')
+ assert b2.locator('.pkRow').evaluate_all("rows=>new Set(rows.map(r=>r.offsetTop)).size===1")
+ a.focus('[data-room=emerald]')
+ a.evaluate("window.initialTile=document.querySelector('.pkRow')")
+ b2.click('[data-room=emerald]')
+ b2.wait_for_selector('.pkGame')
+ a.evaluate("window.dispatchEvent(new Event('online'))")
+ a.wait_for_selector('.pkRow[data-room=emerald]:has-text("1 / 6")')
+ assert a.evaluate("window.initialTile===document.activeElement")
+ click(a,'code')
+ a.fill('.pkJoin input','ABCDEFGH')
+ click(b2,'leave')
+ b2.wait_for_selector('.pkRow')
+ a.evaluate("window.dispatchEvent(new Event('online'))")
+ assert a.input_value('.pkJoin input')=='ABCDEFGH'
+ click(a,'cancel')
+ a.wait_for_selector('.pkRow[data-room=emerald]:has-text("0 / 6")')
  group=[a,b2]
  for w,h in [(400,675),(375,780),(360,710),(410,810)]:
   group.append(player(w,h))

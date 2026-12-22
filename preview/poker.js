@@ -137,48 +137,97 @@ function createPoker(solo,market){
   window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
   document.addEventListener('visibilitychange',resume);
   const button=(act,text,cls='pkGlass',extra='')=>`<button type="button" class="${cls}" data-pk="${act}" ${extra}>${text}</button>`;
-  // Reuse a single engraved face across the stack and the tilted foreground chip.
-  function stacks(){
-    return `<svg class="pkStack" viewBox="0 0 210 172" aria-hidden="true">
+  // Vector artwork stays sharp at Telegram's different display scales.
+  const spade='M0-29 C-7-18-27-10-27 4C-27 20-10 23-3 13Q-3 22-10 28H10Q3 22 3 13C10 23 27 20 27 4C27-10 7-18 0-29Z';
+  const flash='M0-9Q.6-.6 8 0Q.6.6 0 9Q-.6.6-8 0Q-.6-.6 0-9Z';
+  function aces(){
+    return `<svg class="pkStack" viewBox="0 0 210 184" aria-hidden="true">
       <defs>
-        <linearGradient id="pkBrass" x2="1" y2=".7"><stop stop-color="#fff5c8"/><stop offset=".37" stop-color="#c59b5b"/><stop offset=".65" stop-color="#fff3c9"/><stop offset="1" stop-color="#a57738"/></linearGradient>
-        <linearGradient id="pkMetal"><stop stop-color="#513819"/><stop offset=".18" stop-color="#e6c891"/><stop offset=".37" stop-color="#83511e"/><stop offset=".65" stop-color="#f8dfa7"/><stop offset=".9" stop-color="#8f6938"/><stop offset="1" stop-color="#412f1b"/></linearGradient>
-        <linearGradient id="pkStone" x2=".35" y2="1"><stop stop-color="#61897f"/><stop offset=".45" stop-color="#183831"/><stop offset="1" stop-color="#071816"/></linearGradient>
-        <g id="pkLayer">
-          <path d="M-51 0v9a51 21 0 0 0 102 0V0" fill="url(#pkMetal)" stroke="#261d15"/>
-          <path d="M-48 6v10l10 7V12M-19 18v10l14 2V20M14 19v10l14-4V15M43 11v9l6-5V5" fill="#14322d"/>
-          <ellipse rx="51" ry="21" fill="url(#pkStone)" stroke="#f3d9a1" stroke-width=".8"/>
-        </g>
-        <g id="pkMedallion">
-          <circle r="51" fill="url(#pkBrass)"/><circle r="49.4" fill="url(#pkStone)"/>
-          <circle r="44" stroke="url(#pkBrass)" stroke-width="10" stroke-dasharray="14.4 13.25" fill="none"/>
-          <circle r="39" stroke="#f4d493" stroke-width="1" fill="#0f2722"/>
-          <circle r="36" stroke="#cda562" stroke-width="1.6" stroke-dasharray="1 3.04" fill="none"/>
-          <circle r="33" stroke="url(#pkBrass)" fill="url(#pkStone)"/>
-          <path d="M0-24C-4-15-22-9-22 3a12 12 0 0 0 20 9q0 6-7 11H9q-7-5-7-11A12 12 0 0 0 22 3C22-9 4-15 0-24" fill="url(#pkBrass)"/>
-        </g>
+        <linearGradient id="pkFoil" x2=".8" y2="1"><stop stop-color="#999da6"/><stop offset=".18" stop-color="#fff"/><stop offset=".44" stop-color="#787980"/><stop offset=".64" stop-color="#f8f8fc"/><stop offset="1" stop-color="#878891"/></linearGradient>
+        <linearGradient id="pkPearl" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset=".46" stop-color="#e6e7ea"/><stop offset="1" stop-color="#a8a9b0"/></linearGradient>
+        <linearGradient id="pkCarbon" x2=".8" y2="1"><stop stop-color="#63646a"/><stop offset=".32" stop-color="#202125"/><stop offset=".7" stop-color="#09090c"/><stop offset="1" stop-color="#36373e"/></linearGradient>
+        <pattern id="pkEtch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M3 0L6 3L3 6L0 3Z" stroke="#fff" opacity=".14" stroke-width=".6" fill="none"/></pattern>
+        <g id="pkAce"><path d="M-6 7L-1-7H1L6 7M-4 2H4" stroke="currentColor" fill="none" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/></g>
+        <g id="pkIndex"><use href="#pkAce"/><path d="${spade}" transform="translate(0 17) scale(.205)" fill="currentColor"/></g>
       </defs>
-      <ellipse cx="113" cy="146" rx="91" ry="14" fill="#0006"/>
-      <g transform="translate(134 49) rotate(5)">${[7,6,5,4,3,2,1,0].map(i=>`<use href="#pkLayer" y="${i*11}"/>`).join('')}
-        <use href="#pkMedallion" transform="scale(1 .414) rotate(-18)"/></g>
-      <g transform="translate(66 99) rotate(-23) skewX(-5) scale(1 1.07)">
-        <circle cx="7" cy="5" r="52" fill="url(#pkMetal)" stroke="#261c0d"/>
-        <circle cx="5" cy="4" r="48" stroke-dasharray="14 16.15" stroke-width="9" stroke="#112921"/>
-        <use href="#pkMedallion"/></g></svg>`;
+      <g transform="translate(80 89) rotate(-17)">
+        <rect x="-47" y="-66" width="94" height="136" rx="13" fill="#060608" stroke="#686970"/>
+        <rect x="-47" y="-68" width="94" height="136" rx="13" fill="url(#pkCarbon)" stroke="url(#pkFoil)" stroke-width="1.6"/>
+        <rect x="-42" y="-63" width="84" height="126" rx="9" fill="url(#pkEtch)" stroke="#ffffff55"/>
+        <use href="#pkAce" x="-31" y="-50" color="white"/><path d="M-31-40l6 8-6 8-6-8Z" fill="#fff"/>
+        <path d="M0-32L24 0 0 32-24 0Z" fill="url(#pkFoil)"/>
+      </g>
+      <g transform="translate(137 92) rotate(16)">
+        <rect x="-50" y="-65" width="97" height="139" rx="14" fill="#0007"/>
+        <rect x="-48" y="-65" width="96" height="136" rx="13" fill="#73747b"/>
+        <rect x="-48" y="-68" width="96" height="136" rx="13" fill="url(#pkPearl)" stroke="white" stroke-width="1.2"/>
+        <rect x="-43" y="-63" width="86" height="126" rx="9" fill="none" stroke="#282730" stroke-opacity=".22"/>
+        <use href="#pkIndex" transform="translate(-32 -50)" color="#151519"/><use href="#pkIndex" transform="translate(32 50) rotate(180)" color="#151519"/>
+        <path d="${spade}" fill="url(#pkCarbon)"/><path d="${spade}" fill="url(#pkEtch)"/>
+        <path d="${flash}" fill="white" transform="translate(0 -2) scale(.96)"/>
+      </g>
+      <g transform="translate(69 133) rotate(-16) scale(1 .94)">
+        <ellipse cy="9" rx="45" ry="43" fill="#0005"/>
+        <circle cy="6" r="41" fill="#0b0b0e" stroke="url(#pkFoil)" stroke-width="2"/>
+        <circle cy="5" r="37" fill="none" stroke="#777880" stroke-width="9" stroke-dasharray="14 15.06"/>
+        <circle r="41.5" fill="url(#pkCarbon)" stroke="url(#pkFoil)" stroke-width="2"/>
+        <circle r="36" fill="none" stroke="url(#pkFoil)" stroke-width="9.5" stroke-dasharray="13 15.274"/>
+        <circle r="30" fill="#0c0c10" stroke="url(#pkFoil)" stroke-width="2"/>
+        <circle r="26.5" fill="url(#pkCarbon)" stroke="#cccdd4" stroke-dasharray="1 2.2" stroke-width="1.3"/>
+        <svg x="-14" y="-16" width="28" height="32" viewBox="209 -5 826 968" fill="white">${staticMark.innerHTML}</svg>
+      </g>
+      <path d="${flash}" transform="translate(35 108) scale(1.45)" fill="white"/>
+      <path d="${flash}" transform="translate(169 29) scale(.9)" fill="white"/>
+    </svg>`;
   }
-  function lobby(list){
-    const rows=list?.map(t=>{
-      const state=t.playing?'In play':t.count===6?'Full':t.count+' / 6 seated';
+  // Each room has a distinct cut, with a crown of triangular facets around the center.
+  function gem(code){
+    const cuts={
+      emerald:[-16,[[28,9],[72,9],[84,21],[84,79],[72,91],[28,91],[16,79],[16,21]],['04271f','027c5a','08bd83','4defb0','caffed']],
+      garnet:[12,[[50,9],[76,17],[91,41],[86,69],[64,89],[36,89],[14,69],[9,41],[24,17]],['3b0318','9f0738','ee264d','ff7884','ffdee4']],
+      amethyst:[17,[[50,3],[81,26],[86,59],[66,85],[50,96],[34,85],[14,59],[19,26]],['26074a','6322b4','9955ec','cd99ff','f3e5ff']]
+    };
+    const [angle,outer,palette]=cuts[code];
+    const inside=([x,y],s)=>[50+(x-50)*s,50+(y-50)*s];
+    const inner=outer.map(p=>inside(p,.55));
+    const facets=outer.map((p,i)=>{
+      const j=(i+1)%outer.length,q=outer[j],a=inner[i],b=inner[j];
+      const m=inside([(p[0]+q[0])/2,(p[1]+q[1])/2],.80);
+      return [[p,q,m],[p,m,a],[q,b,m],[a,m,b]].map((points,k)=>{
+        const shade=[3,1,4,0,2,3,1,0,4,1,2][(i*5+k*3)%11];
+        return `<polygon points="${points.join(' ')}" fill="#${palette[shade]}" opacity="${k===0 ? .85 : .7}"/>`;
+      }).join('');
+    }).join('');
+    return `<svg class="pkGem" viewBox="-4 -4 108 108" aria-hidden="true"><defs>
+      <linearGradient id="cut-${code}" x2=".45" y2="1">
+        ${[4,2,1,0,2,3].map((n,i)=>`<stop offset="${i/5}" stop-color="#${palette[n]}"/>`).join('')}
+      </linearGradient></defs>
+      <g transform="rotate(${angle} 50 50)" stroke-linejoin="round">
+        <polygon points="${outer.join(' ')}" fill="#${palette[0]}" transform="translate(0 4)" stroke="#${palette[1]}" stroke-width="2"/>
+        <polygon points="${outer.join(' ')}" fill="url(#cut-${code})" stroke="#${palette[4]}" stroke-width="1.4"/>
+        <g stroke="white" stroke-opacity=".27" stroke-width=".6">${facets}</g>
+        <polygon points="${inner.join(' ')}" fill="url(#cut-${code})" stroke="#${palette[4]}" stroke-opacity=".62"/>
+        <path d="M21 25L71 22 45 68Z" fill="#fff" opacity=".12"/>
+        <path d="${flash}" fill="#fff" transform="translate(${outer[0]}) scale(1.3)"/>
+      </g></svg>`;
+  }
+  const walletArt=aces();
+  const stones=Object.fromEntries(Object.keys(tables).map(code=>[code,gem(code)]));
+  const roomState=t=>t.playing?'In play':t.count===6?'Full':t.count+' / 6 seated';
+  function rooms(list){
+    return list?.map(t=>{
       return `<button type="button" class="pkRow" data-pk="join" data-room="${t.code}" ${t.playing||t.count===6?'disabled':''}>
-        <span class="pkMini" aria-hidden="true"><i>♠</i></span><span class="pkRoomName">${tables[t.code]}<small>${state}</small></span>
+        ${stones[t.code]}<span class="pkRoomName">${tables[t.code]}<small>${roomState(t)}</small></span>
         <span class="pkStatus"><i class="pkToken"></i>${num(t.stake)}<span class="pkSr"> chips</span></span></button>`;
     }).join('');
+  }
+  function lobby(list){
     return `<div class="pkHeading pkHomeTitle"><h1>Poker</h1>${button('solo','Solo practice','pkSolo')}</div>
-      <div class="pkHero">${stacks()}<div class="pkBankTitle">Chip balance</div>
+      <div class="pkHero">${walletArt}<div class="pkBankTitle">Chip balance</div>
       <strong data-chips>${market.chipValue()}</strong>
       ${button('fund',icon('add',18)+' Add chips','pkAdd')}</div>
       <div class="pkHeading"><h2>Public tables</h2><small>5% commission</small></div>
-      <div class="pkRooms">${rows||'<div class="pkLoading">Finding tables…</div>'}</div>
+      <div class="pkRooms">${rooms(list)||'<div class="pkLoading">Finding tables…</div>'}</div>
       <div class="pkHeading"><h2>Private table</h2></div>
       <div class="pkPair">${button('create','Create Table <span class="pkPrice">'+gramSign+' 10</span>','pkPrimary','aria-label="Create Table for 10 GRAM"')}${button('code','Join by code')}</div>
       <form class="pkJoin" hidden>
@@ -194,10 +243,18 @@ function createPoker(solo,market){
       <div class="pkCoin suit${p.seat}">${['♠','♥','♦','♣','★','☾'][p.seat]}${checked?icon('check',16):''}</div>
       <div class="pkTag">${p.mine?'You':suits[p.seat]} · ${p.wins}</div></div>`;
   }
+  const pips=[spade,'M0 26L-21 5C-40-14-17-40 0-19C17-40 40-14 21 5Z',
+    'M0-30L22 0 0 30-22 0Z',
+    'M-4 14C-24 34-41-6-13-7C-27-36 27-36 13-7C41-6 24 34 4 14Q4 22 11 28H-11Q-4 22-4 14Z'];
+  function cardFace(n){
+    const suit=Math.floor(n/13);
+    return `<span class="playingCard ${[1,2].includes(suit)?'redSuit':''}" aria-hidden="true">
+      <b>${face(n)}</b><svg viewBox="-32 -32 64 64"><path fill="currentColor" d="${pips[suit]}"/></svg>
+      <b>${face(n)}</b></span><small></small>`;
+  }
   function card(n,i,locked){
     const suit=Math.floor(n/13);
-    return button('hold',`<span class="playingCard ${[1,2].includes(suit)?'redSuit':''}"><b>${face(n)}</b><span>${glyphs[suit]}</span></span><small></small>`,
-      '',`data-index="${i}" style="--i:${i}" aria-label="${face(n)} of ${suits[suit]}s" aria-pressed="${!locked&&!!(hold&(1<<i))}" ${locked?'disabled':''}`);
+    return button('hold',cardFace(n),'',`data-index="${i}" style="--i:${i}" aria-label="${face(n)} of ${suits[suit]}s" aria-pressed="${!locked&&!!(hold&(1<<i))}" ${locked?'disabled':''}`);
   }
   function drawCount(){return [1,2,4,8,16].filter(bit=>!(hold&bit)).length}
   function drawLabel(six){
@@ -220,7 +277,7 @@ function createPoker(solo,market){
     const result=done?`<div class="pkResults">${t.players.filter(p=>p.cards).sort((a,b)=>Number(b.winner)-Number(a.winner)).map(p=>`
       <div class="pkScore ${p.winner?'won':''}"><div>${p.mine?'You':suits[p.seat]}${p.winner?' +'+num(p.payout):''}<small>${p.rank}</small></div>
       <div class="pkFive">${p.cards.map(c=>`<b>${face(c)}<i class="suit${Math.floor(c/13)}">${glyphs[Math.floor(c/13)]}</i></b>`).join('')}</div></div>`).join('')}</div>`:'';
-    const hint=n<2?(privateRoom?'Tap the code to share it with friends.':'Waiting for another player to join.'):
+    const hint=n<2?(privateRoom?'Tap the code to share it with friends.':'At least two players must be ready to start.'):
       t.players.filter(p=>p.ready).length+' / '+n+' ready · All players must confirm';
     const blocks=six && drawCount()>3;
     return `<div class="pkGame" data-phase="${done?'result':drawing?'draw':'waiting'}" data-room="${t.code}">
@@ -230,12 +287,13 @@ function createPoker(solo,market){
       <div class="pkArena"><div class="pkFelt"></div>
         ${[1,2,3,4,5].map((pos,i)=>seat(others[i],pos,t.phase)).join('')}${seat(me,0,t.phase)}
         <div class="pkCenter">
+          ${n===1?`<div class="pkEmblem" aria-hidden="true">${stones[t.code]||staticMark.outerHTML}</div>`:''}
           ${n>1?`<div class="pkPot"><i aria-hidden="true"></i>Pot ${num(pot)}</div>`:''}
           <strong>${title}</strong><span>${sub}</span></div>
       </div>
       ${drawing?`<div class="cards pkCards">${me.cards.map((n,i)=>card(n,i,!canDraw)).join('')}</div>
         <div class="pkHand">${me.rank}</div>
-        <p class="pkHint">${canDraw?'Tap cards to hold. At zero, you keep all five.':'Waiting for the other players.'}</p>
+        <p class="pkHint">${canDraw?'Tap to hold. At zero, you keep all five.':'Waiting for the other players.'}</p>
         ${button('draw',canDraw?drawLabel(six):'Draw locked','pkPrimary',canDraw&&!blocks?'':'disabled')}`:
         `${result}
         ${n>1?`<div class="pkMoney"><span>Pot<b>${num(pot)}</b></span><span>Commission<b>${num(cut)}</b></span><span>Payout<b>${num(pot-cut)}</b></span></div>`:''}
@@ -253,6 +311,21 @@ function createPoker(solo,market){
     }
     const key=JSON.stringify(t?{...t,time:0}:data);
     if(key===last){countdown();return}
+    if(!t&&!table&&data.tables&&root.querySelector('.pkRooms')){
+      // Keep the balance artwork and focused controls in place during polling.
+      const grid=root.querySelector('.pkRooms');
+      const rows=grid.querySelectorAll('.pkRow');
+      if(rows.length!==data.tables.length||data.tables.some((r,i)=>rows[i].dataset.room!==r.code)){
+        grid.innerHTML=rooms(data.tables);
+      }else{
+        data.tables.forEach((room,i)=>{
+          const row=rows[i],label=row.querySelector('small');
+          row.disabled=room.playing||room.count===6;
+          if(label.textContent!==roomState(room))label.textContent=roomState(room);
+        });
+      }
+      last=key;return;
+    }
     if(t&&(t.hand!==hand||t.phase!=='draw'||t.players.find(p=>p.mine).done))restore(t);
     if(!t&&data.tables&&hand)restore(null);
     if(Boolean(table)!==Boolean(t)||table?.phase!==t?.phase)scrollTo(0,0);
@@ -328,5 +401,5 @@ function createPoker(solo,market){
       play.textContent=label+' · '+num(table.stake)+' chips';
     }
   }
-  return {open,stop,refresh};
+  return {open,stop,refresh,cardFace};
 }

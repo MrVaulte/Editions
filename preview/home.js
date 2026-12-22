@@ -483,19 +483,28 @@ function createSections(){
   function poker(){
     pokerTables.open();
   }
+  const examples=['AJ752','KKJ75','AA883','777K2','87654','AQ942','QQQ88','9999J','98765','AKQJT'];
   function practice(){
     if(!hand.length)deal();
-    app.innerHTML=top('Poker')+`<section class="practice">
-       <button class="pkGlass" data-home="tables">Back to tables</button>
-       <div class="practiceLabel">Five-card draw · Solo practice</div>
-       <div class="cards">${hand.map((id,i)=>{
-         const rank='23456789TJQKA'[id%13].replace('T','10'),suit=Math.floor(id/13);
-         return `<button data-card="${i}" aria-label="${rank} of ${['spades','hearts','diamonds','clubs'][suit]}" aria-pressed="${held.has(i)}" ${drawn?'disabled':''}>
-          <span class="playingCard ${suit===1||suit===2?'redSuit':''}"><b>${rank}</b><span>${'♠♥♦♣'[suit]}</span></span><small></small></button>`;
-       }).join('')}</div>
-       <h2>${handName(hand)}</h2><p>${drawn?'Final hand':'Tap the cards you want to keep.'}</p>
+    const currentRank=handName(hand);
+    const ranks=hands.map((name,i)=>{
+      const suits=[5,8,9].includes(i)?'00000':'01230';
+      const cards=[...examples[i]].map((r,j)=>`<b>${r==='T'?'10':r}<i class="suit${suits[j]}">${'♠♥♦♣'[suits[j]]}</i></b>`).join('');
+      return `<li class="pkScore ${currentRank===name?'won':''}">${name}<div class="pkFive">${cards}</div></li>`;
+    }).reverse().join('');
+    app.innerHTML=`<header class="sectionHead">${logo}</header><section class="practice">
+       <div class="pkHeading"><h1>Solo practice</h1><button class="pkGlass" data-home="tables">Tables</button></div>
+       <div class="pkStudio">
+        <div class="practiceLabel">${drawn?'Final hand':'Five-card draw'}</div>
+        <h2>${currentRank}</h2>
+        <div class="cards">${hand.map((id,i)=>{
+          const rank='23456789TJQKA'[id%13].replace('T','10'),suit=Math.floor(id/13);
+          return `<button data-card="${i}" style="--i:${i}" aria-label="${rank} of ${['spades','hearts','diamonds','clubs'][suit]}" aria-pressed="${held.has(i)}" ${drawn?'disabled':''}>${pokerTables.cardFace(id)}</button>`;
+        }).join('')}</div>
+        <p>${drawn?'Practice hands use no chips.':'Tap the cards you want to keep.'}</p>
+       </div>
        <button class="deskAction" data-home="draw"></button>
-       <details><summary>Hand rankings</summary><ol>${hands.slice().reverse().map(v=>`<li>${v}</li>`).join('')}</ol></details>
+       <details><summary>Hand rankings</summary><ol>${ranks}</ol></details>
     </section>`;
     updateDraw();
   }
