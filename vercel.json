@@ -1,0 +1,18 @@
+{
+  "buildCommand": "mkdir -p public && cp -R preview/*.css preview/*.png preview/collage preview/highlights preview/motion preview/poker-art public/ && find preview -maxdepth 1 -name '*.js' ! -name '_worker.js' -exec cp {} public/ \\;",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/bridge?route=gate"
+    },
+    {
+      "source": "/api/market",
+      "destination": "/api/bridge?route=market"
+    },
+    {
+      "source": "/api/poker",
+      "destination": "/api/bridge?route=poker"
+    }
+  ]
+}
