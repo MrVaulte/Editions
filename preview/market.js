@@ -786,9 +786,9 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       ${kind==='credit'?line('Balance',cash()):''}
       ${kind==='credit'&&origin==='basket'?action('basket','Return to basket'):kind==='credit'&&origin==='buy'?action('buy','Return to purchase'):action('close','Done')}`);
   }
-  const defaults={sort:0,low:100,cap:100000000,affordable:false,slug:'',model:'',backdrop:'',symbol:''};
+  const defaults={sort:0,low:100,cap:100000000,slug:'',model:'',backdrop:'',symbol:''};
   let prefs={...defaults};
-  const sorts=['Featured','Lowest price','Highest price','Lowest number','Highest number','A – Z'];
+
   function showBalance(){
     panel('balance','Balance',`<output class="bigBalance">${amount(balance)}</output>${action('credit','Top Up +')}`);
     const value=sheet.querySelector('.bigBalance');
@@ -796,32 +796,97 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   function filters(){
     const items=[...feed.values()].filter(x=>price(x)&&!owned.has(x.key));
-    function choice(key,label,slug=''){
-      const opts=new Map(items.filter(x=>!slug||x.slug===slug).map(x=>key==='slug'?[x.slug,x.title]:[x.sample[key],x.sample[key]]));
-      return `<label class="facet"><select name="${key}" aria-label="${label}"><option value="">${label}</option>${[...opts].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}" ${prefs[key]===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
-    }
+    const draft={...prefs}, labels={slug:'Collection',backdrop:'Backdrop',symbol:'Symbol',model:'Model'};
     panel('filters','Filters',`<form class="marketFilter">
-      <div class="facets">${choice('slug','Collection')}${choice('backdrop','Backdrop')}${choice('symbol','Symbol')}</div>
+      <div class="facets"></div>
       <div class="priceTitle">Price <small>GRAM</small></div>
-      <div class="priceLimits">${[['low','From'],['cap','To']].map(([key,title])=>`<label>${title}<input type="number" inputmode="decimal" min="1" max="1000000" step="0.01" required name="${key}" value="${prefs[key]/100}"></label>`).join('')}</div>
-      <label class="balanceCheck">Within balance<input type="checkbox" name="affordable" ${prefs.affordable?'checked':''}></label>
-      <label class="filterOrder">Sort by<select name="sort">${sorts.map((v,i)=>`<option value="${i}" ${prefs.sort===i?'selected':''}>${v}</option>`).join('')}</select></label>
-      <div class="filterActions"><button type="button" data-market="reset">Reset</button><button type="submit" class="actionSolid">Apply filters</button></div>
+      <div class="rangeEnds">${['low','cap'].map((key,i)=>`<input aria-label="${i?'Maximum':'Minimum'} price" name="${key}" inputmode="decimal" required value="${amount(draft[key])}">`).join('')}</div>
+      <div class="priceRail">${['low','cap'].map((key,i)=>`<input type="range" min="0" max="6000" aria-label="${i?'Upper':'Lower'} limit">`).join('')}</div>
+      <div class="filterActions"><button type="submit" class="actionSolid">Apply Filters</button><button type="button" disabled data-market="reset">Reset</button></div>
     </form>`);
-    const group=sheet.querySelector('.facets'),select=group.querySelector('[name=slug]');
-    select.onchange=()=>{
-      group.querySelector('[name=model]')?.parentElement.remove();
-      if(select.value)group.insertAdjacentHTML('beforeend',choice('model','Model',select.value));
-      group.classList.toggle('hasModel',!!select.value);
+    const form=sheet.querySelector('form'),group=form.querySelector('.facets'),rail=form.querySelector('.priceRail');
+    const sliders=[...rail.children],ends=[...form.querySelectorAll('.rangeEnds input')];
+    const changed=()=>form.querySelector('[data-market=reset]').disabled=!Object.keys(defaults).some(k=>draft[k]!==defaults[k]);
+    function preview(key,x){
+      const src=key==='symbol'?'https://api.changes.tg/symbol/'+x.id+'/'+encodeURIComponent(x.sample.symbol)+'.png?size=64':modelArt(x,x.sample.model,128);
+      return `<span class="facetIcon" style="${tint(x)}">${key==='backdrop'?'':key!=='symbol'?art(x):`<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(src)}">`}</span>`;
+    }
+    function render(open=''){
+      group.replaceChildren();
+      for(const [key,label] of Object.entries(labels)){
+        if(key==='model'&&!draft.slug)continue;
+        const options=new Map();
+        for(const x of items){
+          if(key==='model'&&x.slug!==draft.slug)continue;
+          const val=key==='slug'?x.slug:x.sample[key];
+          if(val&&!options.has(val))options.set(val,x);
+        }
+        const name=v=>key==='slug'?collectionBySlug.get(v)?.title||v:v;
+        const head=document.createElement('button'),v=draft[key];
+        head.type='button';head.className='facet';head.dataset.key=key;
+        head.setAttribute('aria-expanded',key===open);
+        head.innerHTML=`${label}${v?`<span>${options.has(v)?preview(key,options.get(v)):''}${esc(name(v))}</span>`:''}`;
+        head.onclick=()=>render(open===key?'':key);
+        group.append(head);
+        if(open!==key)continue;
+        const list=document.createElement('div');
+        list.className='facetList';
+        for(const [value,x] of [...options].sort(([a],[b])=>name(a).localeCompare(name(b)))){
+          const row=document.createElement('button');
+          row.type='button';row.setAttribute('aria-pressed',v===value);
+          row.innerHTML=preview(key,x)+esc(name(value));
+          row.onclick=()=>{
+            draft[key]=value===v?'':value;
+            if(key==='slug')draft.model='';
+            render();changed();
+          };
+          list.append(row);
+        }
+        group.append(list);
+        head.scrollIntoView({block:'nearest'});
+      }
+    }
+    group.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&!e.target.dataset.art)e.target.hidden=true},true);
+    function update(){
+      ['low','cap'].forEach((key,i)=>{
+        const pos=Math.round(Math.log10(draft[key]/100)*1000);
+        rail.style.setProperty('--'+key,pos/60+'%');
+        sliders[i].value=pos;
+        sliders[i].setAttribute('aria-valuetext',gram(draft[key]));
+        ends[i].value=amount(draft[key]);
+      });
+      sliders[0].style.zIndex=draft.cap===defaults.cap&&draft.low>50000000?'2':'0';
+      changed();
+    }
+    function set(i,n){
+      if(i)draft.cap=Math.min(defaults.cap,Math.max(draft.low,n));
+      else draft.low=Math.max(defaults.low,Math.min(draft.cap,n));
+      update();
+    }
+    sliders.forEach((s,i)=>{
+      s.oninput=()=>set(i,100*Math.round(10**(s.value/1000)));
+      const field=ends[i];
+      field.onfocus=()=>{field.value=String(draft[i?'cap':'low']/100);field.select()};
+      field.onchange=()=>{
+        const n=Number(field.value.replaceAll("'","").replace(',','.'));
+        if(Number.isFinite(n)&&n>0)set(i,Math.round(n*100));
+        else update();
+      };
+    });
+    rail.onclick=e=>{
+      if(e.target!==rail)return;
+      const pos=6000*(e.clientX-rail.getBoundingClientRect().left)/rail.clientWidth;
+      set(pos<(+sliders[0].value + +sliders[1].value)/2?0:1,100*Math.round(10**(pos/1000)));
     };
-    select.onchange();
+    form.onsubmit=e=>{e.preventDefault();e.stopPropagation();apply(draft)};
+    render();update();
   }
   function apply(next){
     prefs=next;sheet.close();applyFilters();
   }
   function visible(x){
     const p=price(x);
-    return !owned.has(x.key)&&p>=prefs.low&&p<=prefs.cap&&(!prefs.affordable||p<=balance)
+    return !owned.has(x.key)&&p>=prefs.low&&p<=prefs.cap
       &&(!prefs.slug||prefs.slug===x.slug)&&['model','backdrop','symbol'].every(k=>!prefs[k]||prefs[k]===x.sample[k]);
   }
   function sortedCost(x){
@@ -829,7 +894,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     return item?item.listing||item.paid:price(x);
   }
   function filterLabel(){
-    return [prefs.sort?sorts[prefs.sort]:'',prefs.slug?[...feed.values()].find(x=>x.slug===prefs.slug)?.title:'',prefs.model,prefs.backdrop,prefs.symbol,prefs.low!==defaults.low||prefs.cap!==defaults.cap?amount(prefs.low)+' – '+gram(prefs.cap):'',prefs.affordable?'Within balance':''].filter(Boolean).join(' · ');
+    return [prefs.slug?[...feed.values()].find(x=>x.slug===prefs.slug)?.title:'',prefs.model,prefs.backdrop,prefs.symbol,prefs.low!==defaults.low||prefs.cap!==defaults.cap?amount(prefs.low)+' – '+gram(prefs.cap):''].filter(Boolean).join(' · ');
   }
   function dispatch(btn){
     if(busy)return;
@@ -895,12 +960,6 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   sheet.addEventListener('submit',e=>{
     e.preventDefault();
     const data=new FormData(e.target);
-    if(current==='filters'){
-      const low=Math.round(Number(data.get('low'))*100),cap=Math.round(Number(data.get('cap'))*100);
-      if(low>cap){fail('Minimum price must not exceed maximum price.');return}
-      apply({...Object.fromEntries(data),model:data.get('model')||'',low,cap,sort:Number(data.get('sort')),affordable:data.has('affordable')});
-      return;
-    }
     const input=String(data.get('amount')||'').trim();
     const cost=parse(input);
     if(!(cost>0)){fail('Enter a positive amount with up to two decimal places.');return}

@@ -243,19 +243,32 @@ body:has(#marketSheet[open]) { overflow:hidden }
 #marketSheet[data-mode=balance] .panelHead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .bigBalance {display:block;text-align:center;font-size:clamp(44px,14vw,72px);font-weight:600;letter-spacing:-.055em;white-space:nowrap;padding:50px 0 30px}
 #marketSheet .marketFilter {display:block;padding:0;background:none;border:0;color-scheme:dark}
-.facets,.priceLimits {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.facets.hasModel,.priceLimits {grid-template-columns:repeat(2,minmax(0,1fr))}
-.facet,.priceLimits label {background:linear-gradient(155deg,#ffffff15,#ffffff06);box-shadow:var(--rim);border-radius:24px;min-width:0}
-.marketFilter select,.marketFilter input[type=number] {appearance:none;background:transparent;color:inherit;border:0;font:inherit;min-width:0}
-.marketFilter option {background:#202125;color:white}
-.facet select {width:100%;height:46px;text-align:center;text-align-last:center;font-size:clamp(12px,3.55vw,15px);padding:0 6px;text-overflow:ellipsis}
-.facet:has(option:checked:not([value=""])) {background:#ffffff25}
-.priceTitle,.filterOrder {display:flex;align-items:center;justify-content:space-between}
-.priceTitle {margin:25px 3px 10px}
-.priceTitle small,.priceLimits label,.filterOrder select {color:#b6b7bd}
-.priceLimits label {font-size:12px;padding:11px 17px;border-radius:20px}
-.priceLimits input[type=number] {display:block;width:100%;font-size:18px;color:white;margin-top:4px;padding:0}
-.filterOrder {border-top:1px solid #ffffff12;padding:16px 0 22px}
-.filterOrder select {text-align-last:right}
-.marketFilter .filterActions .actionSolid {margin-top:0}
-.marketFilter select {position:static;opacity:1} .filterOrder select {width:auto;height:auto}
+.vaultTotal b,.bigBalance {font-family:var(--mono);font-weight:bold}
+.facets {display:grid;gap:9px}
+.facet,.facetList,.filterActions [data-market=reset] {background:linear-gradient(155deg,#ffffff15,#ffffff06);box-shadow:var(--rim);border-radius:26px}
+.facet,.facetList button,.facet span {display:flex;align-items:center;gap:10px}
+.facet,.facetList button {width:100%;height:50px;padding:0 19px;font-size:16px}
+.facet {justify-content:space-between}
+.facet:after {content:"";width:7px;height:7px;border:solid #ccc;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .2s}
+.facet[aria-expanded=true]:after {transform:rotate(225deg)}
+.facet>span {margin-left:auto;color:#ddd;font-size:14px;min-width:0;overflow:hidden;white-space:nowrap}
+.facetList {max-height: min(230px,32dvh);overflow:auto;overscroll-behavior:contain;animation:arrive .22s ease-out}
+.facetList button {font-size:15px;text-align:left;padding-left:9px}
+.facetList button[aria-pressed=true]:after {content:'✓';margin-left:auto}
+.facetIcon {width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:radial-gradient(var(--center),var(--edge));box-shadow:var(--rim);overflow:hidden}
+.facet .facetIcon {width:27px;height:27px}
+.facetIcon img {width:84%;height:84%;object-fit:contain}
+.priceTitle,.rangeEnds {display:flex;justify-content:space-between;align-items:center}
+.priceTitle {margin:24px 4px 10px}
+.priceTitle small {color:#bfc1c5}
+.rangeEnds input {width:49%;font: bold 17px var(--mono);color:white;flex:none}
+.rangeEnds input:last-child {text-align:right}
+.priceRail {position:relative;margin:0 13px 15px;height:46px;cursor:pointer}
+.priceRail:before {content:"";position:absolute;inset:21px 0;border-radius:9px;background:linear-gradient(to right,#ffffff30 var(--low),white var(--low) var(--cap),#ffffff30 var(--cap))}
+.priceRail input {position:absolute;top:0;left:-13px;width:calc(100% + 26px);height:46px;margin:0;appearance:none;pointer-events:none;touch-action:none}
+.priceRail input::-webkit-slider-thumb {appearance:none;width:26px;height:26px;background:white;border-radius:50%;pointer-events:auto;box-shadow:0 3px 10px #0006;cursor:grab}
+.priceRail input::-moz-range-thumb {width:26px;height:26px;background:white;border-radius:50%;pointer-events:auto;cursor:grab}
+.marketFilter .filterActions {gap:0;overflow:hidden}
+.marketFilter .filterActions .actionSolid {flex:1;margin:0;background:#f6faf9;min-height:49px;font-size:16px;font-weight:600;white-space:nowrap;border-radius:30px}
+.filterActions [data-market=reset] {width:29%;margin-left:9px;height:49px;transition:width .28s,opacity .2s,margin .28s,transform .28s}
+.filterActions [data-market=reset]:disabled {width:0;opacity:0;margin:0;transform:translateX(40px);pointer-events:none}
