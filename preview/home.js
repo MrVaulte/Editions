@@ -24,11 +24,14 @@ function createSections(){
   const wolves=[
     [1284,'Hunter Green','Shinto Shrine'],[263,'Roman Silver','Celtic Wolf'],[820,'Dark Lilac','Twin Koi']
   ].map(([serial,backdrop,symbol])=>({...locket,sample:{serial,model:'White Wolf',backdrop,symbol}}));
-  const feed=new Map([...wolves,...collections].map(x=>{
+  let compact=false;
+  const additional=[["heartlocket", 45, "Rebellion", "Mystic Pearl", "Date Pin"], ["plushpepe", 45, "Pink Latex", "Fandango", "Cash"], ["durovscap", 45, "Falcon", "Cyberpunk", "Moon Eagle"], ["lootbag", 45, "Studded Green", "Moonstone", "Tribal Shield"], ["jellybunny", 45, "Jaxy-Boy", "Light Olive", "Coin"]];
+  const variants=additional.map(([slug,serial,model,backdrop,symbol])=>({...collectionBySlug.get(slug),variant:true,sample:{serial,model,backdrop,symbol}}));
+  const feed=new Map([...wolves,...collections,...variants].map(x=>{
     const key=x.slug+'-'+x.sample.serial;
     return [key,{...x,key}];
   }));
-  const featured='heartlocket-1284 durovscap-2766 astralshard-7 plushpepe-751 lootbag-13236 toybear-2 jellybunny-88380 diamondring-10 swisswatch-12422 rarebird-5 preciouspeach-1744 electricskull-3441 heartlocket-263 tamagadget-75893 starnotepad-9684 nekohelmet-601 tophat-21232 lovepotion-5682 heartlocket-820'.split(' ');
+  const featured='heartlocket-1284 durovscap-2766 astralshard-7 plushpepe-751 lootbag-13236 toybear-2 jellybunny-88380 diamondring-10 swisswatch-12422 heartlocket-45 rarebird-5 preciouspeach-1744 electricskull-3441 heartlocket-263 tamagadget-75893 starnotepad-9684 nekohelmet-601 tophat-21232 lovepotion-5682 plushpepe-45 lootbag-45 jellybunny-45 durovscap-45 heartlocket-820'.split(' ');
   const orderMap=new Map(featured.map((id,i)=>[id,i]));
   const favoriteKey='editions.savedTokens.v1';
   const favorites=new Set();
@@ -42,7 +45,7 @@ function createSections(){
     telegram?.HapticFeedback?.selectionChanged?.();
   }
   const poster=x=>x.slug==='heartlocket' && x.sample.model==='White Wolf'?'highlights/heartlocket.png':
-    local.has(x.slug)?'collage/'+x.slug+'.png':modelArt(x,x.sample.model,256);
+    !x.variant&&local.has(x.slug)?'collage/'+x.slug+'.png':modelArt(x,x.sample.model,256);
   const art=x=>`<img class="miniArt" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(poster(x))}" data-art="${x.key}" draggable="false" alt="">`;
   // Basket and delivery artwork lives outside #app. Give it the same fallback.
   document.addEventListener('error',e=>{
@@ -284,7 +287,7 @@ function createSections(){
       <div class="marketHeader">
         <div class="inventoryTools" role="group" aria-label="Collectible controls">
           ${filterButton}
-          <button data-home="gallery" title="Collection gallery" aria-label="Collection gallery">${icon('grid',19)}</button>
+          <button data-home="density" aria-label="Compact grid" aria-pressed="${compact}">${icon('grid',19)}</button>
           <button data-home="saved" aria-pressed="${onlySaved}" title="Saved collectibles" aria-label="Saved collectibles">${icon('heart',20)}</button>
         </div>
         ${market.wallet()}
@@ -300,7 +303,7 @@ function createSections(){
       <button class="basketTotal" data-market="basket" aria-live="polite" disabled></button>
     </div>
     <div class="homeHint" role="status"></div>
-    <section class="homeGrid" aria-label="${onlySaved?'Saved collectibles':'Collectibles'}"></section>
+    <section class="homeGrid${compact?' compact':''}" aria-label="${onlySaved?'Saved collectibles':'Collectibles'}"></section>
     ${credits()}`;
     market.syncBasket();
     const field=app.querySelector('.homeSearch input');
@@ -463,7 +466,7 @@ function createSections(){
       ${user?.username && names.length?'<small>@'+esc(user.username)+'</small>':''}
     </section>
       ${market.profileFunds()}
-      <div class="profileHead"><h2>Portfolio</h2><span>${portfolio.length}</span></div>
+      <div class="profileHead"><h2>Portfolio</h2><button data-market="activity" class="historyLink">Activity</button><span>${portfolio.length}</span></div>
       <div class="profileGrid portfolioList">${portfolio.map(profileTile).join('')||'<button class="deskLink" data-home="all">Explore the market</button>'}</div>
       <div class="profileHead"><h2>Saved collectibles</h2><span>${items.length}</span></div>
       <div class="profileGrid savedGrid">${items.map(profileTile).join('')||'<button class="deskLink" data-home="all">Browse collectibles</button>'}</div>
@@ -491,13 +494,13 @@ function createSections(){
         b.setAttribute('aria-pressed',favorites.has(selectedGift.key));
         break;
       case 'collection':
-        query='';searching=false;
-        go('#/'+selectedGift.slug);break;
+        market.reset(selectedGift.slug);onlySaved=false;homeSearch='';originY=0;go('#/home');break;
       case 'saved':onlySaved=!onlySaved;homeSearch='';home();scrollTo(0,0);break;
       case 'all':resetHome();break;
-      case 'gallery':
-        query="";searching=false;viewSaved=false;sort=0;galleryY=0;lastGift=null;
-        go('#/collections');break;
+      case 'density':
+        compact=!compact;
+        b.setAttribute('aria-pressed',compact);
+        app.querySelector('.homeGrid').classList.toggle('compact',compact);break;
       case 'clear':answer='';concierge();scrollTo(0,0);break;
     }
   });

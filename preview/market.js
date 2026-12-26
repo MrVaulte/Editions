@@ -12,6 +12,11 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   let cursor=0,syncing=false,generation=0,pending=null;
   const listed=x=>resale.has(x.key);
   const samples={
+    'jellybunny-45':1550,
+    'lootbag-45':20700,
+    'durovscap-45':71200,
+    'plushpepe-45':490000,
+    'heartlocket-45':1120000,
     'heartlocket-1284':999900,'heartlocket-263':890000,'heartlocket-820':1090000,
     'durovscap-2766':68550,'astralshard-7':124000,'plushpepe-751':425000,
     'lootbag-13236':18900,'toybear-2':3480,'jellybunny-88380':1275,
@@ -263,7 +268,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   };
   Object.assign(icons,symbols);
   function wallet(includeNotice=true,format=amount){
-    return `<button class="vaultPill vaultTotal" data-market="activity" aria-label="Balance ${cash()}. View activity">${diamond(21)}<b>${privateView?'••••••':format(balance)}</b></button>
+    return `<button class="vaultPill vaultTotal" data-market="balance" aria-label="Balance ${cash()}">${diamond(21)}<b>${privateView?'••••••':format(balance)}</b></button>
       ${storageOK||!includeNotice?'':'<p class="localNotice">Activity lasts only for this session.</p>'}`;
   }
   // Thresholds use the same integer hundredths as trades.
@@ -727,6 +732,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   }
   function previousPanel(){
     if(prior==='chipgift')addChips('gift');
+    else if(prior==='balance')showBalance();
     else if(prior==='basket')reviewBasket();
     else if(prior==='buy')review(target);
     else activity();
@@ -780,31 +786,50 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       ${kind==='credit'?line('Balance',cash()):''}
       ${kind==='credit'&&origin==='basket'?action('basket','Return to basket'):kind==='credit'&&origin==='buy'?action('buy','Return to purchase'):action('close','Done')}`);
   }
-  let prefs={sort:0,cap:null,affordable:false};
+  const defaults={sort:0,low:100,cap:100000000,affordable:false,slug:'',model:'',backdrop:'',symbol:''};
+  let prefs={...defaults};
   const sorts=['Featured','Lowest price','Highest price','Lowest number','Highest number','A – Z'];
+  function showBalance(){
+    panel('balance','Balance',`<output class="bigBalance">${amount(balance)}</output>${action('credit','Top Up +')}`);
+    const value=sheet.querySelector('.bigBalance');
+    if(value.scrollWidth>value.clientWidth)value.style.fontSize=Math.floor(parseFloat(getComputedStyle(value).fontSize)*value.clientWidth/value.scrollWidth)+'px';
+  }
   function filters(){
-    panel('filters','Market filters',`
-      <form class="valueForm">
-        <fieldset><legend>Sort by</legend><div class="sortChoices">${sorts.map((label,i)=>`<label><input type="radio" name="sort" value="${i}" ${prefs.sort===i?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
-        <label>Maximum price<span><input inputmode="decimal" name="amount" maxlength="10" autocomplete="off" placeholder="Any price" value="${prefs.cap===null?'':prefs.cap/100}"><b>GRAM</b></span></label>
-        <label class="balanceCheck">Within balance<input type="checkbox" name="affordable" ${prefs.affordable?'checked':''}></label>
-        <div class="filterActions"><button type="button" data-market="reset">Reset</button><button type="submit" class="actionSolid">Apply filters</button></div>
-      </form>`);
+    const items=[...feed.values()].filter(x=>price(x)&&!owned.has(x.key));
+    function choice(key,label,slug=''){
+      const opts=new Map(items.filter(x=>!slug||x.slug===slug).map(x=>key==='slug'?[x.slug,x.title]:[x.sample[key],x.sample[key]]));
+      return `<label class="facet"><select name="${key}" aria-label="${label}"><option value="">${label}</option>${[...opts].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}" ${prefs[key]===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+    }
+    panel('filters','Filters',`<form class="marketFilter">
+      <div class="facets">${choice('slug','Collection')}${choice('backdrop','Backdrop')}${choice('symbol','Symbol')}</div>
+      <div class="priceTitle">Price <small>GRAM</small></div>
+      <div class="priceLimits">${[['low','From'],['cap','To']].map(([key,title])=>`<label>${title}<input type="number" inputmode="decimal" min="1" max="1000000" step="0.01" required name="${key}" value="${prefs[key]/100}"></label>`).join('')}</div>
+      <label class="balanceCheck">Within balance<input type="checkbox" name="affordable" ${prefs.affordable?'checked':''}></label>
+      <label class="filterOrder">Sort by<select name="sort">${sorts.map((v,i)=>`<option value="${i}" ${prefs.sort===i?'selected':''}>${v}</option>`).join('')}</select></label>
+      <div class="filterActions"><button type="button" data-market="reset">Reset</button><button type="submit" class="actionSolid">Apply filters</button></div>
+    </form>`);
+    const group=sheet.querySelector('.facets'),select=group.querySelector('[name=slug]');
+    select.onchange=()=>{
+      group.querySelector('[name=model]')?.parentElement.remove();
+      if(select.value)group.insertAdjacentHTML('beforeend',choice('model','Model',select.value));
+      group.classList.toggle('hasModel',!!select.value);
+    };
+    select.onchange();
   }
   function apply(next){
     prefs=next;sheet.close();applyFilters();
   }
   function visible(x){
-    if(owned.has(x.key)||!price(x))return false;
-    const limit=prefs.affordable?Math.min(balance,prefs.cap??Infinity):prefs.cap;
-    return limit===null||price(x)<=limit;
+    const p=price(x);
+    return !owned.has(x.key)&&p>=prefs.low&&p<=prefs.cap&&(!prefs.affordable||p<=balance)
+      &&(!prefs.slug||prefs.slug===x.slug)&&['model','backdrop','symbol'].every(k=>!prefs[k]||prefs[k]===x.sample[k]);
   }
   function sortedCost(x){
     const item=owned.get(x.key);
     return item?item.listing||item.paid:price(x);
   }
   function filterLabel(){
-    return [prefs.sort?sorts[prefs.sort]:'',prefs.cap!==null?'≤ '+gram(prefs.cap):'',prefs.affordable?'Within balance':''].filter(Boolean).join(' · ');
+    return [prefs.sort?sorts[prefs.sort]:'',prefs.slug?[...feed.values()].find(x=>x.slug===prefs.slug)?.title:'',prefs.model,prefs.backdrop,prefs.symbol,prefs.low!==defaults.low||prefs.cap!==defaults.cap?amount(prefs.low)+' – '+gram(prefs.cap):'',prefs.affordable?'Within balance':''].filter(Boolean).join(' · ');
   }
   function dispatch(btn){
     if(busy)return;
@@ -826,9 +851,10 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
       case 'chipQuote':giftQuote(target);break;
       case 'level':levelPanel();break;
       case 'volume':turnoverPanel();break;
+      case 'balance':showBalance();break;
       case 'activity':activity();break;
       case 'filters':filters();break;
-      case 'reset':apply({sort:0,cap:null,affordable:false});break;
+      case 'reset':apply({...defaults});break;
       case 'toggle':changeBasket(target.key,basket.has(target.key));break;
       case 'basket':reviewBasket();break;
       case 'drop':{
@@ -869,15 +895,20 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
   sheet.addEventListener('submit',e=>{
     e.preventDefault();
     const data=new FormData(e.target);
+    if(current==='filters'){
+      const low=Math.round(Number(data.get('low'))*100),cap=Math.round(Number(data.get('cap'))*100);
+      if(low>cap){fail('Minimum price must not exceed maximum price.');return}
+      apply({...Object.fromEntries(data),model:data.get('model')||'',low,cap,sort:Number(data.get('sort')),affordable:data.has('affordable')});
+      return;
+    }
     const input=String(data.get('amount')||'').trim();
     const cost=parse(input);
-    if((current!=='filters'||input)&&!(cost>0)){fail('Enter a positive amount with up to two decimal places.');return}
+    if(!(cost>0)){fail('Enter a positive amount with up to two decimal places.');return}
     if(current==='chips'){
       if(cost>balance){fail('Choose an amount within your balance.');return}
       fundChips({kind:'chipload',cost});return;
     }
-    if(current==='filters')apply({sort:Number(data.get('sort')),cap:input?cost:null,affordable:data.has('affordable')});
-    else if(current==='list'||current==='credit')commit(current,cost);
+    if(current==='list'||current==='credit')commit(current,cost);
   });
   sheet.addEventListener('cancel',e=>{
     if(busy){e.preventDefault();return}
@@ -893,7 +924,7 @@ function createMarket({feed,art,titleOf,tint,refresh,applyFilters}){
     chipValue,addChips,get chips(){return chips},reviewTable,tableSnapshot,wallet,profileFunds,quote,trade,shared,listed,portfolioKeys,controls,syncBasket,get owned(){return owned},visible,sortedCost,filterLabel,
     fitsBudget(x,max){return !owned.has(x.key)&&price(x)>0&&price(x)<=max},
     get sort(){return prefs.sort},
-    reset(){prefs={sort:0,cap:null,affordable:false}},
+    reset(slug=''){prefs={...defaults,slug}},
     close(){stopFlight?.();if(sheet.open)sheet.close()}
   };
 }
